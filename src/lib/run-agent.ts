@@ -140,9 +140,19 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         next_action: selected ? (c.body ? 'Review and approve the outreach' : 'Draft missing: review pending') : null,
       };
     });
-    if (rows.length) {
-      const { error } = await admin().from('repme_opportunities').insert(rows);
-      if (error) { await fail('PERSIST_FAILED'); return; }
+    // Never lose a whole search because of one bad row: dedupe by identity, then fall back to row-by-row.
+    const uniq = [...new Map(rows.map(r => [r.identity_key, r])).values()];
+    if (uniq.length) {
+      const { error } = await admin().from('repme_opportunities').insert(uniq);
+      if (error) {
+        console.error('persist batch failed:', error.message, error.details);
+        let ok = 0; let lastErr = error.message;
+        for (const r of uniq) {
+          const one = await admin().from('repme_opportunities').insert(r);
+          if (one.error) { lastErr = one.error.message; console.error('persist row failed:', r.full_name, one.error.message); } else ok++;
+        }
+        if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
+      }
     }
     await admin().from('repme_runs').update({ status: 'completed', stage: 'done', finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid).eq('status', 'running');
   } catch (e) {
