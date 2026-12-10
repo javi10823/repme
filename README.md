@@ -16,23 +16,25 @@ Your professional representative. RepMe researches real people in your city, **e
 | Editor, versioned approval (compare-and-swap), authorized copy, `exported` event | Real |
 | UI: Opportunities (recommendation hero, mutual-value diagram, evidence, scoring + gates, outreach editor), Profile & mission with Storage photo, responsive (mobile app-like) | Real, connected to the live API |
 | Interactive preview with fictional data (clearly labeled, no auth, no OpenAI cost) | Simulated, separate from live |
-| CV import (PDF), own-WhatsApp link, manual contact, reply analysis, Business mode, learning, Apollo | **Not in V1** |
+| CV import (PDF → editable profile suggestion, extracts embedded hyperlinks too) | Real |
+| Own-WhatsApp link, manual contact, reply analysis, Business/Career modes, learning, Apollo | **Not in V1** |
 
 - **CV import:** upload a PDF (≤5 MB, validated by MIME + `%PDF` signature) → one structured OpenAI call proposes profile fields → you review/edit → Save. The PDF is never stored; phone and email are not extracted.
-- **Engine reliability:** if a search yields no recommendable person, the engine retries inside its time budget (contact enrichment on discovered people, then a fresh search excluding people already seen). Gates are never relaxed.
+- **New people every search:** each run excludes everyone evaluated before (enforced in code, not only in the prompt). If fewer than 3 new people are found, the list is topped up with the best people from earlier searches, so the screen is never empty. People without a published email are still shown (as *Pending contact details*); an email is only needed to draft and copy.
+- **Engine reliability:** if a search yields no recommendable person, the engine retries inside its time budget (contact enrichment on discovered people, then a fresh search). Persistence is row-safe (dedupe by person + row-by-row fallback). Gates are never relaxed.
 - **Avatars:** the 10 illustrated avatars from the design are assigned to people found (not real photos, labeled as such); your own photo is a private Supabase Storage upload.
 
 ## Live demo
 
 - App: https://repme-seven.vercel.app (signed out = fictional preview; signed in = your real data)
 - Sign in with the existing Supabase Auth user (public signup is disabled). Only the owner can run searches (they use OpenAI credits).
-- Tip: open searches vary between runs. Use **Try profiles you already know** (up to 3 https links) for a reliable demo.
+- Tip: for a guaranteed demo, show the saved results (instant) or use **Try profiles you already know** (up to 3 https links).
 
 ## How the engine works
 
 Two model calls per run (`gpt-5.4-mini-2026-03-17`, `store:false`, no retries):
 
-1. **Research** – `web_search` required, up to 4 tool calls. The source catalog (`{id,url,title}`) is built from the tool's *real* sources, never from free text.
+1. **Research** – `web_search` required, up to 5 tool calls per pass. The source catalog (`{id,url,title}`) is built from the tool's *real* sources, never from free text.
 2. **Evaluation** – Structured Outputs (Zod): 5 dimensions with reasons, typed evidence, strategy, channels and a draft.
 
 Then plain TypeScript decides (`src/lib/opportunity-score.ts`):
@@ -49,6 +51,7 @@ Then plain TypeScript decides (`src/lib/opportunity-score.ts`):
 | Route | Purpose |
 |---|---|
 | `GET/POST /api/profile` | Profile + mission (whitelisted, Zod-validated) |
+| `POST /api/profile/import-cv` | Owner only. PDF ≤5 MB (MIME + `%PDF` check) → profile suggestion; nothing is saved or stored until you press Save |
 | `POST/GET/DELETE /api/profile/avatar` | Profile photo in Supabase Storage (JPG/PNG/WebP, max 2 MB, magic-byte check) |
 | `POST /api/run` | Owner only. `{request_id, provided_profiles?}`. One active run per user (409), idempotent by `request_id` |
 | `GET /api/dashboard?mode=networking` | Latest persisted run, opportunities, sources, gates, metrics |
@@ -77,8 +80,10 @@ Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres + RLS
 
 ## Known limits
 
-- A run takes 60–90 s; it runs synchronously inside the request (`maxDuration = 120`).
+- A run takes ~40–90 s, up to ~3 min when it needs retries; it runs synchronously inside the request (`maxDuration = 300`). The UI shows the real stage (Research → Evaluation → Strategy).
 - Research quality depends on what is publicly published; if no candidate has a verifiable direct channel, the run honestly returns `pending_contact` / zero selected.
 - All UI and generated content is in American English.
-- Search results vary between runs; when no candidate has a verifiable direct channel the run honestly returns `pending_contact` / zero recommended.
+- Search results vary between runs. Not every person has a published email: those are listed as pending contact and have no draft.
+- The 10 avatars are illustrations from the design handoff, not real photos.
+- Not covered by automated tests (hackathon scope); verified manually and by API against production.
 - Clipboard copy needs a browser that allows it; otherwise the app shows the text to copy manually and does not log an export.
