@@ -29,12 +29,12 @@ function buildCatalog(resp: any): Source[] {
 
 type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number };
 
-async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>): Promise<Pass> {
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = []): Promise<Pass> {
   const pi = profile.professional_identity as Record<string, unknown>;
   const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
-    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ninguna.`;
+    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Priorizá personas con sitio personal o página de contacto con email/WhatsApp publicado.' : 'ninguna.'}`;
   let research;
   try {
     research = await openai().responses.create({
@@ -73,6 +73,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
   const { runId, profile, provided } = opts;
   const uid = profile.user_id;
+  const runStart = Date.now();
   const deadline = AbortSignal.timeout(AI.runDeadlineMs);
   let inTok = 0, outTok = 0;
   const fail = async (code: string, status: 'failed' | 'partial' = 'failed') => {
@@ -88,17 +89,27 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     let usedProvided = provided.length > 0;
     const nSel = (p: Pass) => p.scored.filter(x => x.decision === 'selected').length;
 
-    // Reliability: if nothing is recommendable, enrich the people already discovered (same tool, same gates).
-    if (nSel(pass) === 0 && provided.length === 0 && !deadline.aborted) {
-      const urls = pass.scored.filter(x => x.c.profile_source_id && x.decision !== 'rejected' || (x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed))
+    // Reliability: keep trying inside the time budget until something is recommendable (same tool, same gates).
+    const seen = new Set(pass.scored.map(x => x.c.full_name));
+    const left = () => AI.runDeadlineMs - (Date.now() - runStart) - 75_000; // a pass needs ~75s worst case
+    if (nSel(pass) === 0 && provided.length === 0) {
+      const urls = pass.scored.filter(x => x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
         .map(x => pass.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
-      if (urls.length) {
+      if (urls.length && !deadline.aborted) {
         await stage('research');
         try {
           const p2 = await analyze(profile, urls, deadline, true, stage, blocked);
-          inTok += p2.inTok; outTok += p2.outTok;
+          inTok += p2.inTok; outTok += p2.outTok; p2.scored.forEach(x => seen.add(x.c.full_name));
           if (nSel(p2) > nSel(pass)) { pass = p2; usedProvided = true; }
         } catch { /* keep the first pass */ }
+      }
+      for (let attempt = 0; attempt < 2 && nSel(pass) === 0 && !deadline.aborted && left() > 0; attempt++) {
+        await stage('research');
+        try {
+          const p3 = await analyze(profile, [], deadline, false, stage, blocked, [...seen]);
+          inTok += p3.inTok; outTok += p3.outTok; p3.scored.forEach(x => seen.add(x.c.full_name));
+          if (nSel(p3) > nSel(pass)) { pass = p3; usedProvided = false; }
+        } catch { break; }
       }
     }
 

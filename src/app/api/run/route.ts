@@ -6,7 +6,7 @@ import { getOrSeedProfile } from '@/lib/profile';
 import { executeRun } from '@/lib/run-agent';
 
 export const runtime = 'nodejs';
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 const Body = z.object({
   request_id: z.string().uuid(),
