@@ -1,0 +1,26 @@
+import { DEMO_DASHBOARD, DEMO_PROFILE } from '@/fixtures/demo';
+import type { DashboardView, OpportunityView } from '@/types/ui';
+import type { RepmeApi } from './repme-api';
+
+// In-memory only. Never touches Supabase or OpenAI.
+let dash: DashboardView = structuredClone(DEMO_DASHBOARD);
+const OFF = { ok: false as const, code: 'DEMO_MODE', message: 'Sign in to use this with your real data.' };
+
+export const mockApi: RepmeApi = {
+  getProfile: async () => ({ ok: true, data: structuredClone(DEMO_PROFILE) }),
+  importCv: async () => OFF, saveProfile: async () => OFF, uploadAvatar: async () => OFF, deleteAvatar: async () => OFF,
+  getDashboard: async () => ({ ok: true, data: structuredClone(dash) }),
+  startRun: async () => OFF, analyzeReply: async () => OFF,
+  updateOpportunity: async (i) => {
+    const o = dash.opportunities.find(x => x.id === i.id);
+    if (!o) return { ok: false, code: 'NOT_FOUND', message: 'Not found' };
+    if (o.draft_version !== i.expected_version) return { ok: false, code: 'VERSION_CONFLICT', message: 'This draft changed elsewhere.' };
+    if (i.action === 'edit') Object.assign(o, { body: i.body ?? o.body, subject: i.subject ?? o.subject, draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate', draft_trace_valid: false });
+    else if (i.action === 'approve') Object.assign(o, { approved_version: o.draft_version, review_status: 'ready', status: 'approved' });
+    else if (i.action === 'skip' || i.action === 'undo_skip') Object.assign(o, { skipped: i.action === 'skip', draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' });
+    else if (i.action === 'prepare_copy' && o.approved_version !== o.draft_version) return { ok: false, code: 'NOT_APPROVED', message: 'Approve the current version before copying.' };
+    dash.metrics.approved = dash.opportunities.filter(x => x.approved_version !== null).length;
+    return { ok: true, data: structuredClone(o) as OpportunityView };
+  },
+  recordEvent: async () => ({ ok: true, data: structuredClone(dash) }),
+};

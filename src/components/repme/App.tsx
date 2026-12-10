@@ -1,0 +1,104 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Briefcase, LogOut, Target, UserRound } from 'lucide-react';
+import type { Session } from '@supabase/supabase-js';
+import { sb } from '@/lib/supabase-browser';
+import { liveApi } from '@/services/repme-api.live';
+import { mockApi } from '@/services/repme-api.mock';
+import { DEMO_PROFILE } from '@/fixtures/demo';
+import type { DashboardView, OpportunityView, ProfileView } from '@/types/ui';
+import { Opportunities } from './Opportunities';
+import { Mission } from './Mission';
+import { Login } from './Login';
+import { Avatar, Btn } from './ui';
+import { uuid } from './util';
+
+type Screen = 'opps' | 'mission' | 'login';
+
+export default function App() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [screen, setScreen] = useState<Screen>('opps');
+  const [dash, setDash] = useState<DashboardView | null>(null);
+  const [profile, setProfile] = useState<ProfileView | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
+  const live = !!session;
+  const api = live ? liveApi : mockApi;
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    sb().auth.getSession().then(({ data }) => alive.current && setSession(data.session));
+    const { data: sub } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => { alive.current = false; sub.subscription.unsubscribe(); };
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoadErr(null);
+    const [p, d] = await Promise.all([api.getProfile(), api.getDashboard('networking')]);
+    if (!alive.current) return;
+    if (p.ok) setProfile(p.data); else { setProfile(live ? null : DEMO_PROFILE); setLoadErr(p.message); }
+    if (d.ok) setDash(d.data); else { setDash(null); setLoadErr(d.message); }
+    if (d.ok && d.data.run?.status === 'running') setRunning(true);
+  }, [api, live]);
+
+  useEffect(() => { if (session !== undefined) { setDash(null); setProfile(null); setRunError(null); load(); if (session) setScreen(s => (s === 'login' ? 'opps' : s)); } }, [session, load]);
+
+  // Poll the real run stage while a run is in flight (live only).
+  useEffect(() => {
+    if (!running || !live) return;
+    const t = setInterval(async () => { const d = await liveApi.getDashboard('networking'); if (d.ok && alive.current) { setDash(d.data); if (d.data.run?.status !== 'running') setRunning(false); } }, 3000);
+    return () => clearInterval(t);
+  }, [running, live]);
+
+  const find = async () => {
+    setRunning(true); setRunError(null);
+    const r = await liveApi.startRun({ request_id: uuid() });
+    if (!r.ok && r.code !== 'RUN_ACTIVE') setRunError(r.message);
+    const d = await liveApi.getDashboard('networking');
+    if (d.ok) setDash(d.data);
+    setRunning(false);
+  };
+  const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
+  const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
+
+  const nav = [['opps', 'Opportunities', Target], ['mission', 'Profile & mission', UserRound]] as const;
+  const me = profile ?? DEMO_PROFILE;
+  const content = session === undefined ? <p className="text-[14px] text-ink2">Loading…</p>
+    : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
+    : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>Retry</Btn></div></div>
+    : !profile ? <p className="text-[14px] text-ink2">Loading…</p>
+    : screen === 'mission' ? <Mission key={profile.user_id + (profile.avatar_url ?? '')} profile={profile} api={api} live={live} onProfile={setProfile} />
+    : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
+        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} />;
+
+  return (
+    <div className="min-h-dvh lg:flex">
+      <aside className="hidden w-52 shrink-0 flex-col bg-side p-4 text-onside lg:flex">
+        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">Your personal AI representative</div></div></div>
+        <nav className="mt-6 space-y-1">
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l}</button>)}
+          <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> Career · Business <span className="text-[10px]">soon</span></div>
+        </nav>
+        <div className="mt-auto rounded-xl bg-white/10 p-3">
+          <div className="flex items-center gap-2"><Avatar name={me.display_name} url={me.avatar_url} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">Networking · {me.city.split(',')[0]}</div></div></div>
+          {live ? <button onClick={signOut} className="mt-2 flex min-h-9 items-center gap-1 text-[12px] font-semibold text-mint"><LogOut size={13} /> Sign out</button>
+            : <button onClick={() => setScreen('login')} className="mt-2 min-h-9 text-[12px] font-semibold text-mint">Sign in</button>}
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {!live && session !== undefined && <div className="bg-warnbg px-4 py-2 text-center text-[12px] font-semibold text-warn">Interactive preview — fictional data</div>}
+        <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white lg:hidden">
+          <div className="flex items-center gap-2 font-bold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint text-onmint">R</span> RepMe</div>
+          {live ? <button onClick={signOut} className="min-h-9 text-[13px] font-semibold text-mint">Sign out</button> : <button onClick={() => setScreen('login')} className="min-h-9 text-[13px] font-semibold text-mint">Sign in</button>}
+        </div>
+        <main className="mx-auto w-full max-w-[1180px] p-4 pb-28 sm:p-6 lg:pb-10">{content}</main>
+        <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><I size={20} /> {l}</button>)}
+        </nav>
+      </div>
+    </div>
+  );
+}

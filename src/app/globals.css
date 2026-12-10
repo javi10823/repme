@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+@theme {
+  --color-bg: #F7F7F2; --color-ink: #17211C; --color-ink2: #526058; --color-ink3: #3D4A43;
+  --color-line: #E2E6E1; --color-input: #B9C3BC; --color-primary: #135A42; --color-side: #11382A;
+  --color-onside: #E7F4ED; --color-mint: #B8EFD0; --color-onmint: #0E3B2B; --color-tint: #F0FAF4; --color-tintline: #CFEBDC;
+  --color-warn: #7A5000; --color-warnbg: #FFF7DF; --color-err: #B42318; --color-errbg: #FFF1EF;
+  --color-neutral: #EEF1EE; --color-prov: #1F4E80; --color-provbg: #E4EEF9; --color-focus: #2E8B65; --color-dash: #7FC4A0; --color-low: #C08A1E;
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Helvetica, sans-serif;
+  --shadow-soft: 0 4px 16px rgba(19, 90, 66, 0.12);
+}
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+button:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@keyframes rmslide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+.rm-indeterminate { animation: rmslide 1.4s ease-in-out infinite; }
+@keyframes rmin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rm-in { animation: rmin 260ms ease-out both; }
