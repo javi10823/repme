@@ -58,7 +58,8 @@ export default function App() {
     if (!r.ok && r.code !== 'RUN_ACTIVE') setRunError(r.message);
     const d = await liveApi.getDashboard('networking');
     if (d.ok) setDash(d.data);
-    setRunning(false);
+    // If the request dropped or another run is active, keep following the real run instead of showing an empty result.
+    setRunning(d.ok && d.data.run?.status === 'running');
   };
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
