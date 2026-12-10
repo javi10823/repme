@@ -4,7 +4,7 @@ compatibles con el objetivo y con relación concreta con la ciudad indicada.
 No deduzcas residencia por sede de una empresa. Si hay menos, devolvé menos.
 Para cada opción: identidad, rol/organización, perfil público, evidencia local,
 un proyecto/artículo/charla/actividad específica y un posible beneficio recíproco. Buscá email profesional o WhatsApp profesional publicado con fuente exacta y atribución; si no existe, declaralo ausente.
-Dedicá al menos una búsqueda a encontrar el canal directo: sitio personal o de la empresa, página de contacto, charla/evento con datos de contacto, "email" o "contacto" + nombre. Preferí personas cuyo canal profesional esté publicado.
+Dedicá al menos una búsqueda a encontrar el canal directo: sitio personal o de la empresa, página de contacto, charla/evento con datos de contacto, "email" o "contacto" + nombre. Preferí personas cuyo canal profesional esté publicado: priorizá candidatos con página de contacto o sitio personal donde figure el email o WhatsApp. Si encontrás una persona sin canal, usá una búsqueda más para su página de contacto antes de descartarla.
 Separá hechos observados de hipótesis. Incluí fuentes y fechas solo documentadas.
 Buscá variedad de motivos de contacto, no solo cargos similares. No inventes
 emails, intención de compra, urgencia, relaciones ni experiencia del usuario.

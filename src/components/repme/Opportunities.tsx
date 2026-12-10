@@ -14,13 +14,16 @@ const STAGES = [['research', 'Researching professional profiles'], ['evaluation'
 export function Opportunities({ dash, profile, api, scenario, live, running, runStage, runError, onFind, onSignIn, onChanged }: {
   dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean;
   running: boolean; runStage: string | null; runError: string | null;
-  onFind: () => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void;
+  onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void;
 }) {
   const [selId, setSelId] = useState<string | null>(null);
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<OpportunityView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [mobileList, setMobileList] = useState(false);
+  const [urls, setUrls] = useState('');
+  const parsed = urls.split(/\s+/).map(u => u.trim()).filter(Boolean);
+  const urlsOk = parsed.length > 0 && parsed.length <= 3 && parsed.every(u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u));
   const researchRef = useRef<HTMLElement>(null);
   const items = dash?.opportunities ?? [];
   const recs = useMemo(() => items.filter(o => o.decision === 'selected' && !o.skipped), [items]);
@@ -49,7 +52,7 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
         </div>
         <div className="flex flex-wrap gap-2">
           {live ? (
-            <Btn v="primary" onClick={onFind} disabled={running}>{running ? <><Spinner /> Searching · {STAGES.find(s => s[0] === runStage)?.[1] ?? 'working'}</> : run ? <><RefreshCw size={15} /> Search again</> : <><Search size={15} /> Find opportunities</>}</Btn>
+            <Btn v="primary" onClick={() => onFind()} disabled={running}>{running ? <><Spinner /> Searching…</> : run ? <><RefreshCw size={15} /> Search again</> : <><Search size={15} /> Find opportunities</>}</Btn>
           ) : (
             <Btn v="primary" onClick={onSignIn}>Sign in to run a real search</Btn>
           )}
@@ -77,10 +80,10 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
         <Card className="mt-4 text-center"><h2 className="text-[20px] font-bold">No searches yet</h2><p className="mt-1 text-[14px] text-ink2">Set up your mission, then ask your representative to find opportunities.</p></Card>
       )}
 
-      {dash && run && (
+      {dash && run && !running && (
         <>
           <div className="mt-4">
-            <p className="text-[15px] font-semibold">{dash.metrics.evaluated} evaluated · {dash.metrics.selected} recommended by RepMe{pending ? ` · ${pending} pending contact details` : ''} · {dash.metrics.approved} approved drafts</p>
+            <p className="text-[15px] font-semibold">{dash.metrics.evaluated} evaluated · {dash.metrics.selected} recommended by RepMe{pending ? ` · ${pending} pending contact details` : ''} · {dash.metrics.approved} approved {dash.metrics.approved === 1 ? 'draft' : 'drafts'}</p>
             <p className="text-[12px] text-ink2">Last saved search · {new Date(run.started_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} · {run.status === 'completed' ? 'Completed' : run.status === 'partial' ? 'Partial' : run.status === 'failed' ? `Failed (${run.error_code ?? 'error'})` : 'Running'} · {run.sources.length} sources{scenario === 'demo' ? ' · fictitious scenario' : ''}</p>
             {run.status !== 'completed' && run.status !== 'running' && <p className="mt-2 rounded-xl bg-warnbg p-3 text-[13px] text-warn">This search did not complete cleanly{run.error_code ? ` (${run.error_code})` : ''}. What was saved is shown as is.</p>}
           </div>
@@ -95,7 +98,15 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
                 <Hero o={hero} you={profile} first={hero.id === recs[0]?.id} sources={run.sources.length} canAct={!running}
                   onReview={() => setReviewId(hero.id)} onSkip={() => skip(hero, 'skip')} onResearch={() => { setSelId(hero.id); scrollToResearch(); }} />
               ) : (
-                <Card><h2 className="text-[20px] font-bold">No recommendations this time</h2><p className="mt-1 text-[14px] text-ink2">I didn&apos;t find anyone who passed every required criterion with a verified direct contact. That&apos;s intentional: I&apos;d rather not recommend someone than guess. See the evaluations on the right, or search again.</p></Card>
+                <Card><h2 className="text-[20px] font-bold">No recommendations this time</h2><p className="mt-1 text-[14px] text-ink2">I didn&apos;t find anyone who passed every required criterion with a verified direct contact. That&apos;s intentional: I&apos;d rather not recommend someone than guess. See the evaluations on the right, or search again.</p>
+                  <div className="mt-4 border-t border-line pt-4">
+                    <label className="block text-[13px] font-semibold">Try profiles you already know <span className="font-normal text-ink2">(up to 3 https links, one per line)</span>
+                      <textarea rows={3} value={urls} onChange={e => setUrls(e.target.value)} placeholder="https://example.com/person" className="mt-1 w-full rounded-xl border border-input p-3 text-[14px] font-normal" />
+                    </label>
+                    {urls.trim() && !urlsOk && <p className="mt-1 text-[12px] text-err">Use up to 3 valid https links.</p>}
+                    {live ? <Btn className="mt-2" onClick={() => onFind(parsed)} disabled={!urlsOk || running}><Search size={15} /> Research these profiles</Btn> : <p className="mt-2 text-[12px] text-ink2">Sign in to research your own profiles.</p>}
+                    <p className="mt-1 text-[12px] text-ink2">RepMe researches them with the same web tool and applies the same criteria. A pasted link is never enough on its own to recommend someone.</p>
+                  </div></Card>
               )}
               {topRej && (!hero || topRej.id !== hero.id) && <Rejection o={topRej} onOpen={() => { setSelId(topRej.id); scrollToResearch(); }} />}
               {editing && <Editor key={`ed-${editing.id}`} o={editing} api={api} scenario={scenario} onUpdated={onChanged} onClose={() => setReviewId(null)} />}

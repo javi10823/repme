@@ -52,9 +52,9 @@ export default function App() {
     return () => clearInterval(t);
   }, [running, live]);
 
-  const find = async () => {
+  const find = async (provided?: string[]) => {
     setRunning(true); setRunError(null);
-    const r = await liveApi.startRun({ request_id: uuid() });
+    const r = await liveApi.startRun({ request_id: uuid(), ...(provided?.length ? { provided_profiles: provided } : {}) });
     if (!r.ok && r.code !== 'RUN_ACTIVE') setRunError(r.message);
     const d = await liveApi.getDashboard('networking');
     if (d.ok) setDash(d.data);
