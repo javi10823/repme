@@ -11,8 +11,10 @@ const Field = ({ label, children, hint }: { label: string; children: React.React
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
 const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal disabled:bg-neutral';
 
+const EMPTY_ID: ProfessionalIdentity = { headline: null, years_experience: null, specialties: [], skills: [], industries: [], experience: [], value_offer: null, linkedin_url: null, github_url: null, portfolio_url: null, other_links: [] };
+
 export function Mission({ profile, api, live, onProfile }: { profile: ProfileView; api: RepmeApi; live: boolean; onProfile: (p: ProfileView) => void }) {
-  const pi = profile.professional_identity;
+  const pi: ProfessionalIdentity = { ...EMPTY_ID, ...(profile.professional_identity ?? {}) };
   const [tab, setTab] = useState<'pro' | 'mission'>('pro');
   const [f, setF] = useState({
     display_name: profile.display_name, headline: pi.headline ?? '', city: profile.city, years: pi.years_experience?.toString() ?? '', bio: profile.bio,
