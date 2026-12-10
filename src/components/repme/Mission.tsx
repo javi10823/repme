@@ -103,7 +103,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
             <h2 className="text-[17px] font-bold">Import from your CV</h2>
             <p className="mt-1 text-[13px] text-ink2">Upload a PDF (up to 5 MB) and RepMe suggests your profile fields. You review and edit them before saving; the PDF is not stored.</p>
             <input ref={cvRef} type="file" accept="application/pdf" hidden onChange={e => { importCv(e.target.files?.[0]); e.target.value = ''; }} />
-            <div className="mt-3"><Btn onClick={() => cvRef.current?.click()} disabled={dis || busy === 'cv'}>{busy === 'cv' ? <Spinner /> : <FileText size={15} />} {busy === 'cv' ? 'Reading your CV…' : 'Import CV (PDF)'}</Btn></div>
+            <div className="mt-3"><Btn onClick={() => cvRef.current?.click()} disabled={dis || busy === 'cv'}>{busy === 'cv' ? <Spinner /> : <FileText size={15} />} {busy === 'cv' ? 'Reading your CV…' : 'Import CV (PDF)'}</Btn>{dis && <p className="mt-2 text-[12px] font-semibold text-warn">Disabled in the preview. Sign in (top right) to import your CV.</p>}</div>
           </Card>
           <Card>
             <h2 className="text-[17px] font-bold">Professional details</h2>
