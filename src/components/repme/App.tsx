@@ -69,7 +69,7 @@ export default function App() {
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>Retry</Btn></div></div>
     : !profile ? <p className="text-[14px] text-ink2">Loading…</p>
-    : screen === 'mission' ? <Mission key={profile.user_id + (profile.avatar_url ?? '')} profile={profile} api={api} live={live} onProfile={setProfile} />
+    : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
         onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} />;
 
