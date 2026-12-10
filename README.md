@@ -18,6 +18,10 @@ Your professional representative. RepMe researches real people in your city, **e
 | Interactive preview with fictional data (clearly labeled, no auth, no OpenAI cost) | Simulated, separate from live |
 | CV import (PDF), own-WhatsApp link, manual contact, reply analysis, Business mode, learning, Apollo | **Not in V1** |
 
+- **CV import:** upload a PDF (≤5 MB, validated by MIME + `%PDF` signature) → one structured OpenAI call proposes profile fields → you review/edit → Save. The PDF is never stored; phone and email are not extracted.
+- **Engine reliability:** if a search yields no recommendable person, the engine retries inside its time budget (contact enrichment on discovered people, then a fresh search excluding people already seen). Gates are never relaxed.
+- **Avatars:** the 10 illustrated avatars from the design are assigned to people found (not real photos, labeled as such); your own photo is a private Supabase Storage upload.
+
 ## Live demo
 
 - App: https://repme-seven.vercel.app (signed out = fictional preview; signed in = your real data)
