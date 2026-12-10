@@ -4,9 +4,9 @@ import { ApiError } from './env.server';
 
 export const SEED_PROFILE = {
   display_name: 'Javier Olivieri',
-  bio: 'Ingeniero de software enfocado en agentes de IA y automatización. Me interesa intercambiar experiencias y explorar colaboraciones profesionales.',
+  bio: 'Software engineer focused on AI agents and automation. I like to exchange experiences and explore professional collaborations.',
   city: 'Rosario, Santa Fe, Argentina',
-  goal: 'Conocer profesionales de agentes de IA o automatización en Rosario y proponer un café para intercambiar experiencias.',
+  goal: 'Meet AI agent and automation professionals in Rosario and suggest a coffee to swap experiences.',
   website: 'https://javierolivieri.com/es/', contact_url: null, mode: 'networking', batch_size: 2, daily_contact_limit: 2, frequency: 'manual',
 };
 
