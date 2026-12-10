@@ -14,8 +14,15 @@ Your professional representative. RepMe researches real people in your city, **e
 | Web research (OpenAI Responses API + `web_search`) and structured evaluation | Real |
 | Deterministic scoring + gates in TypeScript (the model never decides the ranking) | Real |
 | Editor, versioned approval (compare-and-swap), authorized copy, `exported` event | Real |
+| UI: Opportunities (recommendation hero, mutual-value diagram, evidence, scoring + gates, outreach editor), Profile & mission with Storage photo, responsive (mobile app-like) | Real, connected to the live API |
 | Interactive preview with fictional data (clearly labeled, no auth, no OpenAI cost) | Simulated, separate from live |
 | CV import (PDF), own-WhatsApp link, manual contact, reply analysis, Business mode, learning, Apollo | **Not in V1** |
+
+## Live demo
+
+- App: https://repme-seven.vercel.app (signed out = fictional preview; signed in = your real data)
+- Sign in with the existing Supabase Auth user (public signup is disabled). Only the owner can run searches (they use OpenAI credits).
+- Tip: open searches vary between runs. Use **Try profiles you already know** (up to 3 https links) for a reliable demo.
 
 ## How the engine works
 
@@ -68,4 +75,6 @@ Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres + RLS
 
 - A run takes 60–90 s; it runs synchronously inside the request (`maxDuration = 120`).
 - Research quality depends on what is publicly published; if no candidate has a verifiable direct channel, the run honestly returns `pending_contact` / zero selected.
-- Outreach language follows the mission (Spanish for Rosario).
+- All UI and generated content is in American English.
+- Search results vary between runs; when no candidate has a verifiable direct channel the run honestly returns `pending_contact` / zero recommended.
+- Clipboard copy needs a browser that allows it; otherwise the app shows the text to copy manually and does not log an export.
