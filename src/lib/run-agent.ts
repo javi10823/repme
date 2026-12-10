@@ -69,7 +69,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const norm = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   const ex = new Set(exclude.map(norm));
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
-  const cands: Cand[] = batch.candidates.filter(c => !ex.has(norm(c.full_name))).slice(0, AI.maxResearchCandidates);
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2), catMap, inTok, outTok };
 }
 
@@ -158,14 +158,16 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       }
     }
     // Fewer than 3 new people? Top up with people from earlier searches (best first) so the user always sees a full list.
-    const have = new Set(uniq.map(r => r.identity_key as string));
+    const normN = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
+    const have = new Set(uniq.map(r => r.identity_key as string)); const haveN = new Set(uniq.map(r => normN(String(r.full_name))));
     const missing = Math.max(0, 3 - uniq.length);
     if (missing > 0) {
       const { data: old } = await admin().from('repme_opportunities').select('*').eq('user_id', uid).neq('run_id', runId).order('final_score', { ascending: false }).limit(60);
       const rank: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
       const pick = new Map<string, any>();
       for (const o of (old ?? []).sort((a: any, b: any) => (rank[a.decision] - rank[b.decision]) || (b.final_score - a.final_score))) {
-        if (!have.has(o.identity_key) && !pick.has(o.identity_key)) pick.set(o.identity_key, o);
+        const nn = normN(String(o.full_name));
+        if (!have.has(o.identity_key) && !haveN.has(nn)) { haveN.add(nn); pick.set(o.identity_key, o); }
       }
       let selectedCount = uniq.filter(r => r.decision === 'selected').length;
       const cap = Math.min(Number(profile.batch_size) || 2, 2);
