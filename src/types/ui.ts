@@ -1,0 +1,121 @@
+export type DataMode = 'live' | 'demo';
+export type ObjectiveMode = 'networking' | 'business';
+export type Scenario = 'live' | 'demo';
+export type Capabilities = {
+  research: boolean;
+  cvImport: boolean;
+  publicProfiles: boolean;
+  replyAnalysis: boolean;
+  business: boolean;
+  learning: boolean;
+  apollo: boolean;
+  emailTest: boolean;
+  scheduler: boolean;
+};
+export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
+export type ContactChannel = { kind: 'email' | 'whatsapp'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
+export type ProfessionalIdentity = {
+  headline: string | null; years_experience: number | null; specialties: string[];
+  skills: string[]; industries: string[]; experience: string[]; value_offer: string | null;
+  linkedin_url: string | null; github_url: string | null; portfolio_url: string | null;
+  other_links: { label: string; url: string }[];
+};
+export type CvSuggestion = { display_name: string | null; bio: string | null; city: string | null; website: string | null; whatsapp_number: string | null; professional_identity: ProfessionalIdentity };
+export type PublicProfileLink = { kind: 'linkedin'|'x'|'website'|'github'|'instagram'|'other'; url: string; source_id: string | null; source_url: string | null };
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: string; message: string };
+export type ProfileView = {
+  user_id: string; display_name: string; bio: string; city: string; goal: string;
+  website: string | null; contact_url: string | null; mode: ObjectiveMode;
+  professional_identity: ProfessionalIdentity; avatar_id: number | null;
+  whatsapp_number: string | null; whatsapp_confirmed: boolean; whatsapp_share_enabled: boolean;
+  batch_size: number; daily_contact_limit: number;
+  frequency: 'manual' | 'daily' | 'weekdays'; created_at: string;
+  /** Supabase Storage path (private bucket `avatars`) and a short-lived signed URL. */
+  avatar_path: string | null; avatar_url: string | null;
+};
+export type SourceView = {
+  id: string; title: string; url: string | null;
+};
+export type EvidenceView = {
+  source_id: string; claim: string;
+  kind: 'identity' | 'location' | 'professional_hook' | 'business_signal';
+  source: SourceView | null;
+  id: string; date: string | null; relevance: string | null;
+};
+export type DimensionKey = 'goal' | 'mutual' | 'evidence' | 'timing' | 'feasibility';
+export type DimensionView = { value: number; reason: string };
+export type StrategyView = {
+  key: 'shared_topic' | 'complementary_expertise' | 'project_collaboration'
+    | 'public_event' | 'business_signal';
+  why_this_person: string; value_we_offer: string; value_for_user: string;
+  opening_angle: string; uncertainty: string; desired_outcome: string;
+  next_action: string; source_ids: string[];
+  opening_evidence_id: string | null; profile_basis: string | null; channel_reason: string | null;
+};
+export type OpportunityView = {
+  id: string; run_id: string; identity_key: string; mode: ObjectiveMode;
+  full_name: string; organization: string | null; role: string | null;
+  profile_url: string | null; email: string | null; email_status: string;
+  contact_channels: ContactChannel[]; contact_status: 'available' | 'pending';
+  recommended_channel: 'email' | 'whatsapp' | null;
+  skipped: boolean; public_profile_links: PublicProfileLink[];
+  draft_trace_valid: boolean; own_whatsapp_snapshot: string | null;
+  gates: { key: string; passed: boolean; reason: string }[];
+  source_mode: 'web' | 'provided' | 'fixture'; evidence: EvidenceView[];
+  dimensions: Partial<Record<DimensionKey, DimensionView>>;
+  base_score: number; feedback_adjustment: number; final_score: number;
+  strategy: StrategyView | null; strategy_key: StrategyView['key'];
+  decision: Decision; decision_reason: string;
+  subject: string | null; body: string | null;
+  review_status: 'needs_review' | 'ready' | 'rejected';
+  draft_version: number; approved_version: number | null;
+  status: 'candidate' | 'approved' | 'contacted' | 'replied'
+    | 'meeting_proposed' | 'meeting_confirmed' | 'closed' | 'do_not_contact';
+  next_action: string | null; next_action_at: string | null;
+  contacted_at: string | null; meeting_confirmed_at: string | null;
+  created_at: string;
+};
+export type RunView = {
+  id: string; mode: ObjectiveMode; goal_snapshot: string;
+  status: 'running' | 'completed' | 'partial' | 'failed'; stage: string;
+  sources: SourceView[]; strategy_snapshot: LearningView[];
+  error_code: string | null; input_tokens: number; output_tokens: number;
+  started_at: string; finished_at: string | null;
+};
+export type ReplyAnalysisView = {
+  intent: 'positive' | 'question' | 'objection' | 'neutral' | 'negative'
+    | 'opt_out' | 'meeting_proposed' | 'unclear';
+  reason: string;
+  next_action: 'reply' | 'propose_meeting' | 'answer_question' | 'wait'
+    | 'close' | 'suppress' | 'human_review';
+  draft_subject: string | null; draft_body: string | null;
+  missing_information: string[];
+};
+export type ConversationView = {
+  opportunity_id: string; scenario: Scenario;
+  status: OpportunityView['status']; next_action: string | null;
+  next_action_at: string | null;
+  events: Array<{
+    id: string;
+    kind: 'exported' | 'contacted' | 'reply' | 'meeting_confirmed' | 'closed'
+      | 'do_not_contact' | 'no_reply_eligible' | 'followup_confirmed';
+    created_at: string; text: string | null; summary: string | null;
+    analysis: ReplyAnalysisView | null;
+  }>;
+};
+export type LearningView = {
+  mode: ObjectiveMode; strategy_key: StrategyView['key']; scenario: Scenario;
+  n: number; sum: number; feedback_adjustment: number;
+};
+export type DashboardView = {
+  data_mode: DataMode; mode: ObjectiveMode; capabilities: Capabilities;
+  run: RunView | null; opportunities: OpportunityView[];
+  conversations: ConversationView[]; learning: LearningView[];
+  metrics: {
+    evaluated: number; selected: number; approved: number;
+    contacted: number | null; replied: number | null;
+    meetings_confirmed: number | null; reply_rate: number | null;
+  };
+};
