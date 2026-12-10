@@ -57,7 +57,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const catalog = buildCatalog(research);
     const ranWeb = (research.output ?? []).some((o: any) => o.type === 'web_search_call');
     if (!ranWeb || !catalog.length) { await admin().from('repme_runs').update({ sources: catalog }).eq('id', runId).eq('user_id', uid); await fail('NO_WEB_SOURCES', 'partial'); return; }
-    await admin().from('repme_runs').update({ sources: catalog, stage: 'evaluation' }).eq('id', runId).eq('user_id', uid);
+    await admin().from('repme_runs').update({ sources: catalog, stage: 'evaluation', strategy_snapshot: { research_excerpt: String(research.output_text ?? '').slice(0, 8000) } }).eq('id', runId).eq('user_id', uid);
 
     // ---- Call 2: structured evaluation + strategy + draft ----
     const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
