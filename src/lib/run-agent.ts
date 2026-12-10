@@ -104,7 +104,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (urls.length && !deadline.aborted) {
         await stage('research');
         try {
-          const p2 = await analyze(profile, urls, deadline, true, stage, blocked);
+          const p2 = await analyze(profile, urls, deadline, true, stage, blocked, prior);
           inTok += p2.inTok; outTok += p2.outTok; p2.scored.forEach(x => seen.add(x.c.full_name));
           if (nSel(p2) > nSel(pass)) { pass = p2; usedProvided = true; }
         } catch { /* keep the first pass */ }
