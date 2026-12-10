@@ -5,8 +5,8 @@ import { env } from './env.server';
 
 export const AI = {
   model: 'gpt-5.4-mini-2026-03-17',
-  researchTimeoutMs: 45_000, decisionTimeoutMs: 30_000, runDeadlineMs: 90_000,
-  maxWebToolCalls: 4, maxResearchCandidates: 3, maxSelected: 2,
+  researchTimeoutMs: 50_000, decisionTimeoutMs: 30_000, runDeadlineMs: 150_000,
+  maxWebToolCalls: 5, maxResearchCandidates: 3, maxSelected: 2,
   researchMaxTokens: 4200, decisionMaxTokens: 4500,
 } as const;
 

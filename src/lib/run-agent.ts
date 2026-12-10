@@ -27,6 +27,49 @@ function buildCatalog(resp: any): Source[] {
   return [...seen.values()];
 }
 
+type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number };
+
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>): Promise<Pass> {
+  const pi = profile.professional_identity as Record<string, unknown>;
+  const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
+  const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
+    (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
+    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ninguna.`;
+  let research;
+  try {
+    research = await openai().responses.create({
+      model: AI.model, instructions: RESEARCH_PROMPT, input,
+      reasoning: { effort: 'low' }, tools: [{ type: 'web_search' }], tool_choice: 'required',
+      max_tool_calls: AI.maxWebToolCalls, include: ['web_search_call.action.sources'], store: false,
+      max_output_tokens: AI.researchMaxTokens,
+    } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
+  } catch { throw new ApiError(502, 'RESEARCH_FAILED', 'Research call failed or timed out'); }
+  const catalog = buildCatalog(research);
+  const ranWeb = (research.output ?? []).some((o: any) => o.type === 'web_search_call');
+  let inTok = research.usage?.input_tokens ?? 0, outTok = research.usage?.output_tokens ?? 0;
+  if (!ranWeb || !catalog.length) throw new ApiError(502, 'NO_WEB_SOURCES', 'Web search returned no sources');
+  await onStage('evaluation');
+
+  const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
+    `<source_catalog>\n${JSON.stringify(catalog.map(s => ({ id: s.id, title: s.title, url: s.url })))}\n</source_catalog>\n` +
+    `<research untrusted="true">\n${research.output_text}\n</research>\n` +
+    `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo 3 candidatos.`;
+  let parsed;
+  try {
+    parsed = await openai().responses.parse({
+      model: AI.model, instructions: EVAL_PROMPT, input: evalInput, reasoning: { effort: 'none' }, store: false,
+      max_output_tokens: AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
+    } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
+  } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
+  inTok += parsed.usage?.input_tokens ?? 0; outTok += parsed.usage?.output_tokens ?? 0;
+  const batch = parsed.output_parsed as import('./ai').Batch | null;
+  if (!batch || parsed.status === 'incomplete') throw new ApiError(502, 'EVALUATION_INVALID', 'Evaluation output was incomplete');
+  await onStage('strategy');
+  const catMap = new Map(catalog.map(s => [s.id, s]));
+  const cands: Cand[] = batch.candidates.slice(0, AI.maxResearchCandidates);
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2), catMap, inTok, outTok };
+}
+
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
   const { runId, profile, provided } = opts;
   const uid = profile.user_id;
@@ -34,56 +77,34 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
   let inTok = 0, outTok = 0;
   const fail = async (code: string, status: 'failed' | 'partial' = 'failed') => {
     await admin().from('repme_runs').update({ status, error_code: code, finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid);
-    return code;
   };
-
+  const stage = async (st: string) => { await setStage(runId, uid, st); };
   try {
-    // ---- Call 1: research with web search ----
-    const pi = profile.professional_identity as Record<string, unknown>;
-    const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
-    const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
-      (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.\n` : '') +
-      `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ninguna.`;
-    let research;
-    try {
-      research = await openai().responses.create({
-        model: AI.model, instructions: RESEARCH_PROMPT, input,
-        reasoning: { effort: 'low' }, tools: [{ type: 'web_search' }], tool_choice: 'required',
-        max_tool_calls: AI.maxWebToolCalls, include: ['web_search_call.action.sources'], store: false,
-        max_output_tokens: AI.researchMaxTokens,
-      } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
-    } catch { throw new ApiError(502, 'RESEARCH_FAILED', 'Research call failed or timed out'); }
-    inTok += research.usage?.input_tokens ?? 0; outTok += research.usage?.output_tokens ?? 0;
-    const catalog = buildCatalog(research);
-    const ranWeb = (research.output ?? []).some((o: any) => o.type === 'web_search_call');
-    if (!ranWeb || !catalog.length) { await admin().from('repme_runs').update({ sources: catalog }).eq('id', runId).eq('user_id', uid); await fail('NO_WEB_SOURCES', 'partial'); return; }
-    await admin().from('repme_runs').update({ sources: catalog, stage: 'evaluation', strategy_snapshot: { research_excerpt: String(research.output_text ?? '').slice(0, 8000) } }).eq('id', runId).eq('user_id', uid);
-
-    // ---- Call 2: structured evaluation + strategy + draft ----
-    const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
-      `<source_catalog>\n${JSON.stringify(catalog.map(s => ({ id: s.id, title: s.title, url: s.url })))}\n</source_catalog>\n` +
-      `<research untrusted="true">\n${research.output_text}\n</research>\n` +
-      `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo 3 candidatos.`;
-    let parsed;
-    try {
-      parsed = await openai().responses.parse({
-        model: AI.model, instructions: EVAL_PROMPT, input: evalInput, reasoning: { effort: 'none' }, store: false,
-        max_output_tokens: AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
-      } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
-    } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
-    inTok += parsed.usage?.input_tokens ?? 0; outTok += parsed.usage?.output_tokens ?? 0;
-    const batch = parsed.output_parsed as import('./ai').Batch | null;
-    if (!batch || parsed.status === 'incomplete') { await fail('EVALUATION_INVALID'); return; }
-    const cands: Cand[] = batch.candidates.slice(0, AI.maxResearchCandidates);
-    await setStage(runId, uid, 'strategy');
-
-    // ---- Deterministic decision ----
-    const catMap = new Map(catalog.map(s => [s.id, s]));
     const { data: dnc } = await admin().from('repme_opportunities').select('identity_key').eq('user_id', uid).eq('status', 'do_not_contact');
     const blocked = new Set((dnc ?? []).map(r => r.identity_key as string));
-    const scored = decide(cands, catMap, blocked, Number(profile.batch_size) || 2);
 
-    const rows = scored.map(s => {
+    let pass = await analyze(profile, provided, deadline, false, stage, blocked);
+    inTok += pass.inTok; outTok += pass.outTok;
+    let usedProvided = provided.length > 0;
+    const nSel = (p: Pass) => p.scored.filter(x => x.decision === 'selected').length;
+
+    // Reliability: if nothing is recommendable, enrich the people already discovered (same tool, same gates).
+    if (nSel(pass) === 0 && provided.length === 0 && !deadline.aborted) {
+      const urls = pass.scored.filter(x => x.c.profile_source_id && x.decision !== 'rejected' || (x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed))
+        .map(x => pass.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
+      if (urls.length) {
+        await stage('research');
+        try {
+          const p2 = await analyze(profile, urls, deadline, true, stage, blocked);
+          inTok += p2.inTok; outTok += p2.outTok;
+          if (nSel(p2) > nSel(pass)) { pass = p2; usedProvided = true; }
+        } catch { /* keep the first pass */ }
+      }
+    }
+
+    await admin().from('repme_runs').update({ sources: pass.catalog, strategy_snapshot: { research_excerpt: pass.research.slice(0, 8000) } }).eq('id', runId).eq('user_id', uid);
+    const catMap = pass.catMap;
+    const rows = pass.scored.map(s => {
       const c = s.c;
       const selected = s.decision === 'selected';
       const rec = s.channels.find(x => x.kind === c.recommended_channel)?.kind ?? s.channels[0]?.kind ?? null;
@@ -96,7 +117,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         profile_url: c.profile_source_id ? catMap.get(c.profile_source_id)?.url ?? null : null,
         email: email?.value ?? null, email_status: email ? 'published' : 'unavailable',
         contact_channels: s.channels, contact_status: s.channels.length ? 'available' : 'pending',
-        recommended_channel: rec, gates: s.gates, source_mode: provided.length ? 'provided' : 'web',
+        recommended_channel: rec, gates: s.gates, source_mode: usedProvided ? 'provided' : 'web',
         evidence, dimensions: c.dimensions, base_score: s.base, feedback_adjustment: 0, final_score: s.base,
         strategy: c.strategy, strategy_key: c.strategy.key, decision: s.decision, decision_reason: s.reason,
         subject: selected && rec === 'email' ? c.subject : null, body: selected ? c.body : null,
@@ -111,7 +132,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     }
     await admin().from('repme_runs').update({ status: 'completed', stage: 'done', finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid).eq('status', 'running');
   } catch (e) {
-    await fail(e instanceof ApiError ? e.code : 'RUN_FAILED');
+    await fail(e instanceof ApiError ? e.code : 'RUN_FAILED', e instanceof ApiError && e.code === 'NO_WEB_SOURCES' ? 'partial' : 'failed');
     if (e instanceof ApiError) throw new ApiError(e.status, e.code, e.message, runId);
     throw e;
   }
