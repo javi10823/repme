@@ -1,0 +1,20 @@
+import 'server-only';
+
+function need(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', `Missing server configuration: ${name}`);
+  return v;
+}
+export const env = {
+  get supabaseUrl() { return need('NEXT_PUBLIC_SUPABASE_URL'); },
+  get publishableKey() { return need('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'); },
+  get secretKey() { return need('SUPABASE_SECRET_KEY'); },
+  get ownerId() { return need('DEMO_OWNER_USER_ID'); },
+  get openaiKey() { return need('OPENAI_API_KEY'); },
+};
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string, public run_id?: string) {
+    super(message);
+  }
+}

@@ -1,0 +1,101 @@
+import type { Cand } from './ai';
+
+export const WEIGHTS = { goal: 30, mutual: 25, evidence: 20, timing: 15, feasibility: 10 } as const;
+export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
+export function baseScore(d: Dims) {
+  return Math.round(Object.entries(WEIGHTS).reduce((s, [k, w]) => s + d[k as keyof typeof WEIGHTS].value * w / 100, 0));
+}
+
+export type Source = { id: string; title: string; url: string | null };
+export type Gate = { key: string; passed: boolean; reason: string };
+export type Channel = { kind: 'email' | 'whatsapp'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
+
+const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
+const isHttps = (u: string | null | undefined) => !!u && /^https:\/\//i.test(u);
+
+export function identityKey(c: Cand, catalog: Map<string, Source>): string {
+  const url = c.profile_source_id ? catalog.get(c.profile_source_id)?.url : null;
+  if (url && isHttps(url)) {
+    try {
+      const u = new URL(url);
+      return `${u.hostname.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}`.toLowerCase();
+    } catch { /* fallthrough */ }
+  }
+  const norm = (s: string | null) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `${norm(c.full_name)}|${norm(c.organization)}`;
+}
+
+export function validChannels(c: Cand, catalog: Map<string, Source>): Channel[] {
+  const out: Channel[] = [];
+  for (const ch of c.contact_channels) {
+    const src = catalog.get(ch.source_id);
+    if (!src || !isHttps(src.url) || !ch.attribution.trim()) continue;
+    const v = ch.value.trim();
+    if (ch.kind === 'email' && !EMAIL.test(v)) continue;
+    if (ch.kind === 'whatsapp') {
+      const d = v.replace(/\D/g, '');
+      if (d.length < 8 || d.length > 15) continue;
+    }
+    out.push({ kind: ch.kind, value: v, source_url: src.url, source_id: ch.source_id, attribution: ch.attribution, provenance: 'web' });
+  }
+  return out;
+}
+
+export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked: boolean): Gate[] {
+  const ev = c.evidence;
+  const idsOk = ev.every(e => catalog.has(e.source_id)) && c.strategy.source_ids.every(s => catalog.has(s)) &&
+    (c.profile_source_id === null || catalog.has(c.profile_source_id));
+  const evIds = new Set(ev.map(e => e.id));
+  const hook = ev.find(e => e.kind === 'professional_hook' && catalog.has(e.source_id));
+  return [
+    { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => e.kind === 'identity' && catalog.has(e.source_id)), reason: 'Individual identity backed by a cited source' },
+    { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)), reason: 'Documented link to the target city (not inferred from company HQ)' },
+    { key: 'professional_hook', passed: !!hook, reason: 'A specific professional fact with a cited source' },
+    { key: 'source_ids', passed: idsOk && evIds.size === ev.length, reason: 'All evidence/strategy source IDs exist in the real source catalog' },
+    { key: 'mutual', passed: c.strategy.value_we_offer.trim().length > 0 && c.strategy.value_for_user.trim().length > 0, reason: 'Value for both sides is stated' },
+    { key: 'eligible', passed: c.eligible, reason: c.eligible ? 'Evaluator marked eligible' : (c.rejection_reason ?? 'Evaluator marked not eligible') },
+    { key: 'no_contact_list', passed: !blocked, reason: blocked ? 'Identity is on the do-not-contact list' : 'Not on the do-not-contact list' },
+  ];
+}
+
+export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
+export type Scored = {
+  c: Cand; key: string; gates: Gate[]; channels: Channel[]; base: number;
+  decision: Decision; reason: string;
+};
+
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number): Scored[] {
+  const seen = new Set<string>();
+  const scored: Scored[] = [];
+  for (const c of cands) {
+    const key = identityKey(c, catalog);
+    const dup = seen.has(key); seen.add(key);
+    const gates = professionalGates(c, catalog, blockedKeys.has(key));
+    gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run' });
+    const base = baseScore(c.dimensions);
+    const thr: Gate[] = [
+      { key: 'threshold_base', passed: base >= 70, reason: `Overall score ${base} (min 70)` },
+      { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)` },
+      { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)` },
+    ];
+    const channels = validChannels(c, catalog);
+    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, reason: channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : 'No professional email/WhatsApp published with a source' };
+    const all = [...gates, ...thr, channelGate];
+    const failedPro = gates.find(g => !g.passed);
+    const failedThr = thr.find(g => !g.passed);
+    let decision: Decision; let reason: string;
+    if (failedPro) { decision = 'rejected'; reason = `Failed gate "${failedPro.key}": ${failedPro.reason}`; }
+    else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; }
+    else if (!channels.length) { decision = 'pending_contact'; reason = 'Passes all professional gates but no direct professional channel with a source was found'; }
+    else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; }
+    scored.push({ c, key, gates: all, channels, base, decision, reason });
+  }
+  const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
+    b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || a.key.localeCompare(b.key));
+  const top = Math.min(batchSize, 2);
+  valid.forEach((s, i) => {
+    if (i < top) { s.decision = 'selected'; s.reason = `Selected #${i + 1} of ${valid.length} valid: score ${s.base}, direct channel with source`; }
+    else s.reason = `Valid but outside the ${top}-slot cap (score ${s.base}); kept in reserve`;
+  });
+  return scored;
+}

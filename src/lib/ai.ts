@@ -1,0 +1,44 @@
+import 'server-only';
+import OpenAI from 'openai';
+import { z } from 'zod';
+import { env } from './env.server';
+
+export const AI = {
+  model: 'gpt-5.4-mini-2026-03-17',
+  researchTimeoutMs: 45_000, decisionTimeoutMs: 30_000, runDeadlineMs: 90_000,
+  maxWebToolCalls: 4, maxResearchCandidates: 3, maxSelected: 2,
+  researchMaxTokens: 4200, decisionMaxTokens: 4500,
+} as const;
+
+let _c: OpenAI | null = null;
+export function openai(): OpenAI {
+  if (!_c) _c = new OpenAI({ apiKey: env.openaiKey, maxRetries: 0 });
+  return _c;
+}
+
+const dimension = z.object({ value: z.number().int().min(0).max(100), reason: z.string() });
+export const strategyKeys = ['shared_topic', 'complementary_expertise', 'project_collaboration', 'public_event', 'business_signal'] as const;
+export const BatchSchema = z.object({
+  candidates: z.array(z.object({
+    full_name: z.string(), role: z.string().nullable(), organization: z.string().nullable(),
+    profile_source_id: z.string().nullable(), city_supported: z.boolean(),
+    contact_channels: z.array(z.object({ kind: z.enum(['email', 'whatsapp']), value: z.string(), source_id: z.string(), attribution: z.string() })),
+    recommended_channel: z.enum(['email', 'whatsapp']).nullable(),
+    evidence: z.array(z.object({
+      id: z.string(), source_id: z.string(), claim: z.string(), date: z.string().nullable(), relevance: z.string(),
+      kind: z.enum(['identity', 'location', 'professional_hook', 'business_signal']),
+    })),
+    eligible: z.boolean(), rejection_reason: z.string().nullable(),
+    dimensions: z.object({ goal: dimension, mutual: dimension, evidence: dimension, timing: dimension, feasibility: dimension }),
+    strategy: z.object({
+      key: z.enum(strategyKeys), why_this_person: z.string(), value_we_offer: z.string(),
+      value_for_user: z.string(), opening_angle: z.string(), uncertainty: z.string(),
+      desired_outcome: z.string(), next_action: z.string(), source_ids: z.array(z.string()),
+      opening_evidence_id: z.string().nullable(), profile_basis: z.string().nullable(), channel_reason: z.string().nullable(),
+    }),
+    subject: z.string().nullable(), body: z.string().nullable(),
+  })),
+  summary: z.string(),
+});
+export type Batch = z.infer<typeof BatchSchema>;
+export type Cand = Batch['candidates'][number];
