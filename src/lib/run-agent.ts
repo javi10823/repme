@@ -84,13 +84,16 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const { data: dnc } = await admin().from('repme_opportunities').select('identity_key').eq('user_id', uid).eq('status', 'do_not_contact');
     const blocked = new Set((dnc ?? []).map(r => r.identity_key as string));
 
-    let pass = await analyze(profile, provided, deadline, false, stage, blocked);
+    // Every search should surface NEW people: exclude everyone already evaluated in earlier runs.
+    const { data: prev } = await admin().from('repme_opportunities').select('full_name').eq('user_id', uid).order('created_at', { ascending: false }).limit(40);
+    const prior = [...new Set((prev ?? []).map(r => String(r.full_name)))].slice(0, 30);
+    let pass = await analyze(profile, provided, deadline, false, stage, blocked, provided.length ? [] : prior);
     inTok += pass.inTok; outTok += pass.outTok;
     let usedProvided = provided.length > 0;
     const nSel = (p: Pass) => p.scored.filter(x => x.decision === 'selected').length;
 
     // Reliability: keep trying inside the time budget until something is recommendable (same tool, same gates).
-    const seen = new Set(pass.scored.map(x => x.c.full_name));
+    const seen = new Set([...prior, ...pass.scored.map(x => x.c.full_name)]);
     const left = () => AI.runDeadlineMs - (Date.now() - runStart) - 75_000; // a pass needs ~75s worst case
     if (nSel(pass) === 0 && provided.length === 0) {
       const urls = pass.scored.filter(x => x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)

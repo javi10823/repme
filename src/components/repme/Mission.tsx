@@ -7,6 +7,7 @@ import { Avatar, Btn, Card, Spinner } from './ui';
 
 const csv = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
 const nul = (s: string) => (s.trim() ? s.trim() : null);
+const link = (s: string) => { const t = s.trim(); if (!t) return null; return /^https?:\/\//i.test(t) ? t.replace(/^http:\/\//i, 'https://') : `https://${t.replace(/^\/+/, '')}`; };
 const Field = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) =>
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
 const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal disabled:bg-neutral';
@@ -34,10 +35,10 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     const identity: ProfessionalIdentity = {
       headline: nul(f.headline), years_experience: f.years.trim() ? Math.max(0, Math.min(70, parseInt(f.years, 10) || 0)) : null,
       specialties: csv(f.specialties), skills: csv(f.skills), industries: csv(f.industries), experience: exp, value_offer: nul(f.value_offer),
-      linkedin_url: nul(f.linkedin), github_url: nul(f.github), portfolio_url: nul(f.portfolio), other_links: pi.other_links,
+      linkedin_url: link(f.linkedin), github_url: link(f.github), portfolio_url: link(f.portfolio), other_links: pi.other_links,
     };
     const input: ProfileEditable = {
-      display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: nul(f.website), contact_url: nul(f.contact_url),
+      display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url),
       professional_identity: identity, avatar_id: profile.avatar_id, whatsapp_number: profile.whatsapp_number, whatsapp_confirmed: profile.whatsapp_confirmed,
       whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: profile.daily_contact_limit, frequency: 'manual',
     };
@@ -155,6 +156,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
           </Card>
         </div>
       )}
+      {msg && !msg.ok && <p role="alert" className="mt-4 rounded-xl bg-errbg p-3 text-[14px] text-err">{msg.t}</p>}
       <div className="mt-5"><Btn v="primary" onClick={save} disabled={dis || busy === 'save'}>{busy === 'save' ? <Spinner /> : null} {tab === 'pro' ? 'Save profile' : 'Save mission'}</Btn></div>
     </div>
   );
