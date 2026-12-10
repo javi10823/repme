@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw, Search, Undo2 } from 'lucide-react';
 import type { DashboardView, OpportunityView, ProfileView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
-import { Btn, Card, Chip, Spinner } from './ui';
+import { AvatarCtx, Btn, Card, Chip, Spinner, assignAvatars } from './ui';
 import { Hero, Rejection } from './Hero';
 import { Research } from './Research';
 import { Editor } from './Editor';
@@ -26,6 +26,7 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
   const urlsOk = parsed.length > 0 && parsed.length <= 3 && parsed.every(u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u));
   const researchRef = useRef<HTMLElement>(null);
   const items = dash?.opportunities ?? [];
+  const avatarMap = useMemo(() => assignAvatars(items.map(o => o.id), [profile.avatar_id]), [items, profile.avatar_id]);
   const recs = useMemo(() => items.filter(o => o.decision === 'selected' && !o.skipped), [items]);
   const sel = items.find(o => o.id === selId) ?? null;
   const hero = sel && sel.decision === 'selected' && !sel.skipped ? sel : recs[0] ?? null;
@@ -43,6 +44,7 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
   const scrollToResearch = () => setTimeout(() => researchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
 
   return (
+    <AvatarCtx.Provider value={avatarMap}>
     <div>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -117,5 +119,6 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
         </>
       )}
     </div>
+    </AvatarCtx.Provider>
   );
 }

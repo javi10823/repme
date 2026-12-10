@@ -4,7 +4,7 @@ import type { DashboardView, OpportunityView, ProfileView } from '@/types/ui';
 export const DEMO_PROFILE: ProfileView = {
   user_id: 'demo', display_name: 'Alex Rivera', bio: 'Software engineer focused on AI agents and automation.',
   city: 'Rosario, Argentina', goal: 'Meet AI agent and automation professionals in Rosario and suggest a coffee to swap experiences.',
-  website: null, contact_url: null, mode: 'networking', avatar_id: null, whatsapp_number: null, whatsapp_confirmed: false,
+  website: null, contact_url: null, mode: 'networking', avatar_id: 1, whatsapp_number: null, whatsapp_confirmed: false,
   whatsapp_share_enabled: false, batch_size: 2, daily_contact_limit: 2, frequency: 'manual', created_at: '2026-01-01T00:00:00Z',
   avatar_path: null, avatar_url: null,
   professional_identity: { headline: 'AI agents engineer', years_experience: 8, specialties: ['AI agents', 'Automation'], skills: ['TypeScript', 'Python', 'LLM evals'], industries: ['Software'], experience: [], value_offer: 'AI agents and deterministic validators to evaluate them.', linkedin_url: null, github_url: null, portfolio_url: null, other_links: [] },

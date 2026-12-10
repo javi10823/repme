@@ -1,5 +1,5 @@
 'use client';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { initials } from './util';
 
 export function Btn({ v = 'secondary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'secondary' | 'ghost' | 'mint' }) {
@@ -14,10 +14,26 @@ export function Chip({ tone = 'gray', children, className = '' }: { tone?: keyof
 }
 
 const PALETTE = ['#2E8B65', '#1F4E80', '#7A5000', '#8A3B6B', '#3D4A43', '#B25E1A'];
-export function Avatar({ name, url, size = 40, ring = false }: { name: string; url?: string | null; size?: number; ring?: boolean }) {
+export const AvatarCtx = createContext<Record<string, number>>({});
+export const avatarSrc = (i: number) => `/avatars/avatar-${String(i).padStart(2, '0')}.webp`;
+/** Deterministic, no repeats within one search; the user's own avatar is reserved. */
+export function assignAvatars(ids: string[], reserved: (number | null)[]): Record<string, number> {
+  const used = new Set(reserved.filter((x): x is number => !!x)); const out: Record<string, number> = {};
+  for (const id of ids) {
+    let i = ([...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 10) + 1; let n = 0;
+    while (used.has(i) && n < 10) { i = (i % 10) + 1; n++; }
+    used.add(i); out[id] = i;
+  }
+  return out;
+}
+export const youSrc = (p: { avatar_url: string | null; avatar_id: number | null }) => p.avatar_url ?? (p.avatar_id ? avatarSrc(p.avatar_id) : null);
+
+export function Avatar({ name, url, size = 40, ring = false, oid }: { name: string; url?: string | null; size?: number; ring?: boolean; oid?: string }) {
+  const ctx = useContext(AvatarCtx);
+  const src = url ?? (oid && ctx[oid] ? avatarSrc(ctx[oid]) : null);
   const bg = PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
   const r = ring ? 'ring-4 ring-white shadow-soft' : '';
-  if (url) return <img src={url} alt={`${name} photo`} width={size} height={size} className={`shrink-0 rounded-full object-cover ${r}`} style={{ width: size, height: size }} />;
+  if (src) return <img src={src} alt="" width={size} height={size} className={`shrink-0 rounded-full bg-neutral object-cover ${r}`} style={{ width: size, height: size }} />;
   return <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${r}`} style={{ width: size, height: size, background: bg, fontSize: size * 0.36 }}>{initials(name)}</span>;
 }
 

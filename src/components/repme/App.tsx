@@ -10,7 +10,7 @@ import type { DashboardView, OpportunityView, ProfileView } from '@/types/ui';
 import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Login } from './Login';
-import { Avatar, Btn } from './ui';
+import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
 
 type Screen = 'opps' | 'mission' | 'login';
@@ -82,7 +82,7 @@ export default function App() {
           <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> Career · Business <span className="text-[10px]">soon</span></div>
         </nav>
         <div className="mt-auto rounded-xl bg-white/10 p-3">
-          <div className="flex items-center gap-2"><Avatar name={me.display_name} url={me.avatar_url} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">Networking · {me.city.split(',')[0]}</div></div></div>
+          <div className="flex items-center gap-2"><Avatar name={me.display_name} url={youSrc(me)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">Networking · {me.city.split(',')[0]}</div></div></div>
           {live ? <button onClick={signOut} className="mt-2 flex min-h-9 items-center gap-1 text-[12px] font-semibold text-mint"><LogOut size={13} /> Sign out</button>
             : <button onClick={() => setScreen('login')} className="mt-2 min-h-9 text-[12px] font-semibold text-mint">Sign in</button>}
         </div>

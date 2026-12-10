@@ -24,7 +24,7 @@ export function OppList({ items, selectedId, onSelect }: { items: OpportunityVie
         {shown.map(o => (
           <button key={o.id} onClick={() => onSelect(o.id)} aria-current={selectedId === o.id} className={`rm-in w-full rounded-2xl border bg-white p-3 text-left shadow-soft transition hover:-translate-y-0.5 ${selectedId === o.id ? 'border-primary ring-1 ring-primary' : 'border-line'}`}>
             <div className="flex items-start gap-3">
-              <Avatar name={o.full_name} size={40} />
+              <Avatar name={o.full_name} oid={o.id} size={40} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2"><span className="truncate text-[14px] font-bold">{o.full_name}</span><span className="shrink-0 text-[12px] text-ink2">Score {o.final_score}</span></div>
                 <div className="truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</div>
@@ -40,7 +40,7 @@ export function OppList({ items, selectedId, onSelect }: { items: OpportunityVie
         ))}
         {!shown.length && <p className="text-[13px] text-ink2">Nothing in this filter.</p>}
       </div>
-      <p className="mt-3 text-[12px] text-ink2">A few points&apos; difference isn&apos;t decisive. Avatars are initials, not real photos.</p>
+      <p className="mt-3 text-[12px] text-ink2">A few points&apos; difference isn&apos;t decisive. Avatars are illustrations, not real photos.</p>
     </aside>
   );
 }
