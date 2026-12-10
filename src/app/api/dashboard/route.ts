@@ -20,6 +20,10 @@ export const GET = handle(async (req: Request) => {
   }
   const order = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 } as Record<string, number>;
   opps.sort((a, b) => order[a.decision] - order[b.decision] || b.final_score - a.final_score);
+  // One row per person (identity keys are URL-based, so the same person can appear under several URLs).
+  const normN = (n: string) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
+  const seenN = new Set<string>();
+  opps = opps.filter(o => { const k = normN(o.full_name); if (seenN.has(k)) return false; seenN.add(k); return true; });
   const opportunities = opps.map(({ user_id: _u, strategy, ...o }) => ({ ...o, strategy: strategy && Object.keys(strategy).length ? strategy : null }));
   const runView = run && { id: run.id, mode: run.mode, goal_snapshot: run.goal_snapshot, status: run.status, stage: run.stage,
     sources: run.sources, strategy_snapshot: [], error_code: run.error_code, input_tokens: run.input_tokens, output_tokens: run.output_tokens,
