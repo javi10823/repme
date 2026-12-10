@@ -97,7 +97,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
 
     // Reliability: keep trying inside the time budget until something is recommendable (same tool, same gates).
     const seen = new Set([...prior, ...pass.scored.map(x => x.c.full_name)]);
-    const left = () => AI.runDeadlineMs - (Date.now() - runStart) - 75_000; // a pass needs ~75s worst case
+    const left = () => 60_000 - (Date.now() - runStart); // only start another pass while under ~60s: keeps the whole search near 90s
     if (nSel(pass) === 0 && provided.length === 0) {
       const urls = pass.scored.filter(x => x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
         .map(x => pass.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
@@ -109,7 +109,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           if (nSel(p2) > nSel(pass)) { pass = p2; usedProvided = true; }
         } catch { /* keep the first pass */ }
       }
-      for (let attempt = 0; attempt < 2 && nSel(pass) === 0 && !deadline.aborted && left() > 0; attempt++) {
+      for (let attempt = 0; attempt < 1 && nSel(pass) === 0 && !deadline.aborted && left() > 0; attempt++) {
         await stage('research');
         try {
           const p3 = await analyze(profile, [], deadline, false, stage, blocked, [...seen]);
