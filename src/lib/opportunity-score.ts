@@ -25,16 +25,17 @@ export function identityKey(c: Cand, catalog: Map<string, Source>): string {
   return `${norm(c.full_name)}|${norm(c.organization)}`;
 }
 
-export function validChannels(c: Cand, catalog: Map<string, Source>): Channel[] {
+export function validChannels(c: Cand, catalog: Map<string, Source>, why?: string[]): Channel[] {
   const out: Channel[] = [];
   for (const ch of c.contact_channels) {
     const src = catalog.get(ch.source_id);
-    if (!src || !isHttps(src.url) || !ch.attribution.trim()) continue;
+    if (!src || !isHttps(src.url)) { why?.push(`${ch.kind} ${ch.value}: source "${ch.source_id}" is not in the real source catalog`); continue; }
+    if (!ch.attribution.trim()) { why?.push(`${ch.kind} ${ch.value}: missing attribution`); continue; }
     const v = ch.value.trim();
-    if (ch.kind === 'email' && !EMAIL.test(v)) continue;
+    if (ch.kind === 'email' && !EMAIL.test(v)) { why?.push(`${ch.kind} ${ch.value}: invalid email format`); continue; }
     if (ch.kind === 'whatsapp') {
       const d = v.replace(/\D/g, '');
-      if (d.length < 8 || d.length > 15) continue;
+      if (d.length < 8 || d.length > 15) { why?.push(`${ch.kind} ${ch.value}: invalid number`); continue; }
     }
     out.push({ kind: ch.kind, value: v, source_url: src.url, source_id: ch.source_id, attribution: ch.attribution, provenance: 'web' });
   }
@@ -78,8 +79,9 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
       { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)` },
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)` },
     ];
-    const channels = validChannels(c, catalog);
-    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, reason: channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : 'No professional email/WhatsApp published with a source' };
+    const why: string[] = [];
+    const channels = validChannels(c, catalog, why);
+    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, reason: channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : (why.length ? `Channel rejected: ${why.join('; ')}` : 'The model returned no professional email/WhatsApp with a source') };
     const all = [...gates, ...thr, channelGate];
     const failedPro = gates.find(g => !g.passed);
     const failedThr = thr.find(g => !g.passed);
