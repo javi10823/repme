@@ -66,7 +66,10 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   if (!batch || parsed.status === 'incomplete') throw new ApiError(502, 'EVALUATION_INVALID', 'Evaluation output was incomplete');
   await onStage('strategy');
   const catMap = new Map(catalog.map(s => [s.id, s]));
-  const cands: Cand[] = batch.candidates.slice(0, AI.maxResearchCandidates);
+  const norm = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
+  const ex = new Set(exclude.map(norm));
+  // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
+  const cands: Cand[] = batch.candidates.filter(c => !ex.has(norm(c.full_name))).slice(0, AI.maxResearchCandidates);
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2), catMap, inTok, outTok };
 }
 
