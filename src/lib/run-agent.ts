@@ -157,6 +157,25 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
       }
     }
+    // Fewer than 3 new people? Top up with people from earlier searches (best first) so the user always sees a full list.
+    const have = new Set(uniq.map(r => r.identity_key as string));
+    const missing = Math.max(0, 3 - uniq.length);
+    if (missing > 0) {
+      const { data: old } = await admin().from('repme_opportunities').select('*').eq('user_id', uid).neq('run_id', runId).order('final_score', { ascending: false }).limit(60);
+      const rank: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
+      const pick = new Map<string, any>();
+      for (const o of (old ?? []).sort((a: any, b: any) => (rank[a.decision] - rank[b.decision]) || (b.final_score - a.final_score))) {
+        if (!have.has(o.identity_key) && !pick.has(o.identity_key)) pick.set(o.identity_key, o);
+      }
+      let selectedCount = uniq.filter(r => r.decision === 'selected').length;
+      const cap = Math.min(Number(profile.batch_size) || 2, 2);
+      const refill = [...pick.values()].slice(0, missing).map(({ id: _i, created_at: _c, ...o }: any) => {
+        if (o.decision === 'selected') { if (selectedCount >= cap) return { ...o, run_id: runId, decision: 'reserve', decision_reason: 'Seen in an earlier search. ' + (o.decision_reason ?? '') }; selectedCount++; }
+        return { ...o, run_id: runId, decision_reason: 'Seen in an earlier search. ' + (o.decision_reason ?? '') };
+      });
+      for (const r of refill) { const one = await admin().from('repme_opportunities').insert(r); if (one.error) console.error('refill failed:', r.full_name, one.error.message); }
+    }
+
     await admin().from('repme_runs').update({ status: 'completed', stage: 'done', finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid).eq('status', 'running');
   } catch (e) {
     await fail(e instanceof ApiError ? e.code : 'RUN_FAILED', e instanceof ApiError && e.code === 'NO_WEB_SOURCES' ? 'partial' : 'failed');
