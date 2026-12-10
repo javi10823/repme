@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Camera, Trash2 } from 'lucide-react';
+import { Camera, FileText, Trash2 } from 'lucide-react';
 import type { ProfessionalIdentity, ProfileView } from '@/types/ui';
 import type { ProfileEditable, RepmeApi } from '@/services/repme-api';
 import { Avatar, Btn, Card, Spinner } from './ui';
@@ -26,12 +26,14 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const cvRef = useRef<HTMLInputElement>(null);
+  const [exp, setExp] = useState<string[]>(pi.experience);
 
   const save = async () => {
     setBusy('save'); setMsg(null);
     const identity: ProfessionalIdentity = {
       headline: nul(f.headline), years_experience: f.years.trim() ? Math.max(0, Math.min(70, parseInt(f.years, 10) || 0)) : null,
-      specialties: csv(f.specialties), skills: csv(f.skills), industries: csv(f.industries), experience: pi.experience, value_offer: nul(f.value_offer),
+      specialties: csv(f.specialties), skills: csv(f.skills), industries: csv(f.industries), experience: exp, value_offer: nul(f.value_offer),
       linkedin_url: nul(f.linkedin), github_url: nul(f.github), portfolio_url: nul(f.portfolio), other_links: pi.other_links,
     };
     const input: ProfileEditable = {
@@ -50,6 +52,24 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     setBusy('photo'); setMsg(null);
     const r = await api.uploadAvatar(file); setBusy(null);
     if (!r.ok) setMsg({ ok: false, t: r.message }); else { onProfile(r.data); setMsg({ ok: true, t: 'Photo updated.' }); }
+  };
+  const importCv = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return setMsg({ ok: false, t: 'The PDF must be 5 MB or less.' });
+    if (file.type !== 'application/pdf') return setMsg({ ok: false, t: 'Use a PDF file.' });
+    setBusy('cv'); setMsg(null);
+    const r = await api.importCv(file); setBusy(null);
+    if (!r.ok) return setMsg({ ok: false, t: r.message });
+    const c = r.data, id = c.professional_identity;
+    setF(p => ({
+      ...p, display_name: c.display_name ?? p.display_name, bio: c.bio ?? p.bio, city: c.city ?? p.city, website: c.website ?? p.website,
+      headline: id.headline ?? p.headline, years: id.years_experience != null ? String(id.years_experience) : p.years, value_offer: id.value_offer ?? p.value_offer,
+      specialties: id.specialties.length ? id.specialties.join(', ') : p.specialties, skills: id.skills.length ? id.skills.join(', ') : p.skills,
+      industries: id.industries.length ? id.industries.join(', ') : p.industries,
+      linkedin: id.linkedin_url ?? p.linkedin, github: id.github_url ?? p.github, portfolio: id.portfolio_url ?? p.portfolio,
+    }));
+    if (id.experience.length) setExp(id.experience);
+    setMsg({ ok: true, t: 'CV read. Review the suggested fields below, then press Save profile. Nothing is saved yet and the PDF is not stored.' });
   };
   const remove = async () => { setBusy('photo'); const r = await api.deleteAvatar(); setBusy(null); if (!r.ok) setMsg({ ok: false, t: r.message }); else { onProfile(r.data); setMsg({ ok: true, t: 'Photo removed.' }); } };
 
@@ -78,6 +98,12 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
               </div>
             </div>
             <p className="mt-2 text-[12px] text-ink2">JPG, PNG or WebP, up to 2 MB. Stored privately in Supabase Storage. Without a photo, your initials are shown.</p>
+          </Card>
+          <Card>
+            <h2 className="text-[17px] font-bold">Import from your CV</h2>
+            <p className="mt-1 text-[13px] text-ink2">Upload a PDF (up to 5 MB) and RepMe suggests your profile fields. You review and edit them before saving; the PDF is not stored.</p>
+            <input ref={cvRef} type="file" accept="application/pdf" hidden onChange={e => { importCv(e.target.files?.[0]); e.target.value = ''; }} />
+            <div className="mt-3"><Btn onClick={() => cvRef.current?.click()} disabled={dis || busy === 'cv'}>{busy === 'cv' ? <Spinner /> : <FileText size={15} />} {busy === 'cv' ? 'Reading your CV…' : 'Import CV (PDF)'}</Btn></div>
           </Card>
           <Card>
             <h2 className="text-[17px] font-bold">Professional details</h2>

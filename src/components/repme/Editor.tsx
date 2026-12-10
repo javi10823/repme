@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Mail, MessageCircle } from 'lucide-react';
+import { confetti } from './util';
 import type { OpportunityView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { Btn, Card, Chip, Spinner } from './ui';
@@ -40,7 +41,7 @@ export function Editor({ o, api, scenario, onUpdated, onClose }: {
   const approve = () => run('approve', async () => {
     const r = await api.updateOpportunity({ id: o.id, action: 'approve', expected_version: o.draft_version });
     if (!r.ok) return fail(r.code, r.message);
-    onUpdated(r.data); setMsg({ kind: 'ok', text: `Approved v${r.data.approved_version}. Copying doesn't send anything.` });
+    confetti(document.activeElement as HTMLElement); onUpdated(r.data); setMsg({ kind: 'ok', text: `Approved v${r.data.approved_version}. Copying doesn't send anything.` });
   });
   const copy = () => run('copy', async () => {
     const r = await api.updateOpportunity({ id: o.id, action: 'prepare_copy', expected_version: o.draft_version });
@@ -48,6 +49,7 @@ export function Editor({ o, api, scenario, onUpdated, onClose }: {
     const text = r.data.recommended_channel === 'email' ? `Subject: ${r.data.subject ?? ''}\n\n${r.data.body ?? ''}` : (r.data.body ?? '');
     try { await navigator.clipboard.writeText(text); } catch { setManual(text); setMsg({ kind: 'err', text: 'Could not access the clipboard. Select and copy the text below.' }); return; }
     const ev = await api.recordEvent({ id: o.id, request_id: uuid(), kind: 'exported', scenario, payload: { draft_version: r.data.draft_version } });
+    confetti(document.activeElement as HTMLElement);
     setMsg({ kind: 'ok', text: ev.ok ? 'Copied. RepMe never sends messages.' : 'Copied. We couldn’t log the export activity.' });
   });
   const reload = () => run('reload', async () => { const d = await api.getDashboard('networking'); if (d.ok) { const f = d.data.opportunities.find(x => x.id === o.id); if (f) onUpdated(f); } });

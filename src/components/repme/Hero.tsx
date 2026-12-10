@@ -6,9 +6,9 @@ import { channelLabel, firstName } from './util';
 
 export function Diagram({ o, you }: { o: OpportunityView; you: ProfileView }) {
   const s = o.strategy;
-  const node = (name: string, label: string, text: string, url?: string | null, oid?: string) => (
+  const node = (name: string, label: string, text: string, url?: string | null, oid?: string, fl = 'rm-float') => (
     <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-      <Avatar name={name} url={url} oid={oid} size={64} ring />
+      <span className={`${fl} rm-pulse rounded-full`}><Avatar name={name} url={url} oid={oid} size={64} ring /></span>
       <div className="text-[14px] font-bold">{name}</div>
       <div className="text-[12px] font-semibold text-primary">{label}</div>
       <p className="text-[13px] leading-snug text-ink2">{text}</p>
@@ -23,7 +23,7 @@ export function Diagram({ o, you }: { o: OpportunityView; you: ProfileView }) {
           <div className="absolute inset-x-0 border-t-2 border-dashed border-dash" />
           <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-side text-[11px] font-bold text-white">R</span>
         </div>
-        {node(o.full_name, `${firstName(o.full_name)} brings`, s?.value_for_user ?? '—', null, o.id)}
+        {node(o.full_name, `${firstName(o.full_name)} brings`, s?.value_for_user ?? '—', null, o.id, 'rm-float-b')}
       </div>
       {s && (
         <>

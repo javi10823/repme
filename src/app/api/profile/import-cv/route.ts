@@ -1,0 +1,61 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { zodTextFormat } from 'openai/helpers/zod';
+import { handle, requireUser, requireOwner } from '@/lib/supabase-server';
+import { ApiError } from '@/lib/env.server';
+import { AI, openai } from '@/lib/ai';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+const Cv = z.object({
+  display_name: z.string().nullable(), headline: z.string().nullable(), city: z.string().nullable(),
+  years_experience: z.number().nullable(), bio: z.string().nullable(), value_offer: z.string().nullable(),
+  specialties: z.array(z.string()), skills: z.array(z.string()), industries: z.array(z.string()), experience: z.array(z.string()),
+  linkedin_url: z.string().nullable(), github_url: z.string().nullable(), portfolio_url: z.string().nullable(), website: z.string().nullable(),
+});
+const https = (u: string | null) => (u && /^https:\/\/\S{3,280}$/.test(u) ? u : null);
+const cut = (a: string[], n: number, m: number) => a.map(x => x.trim().slice(0, m)).filter(Boolean).slice(0, n);
+
+const PROMPT = `Extract a professional profile from the attached CV. Write in American English.
+Use ONLY facts that are written in the document. Never invent anything; use null or [] when a field is not present.
+Do not include phone numbers or email addresses. headline: current title in a short phrase. bio: 2-3 first-person sentences built only from the CV, max 600 chars.
+value_offer: one sentence on what this person can offer professional contacts, grounded in the CV. experience: up to 6 short lines "Role, Company (years)".
+Links: only full https URLs that appear in the CV.`;
+
+export const POST = handle(async (req: Request) => {
+  const { user } = await requireUser(req);
+  requireOwner(user);
+  const form = await req.formData().catch(() => null);
+  const file = form?.get('file');
+  if (!(file instanceof File)) throw new ApiError(422, 'INVALID_INPUT', 'Attach a PDF file');
+  if (file.size > 5 * 1024 * 1024) throw new ApiError(422, 'INVALID_INPUT', 'The PDF must be 5 MB or less');
+  const buf = Buffer.from(await file.arrayBuffer());
+  if (file.type !== 'application/pdf' || buf.subarray(0, 4).toString('latin1') !== '%PDF') throw new ApiError(422, 'INVALID_INPUT', 'That file is not a PDF');
+
+  let parsed;
+  try {
+    parsed = await openai().responses.parse({
+      model: AI.model, instructions: PROMPT, reasoning: { effort: 'none' }, store: false, max_output_tokens: 3000,
+      input: [{ role: 'user', content: [
+        { type: 'input_file', filename: 'cv.pdf', file_data: `data:application/pdf;base64,${buf.toString('base64')}` },
+        { type: 'input_text', text: 'Extract the profile.' },
+      ] }],
+      text: { format: zodTextFormat(Cv, 'cv') },
+    } as any, { signal: AbortSignal.timeout(45_000) });
+  } catch { throw new ApiError(502, 'CV_FAILED', 'Could not read the CV. Try again or fill the profile by hand.'); }
+  const c = parsed.output_parsed as z.infer<typeof Cv> | null;
+  if (!c) throw new ApiError(502, 'CV_INVALID', 'Could not read the CV. Try again or fill the profile by hand.');
+
+  return NextResponse.json({ suggestion: {
+    display_name: c.display_name?.trim().slice(0, 120) || null, bio: c.bio?.trim().slice(0, 4000) || null,
+    city: c.city?.trim().slice(0, 160) || null, website: https(c.website), whatsapp_number: null,
+    professional_identity: {
+      headline: c.headline?.trim().slice(0, 200) || null,
+      years_experience: c.years_experience != null ? Math.max(0, Math.min(70, Math.round(c.years_experience))) : null,
+      specialties: cut(c.specialties, 20, 80), skills: cut(c.skills, 30, 80), industries: cut(c.industries, 20, 80), experience: cut(c.experience, 15, 300),
+      value_offer: c.value_offer?.trim().slice(0, 600) || null,
+      linkedin_url: https(c.linkedin_url), github_url: https(c.github_url), portfolio_url: https(c.portfolio_url), other_links: [],
+    },
+  } });
+});

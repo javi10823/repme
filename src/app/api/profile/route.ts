@@ -5,7 +5,7 @@ import { ApiError } from '@/lib/env.server';
 import { getOrSeedProfile, signedAvatar } from '@/lib/profile';
 
 export const runtime = 'nodejs';
-const CAPS = { research: true, cvImport: false, publicProfiles: false, replyAnalysis: false, business: false, learning: false, apollo: false, emailTest: false, scheduler: false };
+const CAPS = { research: true, cvImport: true, publicProfiles: false, replyAnalysis: false, business: false, learning: false, apollo: false, emailTest: false, scheduler: false };
 
 const url = z.string().url().startsWith('https://').max(300);
 const Identity = z.object({

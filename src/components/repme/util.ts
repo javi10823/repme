@@ -25,3 +25,23 @@ export const channelLabel = (o: OpportunityView) => {
 export const words = (s: string | null | undefined) => (s?.trim() ? s.trim().split(/\s+/).length : 0);
 export const PLACEHOLDER = /\[[^\]]{1,40}\]|\{\{.*?\}\}|<[A-Za-z ]{2,30}>|\bXXX\b|lorem ipsum/i;
 export const uuid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`.replace(/\./g, '').padEnd(36, '0').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/, '$1-$2-$3-$4-$5'));
+
+/** Tiny dependency-free confetti burst (Web Animations API). Skipped for reduced motion. */
+export function confetti(origin?: HTMLElement | null) {
+  if (typeof document === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = origin?.getBoundingClientRect();
+  const cx = r ? r.left + r.width / 2 : innerWidth / 2, cy = r ? r.top + r.height / 2 : innerHeight / 3;
+  const colors = ['#135A42', '#B8EFD0', '#2E8B65', '#F5C451', '#F28B82', '#7BB6F2'];
+  for (let i = 0; i < 36; i++) {
+    const el = document.createElement('i');
+    const s = 6 + Math.random() * 6;
+    Object.assign(el.style, { position: 'fixed', left: `${cx}px`, top: `${cy}px`, width: `${s}px`, height: `${s * 0.6}px`, background: colors[i % colors.length], borderRadius: '2px', zIndex: '9999', pointerEvents: 'none' });
+    document.body.appendChild(el);
+    const a = Math.random() * Math.PI * 2, d = 70 + Math.random() * 130;
+    el.animate([
+      { transform: 'translate(0,0) rotate(0deg)', opacity: 1 },
+      { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d - 60}px) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: 0.55 },
+      { transform: `translate(${Math.cos(a) * d * 1.15}px, ${Math.sin(a) * d + 160}px) rotate(${Math.random() * 900}deg)`, opacity: 0 },
+    ], { duration: 1100 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
+  }
+}

@@ -4,7 +4,7 @@ import { ApiError } from '@/lib/env.server';
 
 export const runtime = 'nodejs';
 
-const CAPS = { research: true, cvImport: false, publicProfiles: false, replyAnalysis: false, business: false, learning: false, apollo: false, emailTest: false, scheduler: false };
+const CAPS = { research: true, cvImport: true, publicProfiles: false, replyAnalysis: false, business: false, learning: false, apollo: false, emailTest: false, scheduler: false };
 
 export const GET = handle(async (req: Request) => {
   const { user } = await requireUser(req);

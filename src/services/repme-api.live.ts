@@ -1,4 +1,5 @@
 import { sb } from '@/lib/supabase-browser';
+import type { CvSuggestion } from '@/types/ui';
 import type { ActionResult, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
 import type { ProfileEditable, RepmeApi } from './repme-api';
 
@@ -24,7 +25,11 @@ const NOT_ENABLED = { ok: false as const, code: 'FEATURE_NOT_ENABLED', message: 
 
 export const liveApi: RepmeApi = {
   getProfile: async () => unwrap<ProfileView>(await call('/api/profile')),
-  importCv: async () => NOT_ENABLED,
+  importCv: async (file: File) => {
+    const fd = new FormData(); fd.append('file', file);
+    const r = await call<{ suggestion: CvSuggestion }>('/api/profile/import-cv', { method: 'POST', body: fd });
+    return r.ok ? { ok: true as const, data: r.data.suggestion } : r;
+  },
   saveProfile: async (input: ProfileEditable) => unwrap<ProfileView>(await call('/api/profile', { method: 'POST', json: input })),
   getDashboard: (mode: ObjectiveMode) => call<DashboardView>(`/api/dashboard?mode=${mode}`),
   startRun: async (input) => {
