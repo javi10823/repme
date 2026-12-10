@@ -1,0 +1,48 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { admin, handle, requireUser } from '@/lib/supabase-server';
+import { ApiError } from '@/lib/env.server';
+import { getOrSeedProfile, signedAvatar } from '@/lib/profile';
+
+export const runtime = 'nodejs';
+const CAPS = { research: true, cvImport: false, publicProfiles: false, replyAnalysis: false, business: false, learning: false, apollo: false, emailTest: false, scheduler: false };
+
+const url = z.string().url().startsWith('https://').max(300);
+const Identity = z.object({
+  headline: z.string().max(200).nullable(), years_experience: z.number().int().min(0).max(70).nullable(),
+  specialties: z.array(z.string().max(80)).max(20), skills: z.array(z.string().max(80)).max(30),
+  industries: z.array(z.string().max(80)).max(20), experience: z.array(z.string().max(300)).max(15),
+  value_offer: z.string().max(600).nullable(), linkedin_url: url.nullable(), github_url: url.nullable(), portfolio_url: url.nullable(),
+  other_links: z.array(z.object({ label: z.string().max(60), url })).max(10),
+});
+const Body = z.object({
+  display_name: z.string().min(1).max(120), bio: z.string().min(1).max(4000), city: z.string().min(1).max(160),
+  goal: z.string().min(1).max(1000), website: url.nullable(), contact_url: url.nullable(),
+  professional_identity: Identity.optional(), avatar_id: z.number().int().min(1).max(10).nullable().optional(),
+  whatsapp_number: z.string().max(30).nullable().optional(), whatsapp_confirmed: z.boolean().optional(),
+  whatsapp_share_enabled: z.boolean().optional(),
+  mode: z.literal('networking'), batch_size: z.number().int().min(1).max(2),
+  daily_contact_limit: z.number().int().min(1).max(10).optional(), frequency: z.literal('manual').optional(),
+});
+
+async function view(p: Record<string, any>) {
+  return { ...p, avatar_url: await signedAvatar(p.avatar_path ?? null) };
+}
+
+export const GET = handle(async (req: Request) => {
+  const { user } = await requireUser(req);
+  const p = await getOrSeedProfile(user.id);
+  return NextResponse.json({ profile: await view(p), capabilities: CAPS });
+});
+
+export const POST = handle(async (req: Request) => {
+  const { user } = await requireUser(req);
+  const parsed = Body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) throw new ApiError(422, 'INVALID_INPUT', parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '));
+  await getOrSeedProfile(user.id);
+  const d = parsed.data;
+  if (d.whatsapp_share_enabled && !d.whatsapp_confirmed) throw new ApiError(422, 'INVALID_INPUT', 'Confirm the WhatsApp number before enabling sharing');
+  const { data, error } = await admin().from('repme_profiles').update(d).eq('user_id', user.id).select('*').single();
+  if (error) throw new ApiError(503, 'DB_ERROR', 'Could not save profile');
+  return NextResponse.json({ profile: await view(data), capabilities: CAPS });
+});
