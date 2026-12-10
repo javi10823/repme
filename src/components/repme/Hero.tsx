@@ -29,8 +29,8 @@ export function Diagram({ o, you }: { o: OpportunityView; you: ProfileView }) {
         <>
           <div className="mt-4 rounded-2xl bg-side p-4 text-white">
             <div className="text-[12px] font-semibold text-mint">Opportunity discovered by RepMe</div>
-            <div className="mt-1 text-[20px] font-bold leading-tight sm:text-[22px]">{s.opening_angle}</div>
-            <div className="mt-1 text-[13px] text-onside">{s.why_this_person}</div>
+            <div className="mt-1 text-[16px] font-semibold leading-snug sm:text-[18px]">{s.opening_angle}</div>
+            <div className="mt-2 text-[13px] leading-relaxed text-onside">{s.why_this_person}</div>
           </div>
           <div className="mt-4 space-y-2 text-[14px]">
             <p><span className="font-semibold text-primary">Next step · how I&apos;d reach out: </span>{s.desired_outcome}</p>

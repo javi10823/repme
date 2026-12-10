@@ -68,7 +68,7 @@ export const POST = handle(async (req: Request) => {
   const github = https(c.github_url) ?? links.find(u => host(u) === 'github.com') ?? null;
   const rest = links.filter(u => u !== linkedin && u !== github && !/^(mailto|tel):/.test(u));
   const site = https(c.website) ?? rest[0] ?? null;
-  const portfolio = https(c.portfolio_url) ?? rest.find(u => u !== site) ?? null;
+  const portfolio = https(c.portfolio_url) ?? rest.find(u => u.replace(/\/$/, '') !== (site ?? '').replace(/\/$/, '')) ?? null;
   return NextResponse.json({ suggestion: {
     display_name: c.display_name?.trim().slice(0, 120) || null, bio: c.bio?.trim().slice(0, 4000) || null,
     city: c.city?.trim().slice(0, 160) || null, website: site, whatsapp_number: null,

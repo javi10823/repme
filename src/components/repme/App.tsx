@@ -94,7 +94,7 @@ export default function App() {
           <div className="flex items-center gap-2 font-bold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint text-onmint">R</span> RepMe</div>
           {live ? <button onClick={signOut} className="min-h-9 text-[13px] font-semibold text-mint">Sign out</button> : <button onClick={() => setScreen('login')} className="min-h-9 text-[13px] font-semibold text-mint">Sign in</button>}
         </div>
-        <main className="mx-auto w-full max-w-[1180px] p-4 pb-28 sm:px-6 sm:pt-6 sm:pb-28 lg:pb-10">{content}</main>
+        <main className="mx-auto w-full max-w-[1180px] p-4 pb-36 sm:px-6 sm:pt-6 sm:pb-36 lg:pb-10">{content}</main>
         <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
           {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><I size={20} /> {l}</button>)}
         </nav>
