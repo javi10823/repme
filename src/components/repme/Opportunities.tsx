@@ -1,135 +1,274 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ClipboardPaste, Search, Undo2, Users } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
+import type { TKey } from '@/i18n/dict';
 import { ringOf } from '@/lib/affinity';
-import { ChevronLeft, ChevronRight, RefreshCw, Search, Undo2 } from 'lucide-react';
-import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView, Scenario } from '@/types/ui';
+import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView, RunView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
-import { AvatarCtx, Btn, Card, Chip, Spinner, assignAvatars } from './ui';
-import { Hero, Rejection } from './Hero';
-import { Research } from './Research';
-import { Editor } from './Editor';
-import { OppList } from './OppList';
-import { QuotaCard } from './QuotaCard';
+import { AvatarCtx, Btn, Card, Spinner, assignAvatars } from './ui';
 import { SearchingPanel } from './SearchingPanel';
+import { OthersList, Queue, isFollowDue, isTodo } from './Queue';
+import { PersonPanel } from './PersonPanel';
+import { isLocked } from './channelActions';
 
+const NOTICE_MS = 8000;
+const STAGES = ['research', 'evaluation', 'strategy'] as const;
+const ringKey = (o: OpportunityView) => ringOf(o.dimensions?.goal?.value) ?? 9;
+const SENT: OpportunityView['status'][] = ['contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed'];
 
-export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, onRemoved, me, onMeChange }: {
+/** Compact "search in progress" band, shown above a queue that stays usable. */
+function RunBand({ stage, startedAt }: { stage: string | null; startedAt: string | null }) {
+  const { t } = useI18n();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(id); }, []);
+  const found = STAGES.indexOf((stage ?? 'research') as (typeof STAGES)[number]);
+  const idx = found < 0 ? 0 : found;
+  const start = startedAt ? Date.parse(startedAt) : now;
+  const sec = Math.max(0, Math.floor((now - start) / 1000));
+  const mmss = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  const label = t(`searching.stage.${STAGES[idx]}` as TKey);
+  return (
+    <div className="mt-4 rounded-2xl border border-tintline bg-tint p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+        <span className="inline-flex items-center gap-2 font-semibold text-primary"><Spinner /> {t('opps.band.title')}</span>
+        <span role="status" aria-live="polite" className="text-ink2">{t('searching.announce', { n: idx + 1, stage: label })}</span>
+        <span className="ml-auto font-mono text-[13px] tabular-nums text-ink2" aria-label={`${t('searching.elapsed')} ${mmss}`}>{mmss}</span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface2" aria-hidden><div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${Math.round(((idx + 0.5) / 3) * 100)}%` }} /></div>
+      <p className="mt-1 text-[12px] text-ink2">{t('opps.band.note')}</p>
+    </div>
+  );
+}
+
+export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, onRemoved, me, onMeChange, onOpenContacts }: {
   dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean; google: GoogleStatus | null;
   running: boolean; runStage: string | null; runError: string | null;
   onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void; onRemoved?: (id: string) => void;
-  me?: MeView | null; onMeChange?: () => void;
+  me?: MeView | null; onMeChange?: () => void; onOpenContacts?: () => void;
 }) {
   const { t, locale } = useI18n();
   const [selId, setSelId] = useState<string | null>(null);
-  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [view, setView] = useState<'person' | 'others'>('person');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [fromOthers, setFromOthers] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<OpportunityView | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [mobileList, setMobileList] = useState(false);
+  const [urlsOpen, setUrlsOpen] = useState(false);
   const [urls, setUrls] = useState('');
   const parsed = urls.split(/\s+/).map(u => u.trim()).filter(Boolean);
   const urlsOk = parsed.length > 0 && parsed.length <= 3 && parsed.every(u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u));
-  const researchRef = useRef<HTMLElement>(null);
-  const [removed, setRemoved] = useState<string[]>([]);
-  const allItems = dash?.opportunities ?? [];
-  const items = useMemo(() => allItems.filter(o => !removed.includes(o.id)), [allItems, removed]);
+  const noticeTimer = useRef<number | null>(null);
+
+  // A new search starts with an empty run: keep the previous results (and local edits to them) so the queue stays usable.
+  const [prev, setPrev] = useState<{ run: RunView; items: OpportunityView[] } | null>(null);
+  const [local, setLocal] = useState<Record<string, OpportunityView>>({});
+  useEffect(() => { if (dash?.run && dash.run.status !== 'running') { setPrev({ run: dash.run, items: dash.opportunities }); setLocal({}); } }, [dash]);
+  const inFlight = running || dash?.run?.status === 'running';
+  const usePrev = inFlight && !dash?.opportunities.length && !!prev;
+  const run = usePrev ? prev!.run : dash?.run && dash.run.status !== 'running' ? dash.run : (dash?.opportunities.length ? dash.run : null);
+  const items = useMemo(() => (usePrev ? prev!.items.map(o => local[o.id] ?? o) : dash?.opportunities ?? []).filter(o => !removed.includes(o.id)), [usePrev, prev, local, dash, removed]);
   const avatarMap = useMemo(() => assignAvatars(items.map(o => o.id), [profile.avatar_id]), [items, profile.avatar_id]);
-  const recs = useMemo(() => items.filter(o => o.decision === 'selected' && !o.skipped), [items]);
-  const sel = items.find(o => o.id === selId) ?? null;
-  const hero = sel && sel.decision === 'selected' && !sel.skipped ? sel : recs[0] ?? null;
-  const focus = sel ?? hero;
-  const topRej = items.filter(o => o.decision === 'rejected' && o.final_score >= 65).sort((a, b) => b.final_score - a.final_score)[0];
-  const editing = items.find(o => o.id === reviewId) ?? null;
-  const run = dash?.run ?? null;
+
+  // Queue: overdue follow-ups first, then people to contact (affinity ring, then score).
+  const follow = useMemo(() => items.filter(o => isFollowDue(o)).sort((a, b) => Date.parse(a.next_action_at!) - Date.parse(b.next_action_at!)), [items]);
+  const todo = useMemo(() => items.filter(isTodo).sort((a, b) => ringKey(a) - ringKey(b) || b.final_score - a.final_score), [items]);
+  const queue = useMemo(() => [...follow, ...todo], [follow, todo]);
+  const others = useMemo(() => items.filter(o => o.decision !== 'selected'), [items]);
+  const skippedList = useMemo(() => items.filter(o => o.decision === 'selected' && o.skipped && !isLocked(o.status)), [items]);
+
+  const pid = (selId && items.some(o => o.id === selId) ? selId : null) ?? queue[0]?.id ?? null;
+  const person = items.find(o => o.id === pid) ?? null;
+  const idx = queue.findIndex(o => o.id === pid);
+
+  // Quota (beta) and the run-finished refresh.
   const rq = me && !me.is_owner ? me.quota?.run ?? null : null;
   const blockReason = rq && rq.day_used >= rq.day_limit ? t('quota.blocked.day', { limit: rq.day_limit }) : rq && rq.month_used >= rq.month_limit ? t('quota.blocked.month', { limit: rq.month_limit }) : null;
   const wasRunning = useRef(running);
   useEffect(() => { if (wasRunning.current && !running) onMeChange?.(); wasRunning.current = running; }, [running, onMeChange]);
-  const pending = items.filter(o => o.decision === 'pending_contact').length;
-  // Honest explanation when a finished search recommends nobody: distinguish "nobody good" from "good people but no contact" and from a thin search.
-  const zeroState: 'pending' | 'poor' | 'none' | null = !run || running || run.status !== 'completed' || recs.length > 0 ? null
-    : items.some(o => o.decision === 'pending_contact' && (ringOf(o.dimensions?.goal?.value) ?? 9) <= 2) ? 'pending'
+
+  // Honest explanation when a finished search recommends nobody (distinguish "nobody good", "good but no contact", "thin search").
+  const zeroState: 'pending' | 'poor' | 'none' | null = !run || inFlight || run.status !== 'completed' || items.some(o => o.decision === 'selected') ? null
+    : items.some(o => o.decision === 'pending_contact' && ringKey(o) <= 2) ? 'pending'
     : items.length === 0 || run.sources.length < 10 ? 'poor' : 'none';
 
-  const skip = async (o: OpportunityView, action: 'skip' | 'undo_skip') => {
-    const r = await api.updateOpportunity({ id: o.id, action, expected_version: o.draft_version });
-    if (!r.ok) { setErr(errText(t, r.code, r.message)); return; }
-    onChanged(r.data); setSkipped(action === 'skip' ? r.data : null); setReviewId(null); setSelId(null);
+  // ---------- navigation ----------
+  const queueRef = useRef(queue); queueRef.current = queue;
+  const pidRef = useRef(pid); pidRef.current = pid;
+  const lastIdx = useRef(0);
+  useEffect(() => { if (idx >= 0) lastIdx.current = idx; }, [idx]);
+
+  const select = (id: string, keys: boolean) => {
+    setSelId(id); setView('person'); setFromOthers(false);
+    if (!keys) { setMobileOpen(true); setFocusKey(k => k + 1); }
   };
-  const scrollToResearch = () => setTimeout(() => researchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+  /** Next person after sent / skipped / resolved. Stable: ContactPanel calls it from an 8 s timer. */
+  const advance = useCallback(() => {
+    const q = queueRef.current, cur = pidRef.current;
+    const i = q.findIndex(o => o.id === cur);
+    const rest = q.filter(o => o.id !== cur);
+    const next = i >= 0 ? (q[i + 1] ?? rest[0] ?? null) : (rest[Math.min(lastIdx.current, rest.length - 1)] ?? null);
+    setView('person'); setFromOthers(false);
+    if (next) { setSelId(next.id); setFocusKey(k => k + 1); }
+    else { setSelId(null); setMobileOpen(false); }
+  }, []);
+  const go = (d: -1 | 1) => { const n = queue[idx + d]; if (n) { setSelId(n.id); setFocusKey(k => k + 1); } };
+  const openOthers = () => { setView('others'); setMobileOpen(true); setFocusKey(k => k + 1); };
+  const back = () => {
+    if (view === 'person' && fromOthers) { setView('others'); setFromOthers(false); setFocusKey(k => k + 1); return; }
+    const id = view === 'others' ? null : pid;
+    setMobileOpen(false); setView('person');
+    requestAnimationFrame(() => (document.querySelector<HTMLElement>(id ? `[data-qid="${id}"]` : '#queue-others') ?? document.querySelector<HTMLElement>('#opps-title'))?.focus());
+  };
+
+  // Mobile: the person (or the "not recommended" list) is a full screen; lock the page behind it.
+  useEffect(() => {
+    if (!mobileOpen || !window.matchMedia('(max-width: 1023.98px)').matches) return;
+    const o = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = o; };
+  }, [mobileOpen]);
+
+  // ---------- notices ----------
+  const say = useCallback((text: string) => {
+    setNotice(text);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => { setNotice(null); setSkipped(null); }, NOTICE_MS);
+  }, []);
+  useEffect(() => () => { if (noticeTimer.current) window.clearTimeout(noticeTimer.current); }, []);
+
+  const changed = (n: OpportunityView) => {
+    const before = items.find(o => o.id === n.id);
+    if (n.skipped && before && !before.skipped) { setSkipped(n); say(t('opps.skippedNamed', { name: n.full_name })); }
+    if (!n.skipped && skipped?.id === n.id) { setSkipped(null); setNotice(null); }
+    setLocal(l => ({ ...l, [n.id]: n }));
+    onChanged(n);
+  };
+  const undoSkip = async (o: OpportunityView) => {
+    const r = await api.updateOpportunity({ id: o.id, action: 'undo_skip', expected_version: o.draft_version });
+    if (!r.ok) { setErr(errText(t, r.code, r.message)); return; }
+    changed(r.data); setSkipped(null); setNotice(null);
+    setSelId(r.data.id); setView('person');
+  };
+  const removedOne = (id: string) => { setRemoved(r => [...r, id]); onRemoved?.(id); advance(); };
+
+  // ---------- header ----------
+  const fmtRun = (r: RunView) => {
+    const d = new Date(r.started_at); const loc = locale === 'es' ? 'es' : 'en-US';
+    return d.toDateString() === new Date().toDateString()
+      ? t('opps.sum.runToday', { time: d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) })
+      : t('opps.sum.runOn', { date: d.toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'short' }) });
+  };
+  const summary = run ? [
+    t('opps.sum.todo', { count: todo.length }),
+    ...(follow.length ? [t('opps.sum.follow', { count: follow.length })] : []),
+    fmtRun(run), t('opps.run.sources', { count: run.sources.length }),
+    ...(scenario === 'demo' ? [t('opps.run.fictitious')] : []),
+  ].join(' · ') : null;
+  const findBtn = !live
+    ? <Btn v="primary" onClick={onSignIn}>{t('opps.signInSearch')}</Btn>
+    : <Btn v={run ? 'secondary' : 'primary'} onClick={() => onFind()} disabled={inFlight || !!blockReason}>
+        {inFlight ? <><Spinner /> {t('opps.searching')}</> : <><Search size={15} aria-hidden /> {run ? t('opps.searchMore') : t('opps.find')}</>}
+      </Btn>;
+
+  // ---------- states ----------
+  const contactedHere = items.filter(o => SENT.includes(o.status)).length;
+  const doneCard = (
+    <Card className="text-center">
+      <h2 className="text-[20px] font-bold">{t('opps.done.title')}</h2>
+      <p className="mt-1 text-[14px] text-ink2">{contactedHere > 0 ? t('opps.done.body', { count: contactedHere }) : t('opps.done.none')}</p>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {live && <Btn onClick={() => onFind()} disabled={inFlight || !!blockReason}>{inFlight ? <Spinner /> : <Search size={15} aria-hidden />} {t('opps.searchMore')}</Btn>}
+        {onOpenContacts && <Btn v="ghost" onClick={onOpenContacts}><Users size={15} aria-hidden /> {t('opps.done.contacts')}</Btn>}
+      </div>
+    </Card>
+  );
+  const nOthers = others.length + skippedList.length;
+  const zeroCard = zeroState && (
+    <Card>
+      <h2 className="text-[20px] font-bold">{t(`opps.zero.${zeroState}.title` as TKey)}</h2>
+      <p className="mt-1 text-[14px] text-ink2">{t(`opps.zero.${zeroState}.body` as TKey, { city: profile.city })}</p>
+      <p className="mt-2 text-[13px] text-ink2">{t('opps.zero.tips')}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {nOthers > 0 && <Btn onClick={openOthers}>{t('opps.zero.viewAll', { count: nOthers })}</Btn>}
+        <Btn v="ghost" onClick={() => setUrlsOpen(v => !v)} aria-expanded={urlsOpen} aria-controls="opps-urls"><ClipboardPaste size={15} aria-hidden /> {t('opps.zero.paste')}</Btn>
+      </div>
+      {urlsOpen && (
+        <div id="opps-urls" className="mt-4 border-t border-line pt-4">
+          <label className="block text-[13px] font-semibold">{t('opps.urls.label')} <span className="font-normal text-ink2">{t('opps.urls.hint')}</span>
+            <textarea rows={3} value={urls} onChange={e => setUrls(e.target.value)} placeholder={t('opps.urls.placeholder')} aria-invalid={(!!urls.trim() && !urlsOk) || undefined} className="mt-1 w-full rounded-xl border border-input bg-surface p-3 text-[14px] font-normal text-ink" />
+          </label>
+          {urls.trim() && !urlsOk && <p className="mt-1 text-[12px] text-err">{t('opps.urls.invalid')}</p>}
+          {live ? <Btn className="mt-2" onClick={() => onFind(parsed)} disabled={!urlsOk || inFlight || !!blockReason}><Search size={15} aria-hidden /> {t('opps.urls.research')}</Btn> : <p className="mt-2 text-[12px] text-ink2">{t('opps.urls.signIn')}</p>}
+          <p className="mt-1 text-[12px] text-ink2">{t('opps.urls.note')}</p>
+        </div>
+      )}
+    </Card>
+  );
+  const emptyQueueCard = zeroCard || doneCard;
+
+  const panel = view === 'others'
+    ? <OthersList others={others} skipped={skippedList} focusKey={focusKey} onBack={back}
+        onOpen={id => { setSelId(id); setView('person'); setFromOthers(true); setMobileOpen(true); setFocusKey(k => k + 1); }} />
+    : person && run
+      ? <PersonPanel key={person.id} o={person} you={profile} api={api} scenario={scenario} google={google} nSources={run.sources.length}
+          pos={idx >= 0 ? { i: idx + 1, n: queue.length } : null}
+          onPrev={idx > 0 ? () => go(-1) : undefined} onNext={idx >= 0 && idx < queue.length - 1 ? () => go(1) : undefined}
+          onAdvance={advance} onUpdated={changed} onRemoved={removedOne} onNotice={say} onBack={back} focusKey={focusKey} />
+      : queue.length === 0 ? emptyQueueCard : <Card><p className="text-[14px] text-ink2">{t('opps.panel.pick')}</p></Card>;
 
   return (
     <AvatarCtx.Provider value={avatarMap}>
     <div>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <Chip tone="mint">{t('opps.networking')}</Chip>
-          <h1 className="mt-1 text-[22px] font-bold sm:text-[28px]">{t('opps.title')}</h1>
-          <p className="max-w-2xl text-[13px] text-ink2">{profile.city} · {profile.goal}</p>
+          <h1 id="opps-title" tabIndex={-1} className="text-[22px] font-bold outline-none sm:text-[28px]">{t('opps.title')}</h1>
+          {summary && <p className="mt-0.5 text-[13px] text-ink2">{summary}</p>}
+          {live && rq && <p className="text-[13px] text-ink2">{t('opps.quota', { used: rq.day_used, count: rq.day_limit })}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
-          {live ? (
-            <Btn v="primary" onClick={() => onFind()} disabled={running || !!blockReason}>{running ? <><Spinner /> {t('opps.searching')}</> : run ? <><RefreshCw size={15} /> {t('opps.searchAgain')}</> : <><Search size={15} /> {t('opps.find')}</>}</Btn>
-          ) : (
-            <Btn v="primary" onClick={onSignIn}>{t('opps.signInSearch')}</Btn>
-          )}
-        </div>
+        <div className="flex flex-wrap gap-2">{findBtn}</div>
       </header>
+
       {live && blockReason && <p role="status" className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{blockReason}</p>}
-      {live && <QuotaCard me={me} compact />}
-
       {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
-      {runError && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{runError} {t('opps.keptResults')}</p>}
-      {skipped && <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-side p-3 text-[14px] text-white">{t('opps.skipped')} <button onClick={() => skip(skipped, 'undo_skip')} className="inline-flex items-center gap-1 font-semibold text-mint"><Undo2 size={14} /> {t('opps.undo')}</button></div>}
+      {runError && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{runError}{run ? ` ${t('opps.keptResults')}` : ''}</p>}
 
-      {running && <SearchingPanel goal={profile.goal} city={profile.city} stage={runStage} />}
+      {/* Avisos: flotante arriba en móvil (visible sobre la persona a pantalla completa), en línea en escritorio. No roban el foco. */}
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+0.75rem)] z-50 lg:pointer-events-auto lg:static">
+        {notice && (
+          <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface2 p-3 text-[14px] text-ink shadow-soft lg:mt-3 lg:shadow-none">
+            <span>{notice}</span>
+            {skipped && <button type="button" onClick={() => undoSkip(skipped)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"><Undo2 size={14} aria-hidden /> {t('opps.undo')}</button>}
+          </div>
+        )}
+      </div>
 
-      {!dash && !running && <p className="mt-6 text-[14px] text-ink2">{t('opps.loading')}</p>}
-      {dash && !run && !running && (
+      {!dash && !inFlight && <p className="mt-6 text-[14px] text-ink2">{t('opps.loading')}</p>}
+      {inFlight && !run && <SearchingPanel goal={profile.goal} city={profile.city} stage={runStage} />}
+      {dash && !run && !inFlight && (
         <Card className="mt-4 text-center"><h2 className="text-[20px] font-bold">{t('opps.empty.title')}</h2><p className="mt-1 text-[14px] text-ink2">{t('opps.empty.body')}</p></Card>
       )}
 
-      {dash && run && !running && (
+      {run && (
         <>
-          <div className="mt-4">
-            <p className="text-[15px] font-semibold">{t('opps.summary.ev', { count: dash.metrics.evaluated })} · {t('opps.summary.sel', { count: dash.metrics.selected })}{pending ? t('opps.summary.pend', { count: pending }) : ''}{t('opps.summary.approved', { count: dash.metrics.approved })}</p>
-            <p className="text-[12px] text-ink2">{t('opps.run.last')} · {new Date(run.started_at).toLocaleString(locale === 'es' ? 'es' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })} · {run.status === 'completed' ? t('opps.run.completed') : run.status === 'partial' ? t('opps.run.partial') : run.status === 'failed' ? t('opps.run.failed', { code: run.error_code ?? t('opps.run.error') }) : t('opps.run.running')} · {t('opps.run.sources', { count: run.sources.length })}{scenario === 'demo' ? ` · ${t('opps.run.fictitious')}` : ''}</p>
-            {zeroState && (
-              <div role="status" className="mt-3 rounded-2xl border border-line bg-white p-4">
-                <h3 className="text-[15px] font-bold">{t(`opps.zero.${zeroState}.title`)}</h3>
-                <p className="mt-1 text-[14px] text-ink2">{t(`opps.zero.${zeroState}.body`, { city: profile.city })}</p>
-                <p className="mt-2 text-[13px] text-ink2">{t('opps.zero.tips')}</p>
-              </div>
-            )}
-            {run.status !== 'completed' && run.status !== 'running' && <p className="mt-2 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('opps.run.incomplete', { code: run.error_code ? ` (${run.error_code})` : '' })}</p>}
-          </div>
-          <div className="mt-4 lg:hidden">
-            {mobileList
-              ? <Btn onClick={() => setMobileList(false)} className="w-full justify-start"><ChevronLeft size={16} /> {t('opps.back')}</Btn>
-              : <Btn onClick={() => setMobileList(true)} className="w-full justify-between">{t('opps.viewAll', { count: items.length })} <ChevronRight size={16} /></Btn>}
-          </div>
-          <div className="mt-4 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <div className={`space-y-5 lg:block ${mobileList ? 'hidden' : ''}`}>
-              {hero ? (
-                <Hero o={hero} you={profile} first={hero.id === recs[0]?.id} sources={run.sources.length} canAct={!running}
-                  onReview={() => setReviewId(hero.id)} onSkip={() => skip(hero, 'skip')} onResearch={() => { setSelId(hero.id); scrollToResearch(); }} />
-              ) : (
-                <Card><h2 className="text-[20px] font-bold">{t('opps.none.title')}</h2><p className="mt-1 text-[14px] text-ink2">{t('opps.none.body')}</p>
-                  <div className="mt-4 border-t border-line pt-4">
-                    <label className="block text-[13px] font-semibold">{t('opps.urls.label')} <span className="font-normal text-ink2">{t('opps.urls.hint')}</span>
-                      <textarea rows={3} value={urls} onChange={e => setUrls(e.target.value)} placeholder={t('opps.urls.placeholder')} className="mt-1 w-full rounded-xl border border-input p-3 text-[14px] font-normal" />
-                    </label>
-                    {urls.trim() && !urlsOk && <p className="mt-1 text-[12px] text-err">{t('opps.urls.invalid')}</p>}
-                    {live ? <Btn className="mt-2" onClick={() => onFind(parsed)} disabled={!urlsOk || running || !!blockReason}><Search size={15} /> {t('opps.urls.research')}</Btn> : <p className="mt-2 text-[12px] text-ink2">{t('opps.urls.signIn')}</p>}
-                    <p className="mt-1 text-[12px] text-ink2">{t('opps.urls.note')}</p>
-                  </div></Card>
+          {inFlight && <RunBand stage={runStage} startedAt={dash?.run?.status === 'running' ? dash.run.started_at : null} />}
+          {run.status !== 'completed' && run.status !== 'running' && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('opps.run.incomplete', { code: run.error_code ? ` (${run.error_code})` : '' })}</p>}
+          <div className="mt-4 grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+            <div className={`min-w-0 space-y-4 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-1 ${mobileOpen ? 'hidden' : ''}`}>
+              {(queue.length > 0 || nOthers > 0) && (
+                <Queue follow={follow} todo={todo} selectedId={view === 'person' ? pid : null} onSelect={select}
+                  others={others.length} skipped={skippedList.length} othersOpen={view === 'others'} onOthers={openOthers} />
               )}
-              {topRej && (!hero || topRej.id !== hero.id) && <Rejection o={topRej} onOpen={() => { setSelId(topRej.id); scrollToResearch(); }} />}
-              {editing && <Editor key={`ed-${editing.id}`} o={editing} api={api} scenario={scenario} google={google} onUpdated={onChanged} onClose={() => setReviewId(null)} onRemoved={id => { setRemoved(r => [...r, id]); setSelId(null); onRemoved?.(id); }} />}
-              {focus && <Research key={`rs-${focus.id}`} o={focus} nSources={run.sources.length} innerRef={researchRef} />}
+              {queue.length === 0 && <div className="lg:hidden">{emptyQueueCard}</div>}
             </div>
-            <div className={`lg:sticky lg:top-4 lg:block ${mobileList ? 'block' : 'hidden'}`}><OppList items={items} selectedId={focus?.id ?? null} onSelect={id => { setSelId(id); setMobileList(false); scrollToResearch(); window.scrollTo({ top: 0 }); }} /></div>
+            <div className={mobileOpen
+              ? 'fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-bg px-4 pt-[env(safe-area-inset-top)] lg:static lg:z-auto lg:min-w-0 lg:overflow-visible lg:bg-transparent lg:p-0'
+              : 'hidden min-w-0 lg:block'}>
+              {panel}
+            </div>
           </div>
         </>
       )}

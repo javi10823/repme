@@ -9,7 +9,7 @@ import type { RepmeApi } from '@/services/repme-api';
 import { Btn, Card, Chip, Spinner } from './ui';
 import { QuotaCard } from './QuotaCard';
 
-const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal';
+const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink';
 
 export function Settings({ google, api, live, notice, onGoogle, me }: {
   google: GoogleStatus | null; api: RepmeApi; live: boolean; notice: 'ok' | 'error' | null; onGoogle: (g: GoogleStatus) => void; me?: MeView | null;
@@ -198,7 +198,7 @@ function InvitesCard({ api, locale }: { api: RepmeApi; locale: string }) {
         <div className="mt-3 rounded-2xl border border-tintline bg-tint p-3">
           <p className="text-[13px] font-semibold">{t('account.invites.new')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <code className="break-all rounded-lg bg-white px-3 py-2 text-[16px] font-bold tracking-wider">{code}</code>
+            <code className="break-all rounded-lg bg-surface2 px-3 py-2 text-[16px] font-bold tracking-wider">{code}</code>
             <Btn onClick={copy}><Copy size={15} aria-hidden /> {copied ? t('account.invites.copied') : t('account.invites.copy')}</Btn>
           </div>
           <p className="mt-2 text-[12px] text-ink2">{t('account.invites.redeemHint')}</p>

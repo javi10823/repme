@@ -12,6 +12,8 @@ import { gate as esGate } from './es/gate';
 import { legal as esLegal } from './es/legal';
 import { account as esAccount } from './es/account';
 import { onboarding as esOnboarding } from './es/onboarding';
+import { contactpanel as esContactpanel } from './es/contactpanel';
+import { queue as esQueue } from './es/queue';
 import { auth as enAuth } from './en/auth';
 import { common as enCommon } from './en/common';
 import { editor as enEditor } from './en/editor';
@@ -26,11 +28,13 @@ import { gate as enGate } from './en/gate';
 import { legal as enLegal } from './en/legal';
 import { account as enAccount } from './en/account';
 import { onboarding as enOnboarding } from './en/onboarding';
+import { contactpanel as enContactpanel } from './en/contactpanel';
+import { queue as enQueue } from './en/queue';
 import type { Locale } from './core';
 
-export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts } as const;
+export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts, ...esContactpanel, ...esQueue } as const;
 type EsKey = keyof typeof es;
-export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts };
+export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts, ...enContactpanel, ...enQueue };
 export const DICTS: Record<Locale, Record<string, string>> = { es, en };
 
 /** Plural keys are written `name_one` / `name_other`; callers use the base name. */

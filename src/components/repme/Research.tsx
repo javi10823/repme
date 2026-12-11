@@ -7,13 +7,14 @@ import type { OpportunityView } from '@/types/ui';
 import { Card } from './ui';
 import { DIMS, dimLabel, gateLabel, kindLabel } from './util';
 
-export function Research({ o, nSources, innerRef }: { o: OpportunityView; nSources: number; innerRef?: React.Ref<HTMLElement> }) {
+/** Full research and scoring for one person. `embedded` drops the card chrome (used inside the person panel's <details>). */
+export function Research({ o, nSources, innerRef, embedded = false }: { o: OpportunityView; nSources: number; innerRef?: React.Ref<HTMLElement>; embedded?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const col = o.decision === 'rejected' ? 'text-err' : o.decision === 'reserve' ? 'text-warn' : 'text-primary';
   const failed = o.gates.filter(g => !g.passed);
   return (
-    <section ref={innerRef} className="rm-in scroll-mt-4 rounded-3xl bg-white p-4 shadow-soft sm:p-7">
+    <section ref={innerRef} className={embedded ? 'pt-3' : 'rm-in scroll-mt-4 rounded-3xl bg-surface p-4 shadow-soft sm:p-7'}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[17px] font-bold">{o.decision === 'selected' ? t('opps.res.whyRec', { name: o.full_name }) : t('opps.res.myEval', { name: o.full_name })}</h3>
@@ -51,8 +52,8 @@ export function Research({ o, nSources, innerRef }: { o: OpportunityView; nSourc
         {failed.length ? <X size={16} className="mt-0.5 shrink-0" /> : <ShieldCheck size={16} className="mt-0.5 shrink-0" />}
         <span className="font-semibold">{failed.length ? t('opps.res.fails', { list: failed.map(g => gateLabel(t, g.key)).join(' · ') }) : t('opps.res.meets')}</span>
       </div>
-      <button onClick={() => setOpen(!open)} className="mt-3 inline-flex items-center gap-1 text-[14px] font-semibold text-primary">
-        {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />} {t('opps.res.details')}
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-3 inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-primary">
+        {open ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />} {t('opps.res.details')}
       </button>
       {open && (
         <div className="mt-3 space-y-4 text-[13px]">
@@ -67,7 +68,7 @@ export function Research({ o, nSources, innerRef }: { o: OpportunityView; nSourc
               </li>
             ))}
           </ul>
-          <p className="rounded-xl bg-[#EEF3FA] p-3 text-prov"><span className="font-semibold">{t('opps.res.inference')}</span>{decisionReason(t, o)}</p>
+          <p className="rounded-xl bg-provbg p-3 text-prov"><span className="font-semibold">{t('opps.res.inference')}</span>{decisionReason(t, o)}</p>
         </div>
       )}
       <p className="mt-4 text-[12px] text-ink2">{t('opps.res.scoreNote')}</p>

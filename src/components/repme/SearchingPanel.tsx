@@ -63,8 +63,8 @@ function Scene({ idx, youLabel, cheer }: { idx: number; youLabel: string; cheer:
           {/* the bot reaches out to the chosen silhouette */}
           {idx === 2 && (
             <g>
-              <line x1="0" y1="0" x2={hiPos[0]} y2={hiPos[1]} stroke="#135A42" strokeOpacity=".35" strokeWidth="1.5" strokeDasharray="3 5" className="sp-fade" />
-              <circle r="3.5" fill="#135A42" className="sp-travel" style={{ ['--tx' as string]: `${hiPos[0]}px`, ['--ty' as string]: `${hiPos[1]}px` }} />
+              <line x1="0" y1="0" x2={hiPos[0]} y2={hiPos[1]} stroke="var(--color-primary)" strokeOpacity=".35" strokeWidth="1.5" strokeDasharray="3 5" className="sp-fade" />
+              <circle r="3.5" fill="var(--color-primary)" className="sp-travel" style={{ ['--tx' as string]: `${hiPos[0]}px`, ['--ty' as string]: `${hiPos[1]}px` }} />
             </g>
           )}
 
@@ -84,10 +84,10 @@ function Scene({ idx, youLabel, cheer }: { idx: number; youLabel: string; cheer:
                   <g className="sp-state" style={{ opacity: op, transform: `scale(${sc})`, transitionDelay: !d.keep && idx === 1 ? '1.6s' : '0s' }}>
                     {idx === 0 && <circle r="13" fill="none" stroke="#10b981" strokeWidth="2" className="sp-ping" style={{ animationDelay: `${detectDelay}s` }} />}
                     {isHi && <circle r="22" fill="#10b981" fillOpacity=".18" className="sp-hi" />}
-                    <circle r="13" fill="#fff" stroke="#B9C3BC" strokeWidth="1.5" />
-                    <circle r="13" fill="#fff" stroke={tone.c} strokeWidth="2" className="sp-state" style={{ opacity: colored ? 1 : 0 }} />
-                    <circle cy="-3.2" r="4.3" fill={colored ? tone.d : '#93A39A'} />
-                    <path d="M-7.6 8.6a7.6 6.6 0 0 1 15.2 0z" fill={colored ? tone.d : '#93A39A'} />
+                    <circle r="13" fill="var(--color-surface)" stroke="var(--color-input)" strokeWidth="1.5" />
+                    <circle r="13" fill="var(--color-surface)" stroke={tone.c} strokeWidth="2" className="sp-state" style={{ opacity: colored ? 1 : 0 }} />
+                    <circle cy="-3.2" r="4.3" fill={colored ? tone.d : 'var(--color-ink2)'} />
+                    <path d="M-7.6 8.6a7.6 6.6 0 0 1 15.2 0z" fill={colored ? tone.d : 'var(--color-ink2)'} />
                     {(idx === 1 || isHi) && (
                       <g>{ARCS.slice(0, isHi ? 8 : d.fill).map((p, j) => (
                         <path key={j} d={p} fill="none" stroke={tone.c} strokeWidth="3" strokeLinecap="round" className="sp-seg" style={{ animationDelay: `${0.9 + i * 0.12 + j * 0.13}s` }} />
@@ -103,13 +103,13 @@ function Scene({ idx, youLabel, cheer }: { idx: number; youLabel: string; cheer:
           {idx === 2 && (
             <g transform={`translate(${hiPos[0] + 26} ${hiPos[1] - 70})`}>
               <g className="sp-pop" style={{ animationDelay: '.5s' }}>
-                <rect width="76" height="48" rx="10" fill="#fff" stroke="#135A42" strokeOpacity=".35" strokeWidth="1.5" />
-                <path d="M10 48l-4 10 14-10z" fill="#fff" stroke="#135A42" strokeOpacity=".35" strokeWidth="1.5" strokeLinejoin="round" />
-                <path d="M10.5 47.2h10" stroke="#fff" strokeWidth="3" />
-                <rect x="11" y="12" width="40" height="4" rx="2" fill="#135A42" opacity=".75" className="sp-write" />
-                <rect x="11" y="22" width="54" height="4" rx="2" fill="#135A42" opacity=".45" className="sp-write" style={{ animationDelay: '.35s' }} />
-                <rect x="11" y="32" width="30" height="4" rx="2" fill="#135A42" opacity=".45" className="sp-write" style={{ animationDelay: '.7s' }} />
-                <circle cx="66" cy="14" r="5" fill="#B8EFD0" />
+                <rect width="76" height="48" rx="10" fill="var(--color-surface)" stroke="var(--color-primary)" strokeOpacity=".35" strokeWidth="1.5" />
+                <path d="M10 48l-4 10 14-10z" fill="var(--color-surface)" stroke="var(--color-primary)" strokeOpacity=".35" strokeWidth="1.5" strokeLinejoin="round" />
+                <path d="M10.5 47.2h10" stroke="var(--color-surface)" strokeWidth="3" />
+                <rect x="11" y="12" width="40" height="4" rx="2" fill="var(--color-primary)" opacity=".75" className="sp-write" />
+                <rect x="11" y="22" width="54" height="4" rx="2" fill="var(--color-primary)" opacity=".45" className="sp-write" style={{ animationDelay: '.35s' }} />
+                <rect x="11" y="32" width="30" height="4" rx="2" fill="var(--color-primary)" opacity=".45" className="sp-write" style={{ animationDelay: '.7s' }} />
+                <circle cx="66" cy="14" r="5" fill="var(--color-mint)" />
               </g>
             </g>
           )}
@@ -146,7 +146,7 @@ function Scene({ idx, youLabel, cheer }: { idx: number; youLabel: string; cheer:
               </svg>
             </g>
           </g>
-          <text y="58" textAnchor="middle" fontSize="13" fontWeight="700" fill="#135A42">{youLabel}</text>
+          <text y="58" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--color-primary)">{youLabel}</text>
         </g>
       </svg>
     </div>
@@ -176,10 +176,10 @@ export function SearchingPanel({ goal, city, stage, mode }: { goal: string; city
   const stageLabel = (i: number) => t(`searching.stage.${STAGES[i]}` as TKey);
 
   return (
-    <section className="rm-in mt-4 overflow-hidden rounded-3xl bg-white shadow-soft">
+    <section className="rm-in mt-4 overflow-hidden rounded-3xl bg-surface shadow-soft">
       <p role="status" aria-live="polite" className="sr-only">{t('searching.announce', { n: idx + 1, stage: stageLabel(idx) })}</p>
       <div className="grid lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)]">
-        <div className="relative flex flex-col justify-center overflow-hidden bg-tint px-4 py-4 sm:px-8 sm:py-6" style={{ backgroundImage: 'radial-gradient(circle at 50% 45%, #ffffff 0%, rgba(255,255,255,0) 62%), radial-gradient(#CFEBDC 1px, transparent 1px)', backgroundSize: '100% 100%, 18px 18px' }}>
+        <div className="relative flex flex-col justify-center overflow-hidden bg-tint px-4 py-4 sm:px-8 sm:py-6" style={{ backgroundImage: 'radial-gradient(circle at 50% 45%, var(--color-surface) 0%, transparent 62%), radial-gradient(var(--color-tintline) 1px, transparent 1px)', backgroundSize: '100% 100%, 18px 18px' }}>
           <Scene idx={idx} youLabel={t('searching.you')} cheer={idx !== firstIdx} />
           <ul aria-hidden="true" className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] font-semibold text-ink3">
             {RING.map((r, i) => <li key={i} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: r.c }} />{t(`ring.${i + 1}` as TKey)}</li>)}
@@ -189,7 +189,7 @@ export function SearchingPanel({ goal, city, stage, mode }: { goal: string; city
         <div className="min-w-0 p-5 sm:p-7">
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-tintline bg-tint px-2.5 py-0.5 text-[12px] font-semibold text-primary">
-              <span className="relative flex h-2 w-2"><span className="sp-live absolute inset-0 rounded-full bg-emerald-500" /><span className="relative h-2 w-2 rounded-full bg-emerald-500" /></span>
+              <span className="relative flex h-2 w-2"><span className="sp-live absolute inset-0 rounded-full bg-primary" /><span className="relative h-2 w-2 rounded-full bg-primary" /></span>
               {t('searching.live')}
             </span>
             <span className="font-mono text-[13px] font-semibold tabular-nums text-ink2" aria-label={`${t('searching.elapsed')} ${mmss(elapsed)}`}>{mmss(elapsed)}</span>
@@ -205,7 +205,7 @@ export function SearchingPanel({ goal, city, stage, mode }: { goal: string; city
               const Icon = ICONS[i]; const done = i < idx; const active = i === idx;
               return (
                 <li key={k} className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors duration-500 ${active ? 'border-tintline bg-tint' : 'border-transparent'}`}>
-                  <span className={`relative flex h-9 w-9 flex-none items-center justify-center rounded-full ${done ? 'bg-primary text-white' : active ? 'bg-white text-primary ring-2 ring-primary/70' : 'bg-neutral text-ink2'}`}>
+                  <span className={`relative flex h-9 w-9 flex-none items-center justify-center rounded-full ${done ? 'bg-primary text-onprimary' : active ? 'bg-surface text-primary ring-2 ring-primary/70' : 'bg-neutral text-ink2'}`}>
                     {active && <span className="sp-ping-badge absolute inset-0 rounded-full border-2 border-primary/50" />}
                     {done ? <Check key="c" size={17} strokeWidth={3} className="sp-pop" /> : <Icon size={16} />}
                   </span>
@@ -226,7 +226,7 @@ export function SearchingPanel({ goal, city, stage, mode }: { goal: string; city
           <div className="mt-3">
             <div className="flex items-center justify-between text-[12px] text-ink2"><span>{t('searching.step', { n: idx + 1 })}</span><span>{t('searching.estimate')}</span></div>
             <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-neutral" aria-hidden="true">
-              <div className="sp-bar absolute inset-0 rounded-full bg-gradient-to-r from-emerald-500 to-primary" style={{ transform: `scaleX(${progress})` }} />
+              <div className="sp-bar absolute inset-0 rounded-full bg-gradient-to-r from-focus to-primary" style={{ transform: `scaleX(${progress})` }} />
               <div className="sp-shine absolute inset-y-0 left-0 w-1/3" />
             </div>
           </div>

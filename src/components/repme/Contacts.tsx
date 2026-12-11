@@ -90,7 +90,7 @@ function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: Opportu
   const bodyId = `contact-${o.id}`;
 
   return (
-    <li id={`row-${o.id}`} className="rounded-2xl border border-line bg-white p-3 shadow-soft sm:p-4">
+    <li id={`row-${o.id}`} className="rounded-2xl border border-line bg-surface p-3 shadow-soft sm:p-4">
       <div className="flex items-start gap-3">
         <Avatar name={o.full_name} oid={o.id} size={40} />
         <div className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: Opportu
           </div>
         </div>
         <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={bodyId} aria-label={t(open ? 'contacts.collapse' : 'contacts.expand', { name: o.full_name })}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-input bg-white hover:bg-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-input bg-surface hover:bg-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
           <ChevronDown size={18} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       </div>
@@ -135,7 +135,7 @@ function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: Opportu
           <div>
             <label htmlFor={`note-${o.id}`} className="text-[13px] font-semibold">{t('contacts.note.label')}</label>
             <textarea id={`note-${o.id}`} value={note} maxLength={NOTE_MAX} rows={3} onChange={e => { setNote(e.target.value); setSavedNote(null); }}
-              className="mt-1 w-full rounded-xl border border-input bg-white p-2 text-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
+              className="mt-1 w-full rounded-xl border border-input bg-surface p-2 text-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span className="text-[12px] text-ink2">{t('contacts.note.hint')}</span>
               <span className="ml-auto text-[12px] text-ink2">{t('contacts.note.count', { n: note.length })}</span>
@@ -213,12 +213,12 @@ export function Contacts({ api, live, onDueChange }: { api: RepmeApi; live: bool
             <div className="relative mt-4">
               <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink2" aria-hidden />
               <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('contacts.search')} aria-label={t('contacts.search')}
-                className="min-h-11 w-full rounded-xl border border-input bg-white pl-9 pr-3 text-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
+                className="min-h-11 w-full rounded-xl border border-input bg-surface pl-9 pr-3 text-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
             </div>
             <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t('contacts.filters')}>
               {FILTERS.map(k => (
                 <button key={k} type="button" onClick={() => setF(k)} aria-pressed={f === k}
-                  className={`min-h-11 rounded-full border px-3 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${f === k ? 'border-ink bg-ink text-white' : 'border-input bg-white'}`}>
+                  className={`min-h-11 rounded-full border px-3 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${f === k ? 'border-ink bg-ink text-bg' : 'border-input bg-surface'}`}>
                   {t(`contacts.f.${k}` as never)} <span className="opacity-70">{count(k)}</span>
                 </button>
               ))}
@@ -232,7 +232,7 @@ export function Contacts({ api, live, onDueChange }: { api: RepmeApi; live: bool
           <h2 className="text-[15px] font-bold text-warn">{t('contacts.due.title')}</h2>
           <ul className="mt-2 space-y-2">
             {due.map(o => (
-              <li key={o.id} className="flex flex-col gap-2 rounded-xl bg-white p-3 sm:flex-row sm:items-center">
+              <li key={o.id} className="flex flex-col gap-2 rounded-xl bg-surface p-3 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-bold">{o.full_name}</div>
                   <div className="text-[13px] text-ink3">{t('contacts.due.text', { count: Math.max(1, o.contacted_at ? -dayDiff(o.contacted_at) : 1) })}</div>

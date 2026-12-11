@@ -1,0 +1,20 @@
+import type { queue as es } from '../es/queue';
+export const queue: Record<keyof typeof es, string> = {
+  "opps.queue.label": "Your work queue",
+  "opps.queue.keys": "Use J and K to move through the list.",
+  "opps.queue.follow": "Follow-up",
+  "opps.queue.todo": "To contact",
+  "opps.queue.count": "{label} · {n}",
+  "opps.queue.rejected_one": "See {count} person we didn't recommend",
+  "opps.queue.rejected_other": "See {count} we didn't recommend",
+  "opps.queue.skippedLink_one": "See {count} person you skipped",
+  "opps.queue.skippedLink_other": "See {count} people you skipped",
+  "opps.chip.ready": "Ready to send",
+  "opps.chip.follow": "Follow-up due",
+  "opps.chip.noChannel": "No channel",
+  "opps.others.title": "Evaluated but not recommended",
+  "opps.others.intro": "RepMe also evaluated these people. Here is why it doesn't recommend them.",
+  "opps.others.skipped": "People you skipped",
+  "opps.others.empty": "No other people were evaluated in this search.",
+  "opps.others.back": "Back to the queue",
+};

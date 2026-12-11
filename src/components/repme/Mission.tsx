@@ -13,7 +13,7 @@ const nul = (s: string) => (s.trim() ? s.trim() : null);
 const link = (s: string) => { const t = s.trim(); if (!t) return null; return /^https?:\/\//i.test(t) ? t.replace(/^http:\/\//i, 'https://') : `https://${t.replace(/^\/+/, '')}`; };
 const Field = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) =>
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
-const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal disabled:bg-neutral';
+const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink disabled:bg-neutral';
 
 const EMPTY_ID: ProfessionalIdentity = { headline: null, years_experience: null, specialties: [], skills: [], industries: [], experience: [], value_offer: null, linkedin_url: null, github_url: null, portfolio_url: null, other_links: [], signature: null };
 
@@ -84,7 +84,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
       <h1 className="text-[22px] font-bold sm:text-[28px]">{t('mission.title')}</h1>
       <div role="tablist" className="mt-3 flex gap-2">
         {([['pro', t('mission.tab.pro')], ['mission', t('mission.tab.mission')]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-10 rounded-full px-4 text-[14px] font-semibold ${tab === k ? 'bg-ink text-white' : 'border border-input bg-white'}`}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-10 rounded-full px-4 text-[14px] font-semibold ${tab === k ? 'bg-ink text-bg' : 'border border-input bg-surface'}`}>{l}</button>
         ))}
       </div>
       {dis && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('mission.preview.banner')}</p>}
@@ -162,12 +162,12 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
             <Field label={t('mission.goal')}><textarea rows={3} maxLength={1000} className={`${inp} py-2`} disabled={dis} value={f.goal} onChange={e => set('goal', e.target.value)} /></Field>
             <fieldset className="mt-4">
               <legend className="text-[13px] font-semibold">{t('mission.batch.legend')}</legend>
-              <div className="mt-2 flex gap-2">{[1, 2].map(n => <button key={n} type="button" disabled={dis} aria-pressed={f.batch === n} onClick={() => set('batch', n)} className={`min-h-11 min-w-16 rounded-xl border px-4 font-semibold ${f.batch === n ? 'border-primary bg-tint text-primary' : 'border-input bg-white'}`}>{n}</button>)}</div>
+              <div className="mt-2 flex gap-2">{[1, 2].map(n => <button key={n} type="button" disabled={dis} aria-pressed={f.batch === n} onClick={() => set('batch', n)} className={`min-h-11 min-w-16 rounded-xl border px-4 font-semibold ${f.batch === n ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{n}</button>)}</div>
               <p className="mt-1 text-[12px] text-ink2">{t('mission.batch.hint')}</p>
             </fieldset>
             <fieldset className="mt-4">
               <legend className="text-[13px] font-semibold">{t('mission.radius.legend')}</legend>
-              <div className="mt-2 flex flex-wrap gap-2">{([[0, t('mission.radius.city')], [25, '25 km'], [50, '50 km'], [100, '100 km'], [200, '200 km']] as const).map(([km, l]) => <button key={km} type="button" disabled={dis} aria-pressed={f.radius === km} onClick={() => set('radius', km)} className={`min-h-11 rounded-xl border px-4 font-semibold ${f.radius === km ? 'border-primary bg-tint text-primary' : 'border-input bg-white'}`}>{l}</button>)}</div>
+              <div className="mt-2 flex flex-wrap gap-2">{([[0, t('mission.radius.city')], [25, '25 km'], [50, '50 km'], [100, '100 km'], [200, '200 km']] as const).map(([km, l]) => <button key={km} type="button" disabled={dis} aria-pressed={f.radius === km} onClick={() => set('radius', km)} className={`min-h-11 rounded-xl border px-4 font-semibold ${f.radius === km ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{l}</button>)}</div>
               <p className="mt-1 text-[12px] text-ink2">{t('mission.radius.hint')}</p>
               {profile.geo && (profile.search_radius_km ?? 0) > 0 && <p className="mt-1 text-[12px] font-semibold text-primary">{t('mission.radius.searching', { label: profile.geo.label, n: profile.geo.nearby.length, km: profile.geo.radius_km })}</p>}
               {!profile.geo && (profile.search_radius_km ?? 0) > 0 && <p className="mt-1 text-[12px] font-semibold text-warn">{t('mission.radius.noGeo')}</p>}

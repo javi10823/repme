@@ -1,5 +1,10 @@
 import type { shell as es } from '../es/shell';
 export const shell: Record<keyof typeof es, string> = {
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.auto": "Auto",
+  "theme.toggle": "Dark mode",
+  "theme.group": "Theme",
   "shell.loading": "Loading…",
   "shell.nav.opps": "Opportunities",
   "shell.nav.settings": "Settings",

@@ -1,5 +1,10 @@
 // Spanish is the source of truth: English must define exactly the same keys (checked by tsc).
 export const shell = {
+  "theme.light": "Claro",
+  "theme.dark": "Oscuro",
+  "theme.auto": "Auto",
+  "theme.toggle": "Modo oscuro",
+  "theme.group": "Tema",
   "shell.loading": "Cargando…",
   "shell.nav.opps": "Oportunidades",
   "shell.nav.settings": "Ajustes",

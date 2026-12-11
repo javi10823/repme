@@ -6,11 +6,11 @@ import { sb } from '@/lib/supabase-browser';
 import { LangSwitch } from './LangSwitch';
 import { Spinner } from './ui';
 
-export const INPUT = 'mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
+export const INPUT = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 
 export function AuthCard({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto mt-6 w-full max-w-sm rounded-3xl bg-white p-6 shadow-soft sm:mt-10">
+    <div className="mx-auto mt-6 w-full max-w-sm rounded-3xl bg-surface p-6 shadow-soft sm:mt-10">
       <div className="mb-4 flex items-center justify-between">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-side text-lg font-bold text-mint">R</div>
         <LangSwitch className="!border-line !text-ink2 [&_button]:!text-ink2 [&_button[aria-pressed=true]]:!bg-tint [&_button[aria-pressed=true]]:!text-primary" />
@@ -23,7 +23,7 @@ export function AuthCard({ children }: { children: ReactNode }) {
 /** Switch between "sign in" and "create account". */
 export function AuthTabs({ active, onLogin, onSignup }: { active: 'login' | 'signup'; onLogin: () => void; onSignup: () => void }) {
   const t = useT();
-  const cls = (on: boolean) => `min-h-11 flex-1 rounded-lg text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${on ? 'bg-white text-primary shadow-soft' : 'text-ink2 hover:text-ink'}`;
+  const cls = (on: boolean) => `min-h-11 flex-1 rounded-lg text-[14px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${on ? 'bg-surface text-primary shadow-soft' : 'text-ink2 hover:text-ink'}`;
   return (
     <div role="group" aria-label={t('auth.tabs.aria')} className="mb-4 flex gap-1 rounded-xl bg-neutral p-1">
       <button type="button" aria-pressed={active === 'login'} onClick={onLogin} className={cls(active === 'login')}>{t('auth.tabs.login')}</button>
@@ -58,7 +58,7 @@ export function GoogleButton() {
   };
   return (
     <div className="space-y-2">
-      <button type="button" onClick={go} disabled={busy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-input bg-white px-4 text-[14px] font-semibold text-ink hover:bg-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
+      <button type="button" onClick={go} disabled={busy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-input bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
         {busy ? <Spinner /> : G} {t('auth.google.button')}
       </button>
       <ErrorLine text={err} />

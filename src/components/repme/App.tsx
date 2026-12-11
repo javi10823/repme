@@ -9,6 +9,7 @@ import { liveApi } from '@/services/repme-api.live';
 import { mockApi } from '@/services/repme-api.mock';
 import { DEMO_PROFILE } from '@/fixtures/demo';
 import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView } from '@/types/ui';
+import { ThemeSwitch } from './ThemeSwitch';
 import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Settings } from './Settings';
@@ -118,7 +119,7 @@ export default function App() {
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
-        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} />;
+        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} />;
 
   // Password recovery link: choose a new password first, then continue into the app.
   if (recovery && session) return <div className="mx-auto min-h-dvh max-w-md p-4 pt-10"><ResetPassword onDone={() => { setRecovery(false); window.history.replaceState(null, '', window.location.pathname + window.location.search); }} /></div>;
@@ -146,10 +147,11 @@ export default function App() {
       <aside className="hidden w-52 shrink-0 flex-col overflow-y-auto bg-side p-4 text-onside lg:sticky lg:top-0 lg:flex lg:h-dvh">
         <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
         <nav className="mt-6 space-y-1">
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-white">{dueCount}</span>}</button>)}
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-surface">{dueCount}</span>}</button>)}
           <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> {t('shell.career')} <span className="text-[10px]">{t('shell.soon')}</span></div>
         </nav>
         <LangSwitch className="mt-auto self-start" />
+        <ThemeSwitch variant="sidebar" />
         <div className="mt-3 rounded-xl bg-white/10 p-3">
           <div className="flex min-h-9 items-center gap-2">{prof && <><Avatar name={prof.display_name} url={youSrc(prof)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{prof.display_name}</div><div className="text-[11px] opacity-80">{t('shell.mode.networking', { city: prof.city.split(',')[0] })}</div></div></>}</div>
           {live ? <button onClick={signOut} className="mt-2 flex min-h-9 items-center gap-1 text-[12px] font-semibold text-mint"><LogOut size={13} /> {t('shell.signOut')}</button>
@@ -161,12 +163,13 @@ export default function App() {
         {!live && session !== undefined && <div className="bg-warnbg px-4 py-2 text-center text-[12px] font-semibold text-warn">{t('shell.preview')}</div>}
         <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white lg:hidden">
           <div className="flex items-center gap-2 font-bold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint text-onmint">R</span> RepMe</div>
-          <LangSwitch className="ml-auto mr-3" />
+          <LangSwitch className="ml-auto mr-2" />
+          <ThemeSwitch variant="icon" />
           {live ? <button onClick={signOut} className="min-h-9 text-[13px] font-semibold text-mint">{t('shell.signOut')}</button> : <button onClick={() => setScreen('login')} className="min-h-9 text-[13px] font-semibold text-mint">{t('shell.signIn')}</button>}
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 pb-36 sm:px-6 sm:pt-6 sm:pb-36 lg:pb-10">{content}</main>
-        <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-white">{dueCount}</span>}</span> {l}</button>)}
+        <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span> {l}</button>)}
         </nav>
       </div>
     </div>

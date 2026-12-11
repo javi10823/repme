@@ -2,13 +2,28 @@
 
 @theme {
   --color-bg: #F7F7F2; --color-ink: #17211C; --color-ink2: #526058; --color-ink3: #3D4A43;
-  --color-line: #E2E6E1; --color-input: #B9C3BC; --color-primary: #135A42; --color-side: #11382A;
+  --color-line: #E2E6E1; --color-input: #7F8E85; --color-primary: #135A42; --color-side: #11382A;
   --color-onside: #E7F4ED; --color-mint: #B8EFD0; --color-onmint: #0E3B2B; --color-tint: #F0FAF4; --color-tintline: #CFEBDC;
   --color-warn: #7A5000; --color-warnbg: #FFF7DF; --color-err: #B42318; --color-errbg: #FFF1EF;
   --color-neutral: #EEF1EE; --color-prov: #1F4E80; --color-provbg: #E4EEF9; --color-focus: #2E8B65; --color-dash: #7FC4A0; --color-low: #C08A1E;
   --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Helvetica, sans-serif;
+  --color-surface: #FFFFFF; --color-surface2: #EEF1EE; --color-onprimary: #FFFFFF; --color-ok: #0E5A3A; --color-okbg: #E6F6EC; --color-scrim: rgba(15, 25, 20, 0.5);
+  --color-primaryhover: #0F4A36; --color-minthover: #A6E6C2; --color-sheen: rgba(255, 255, 255, 0.55); --color-sweep: rgba(16, 185, 129, 0.26);
   --shadow-soft: 0 4px 16px rgba(19, 90, 66, 0.12);
 }
+[data-theme="dark"] {
+  --color-bg: #0F1512; --color-surface: #18211C; --color-surface2: #26322C; --color-neutral: #26322C;
+  --color-ink: #E6EEE9; --color-ink2: #A7B6AE; --color-ink3: #C9D5CE;
+  --color-primary: #7DD9AE; --color-onprimary: #08231A; --color-primaryhover: #96E4C0;
+  --color-warn: #F2C46B; --color-warnbg: #2E2410; --color-err: #FF9C8F; --color-errbg: #331815;
+  --color-prov: #9CC3F0; --color-provbg: #142436; --color-ok: #8FE3B8; --color-okbg: #163024;
+  --color-tint: #13261E; --color-tintline: #2A4A3C; --color-focus: #5FD1A0; --color-line: #2C3A33; --color-input: #6B8076;
+  --color-side: #0A1611; --color-onside: #D5E8DE; --color-dash: #4E8F72; --color-low: #D9A63E;
+  --color-scrim: rgba(0, 0, 0, 0.65); --color-sheen: rgba(255, 255, 255, 0.3); --color-sweep: rgba(52, 211, 153, 0.3);
+  --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 button:disabled { cursor: not-allowed; }
@@ -97,7 +112,7 @@ button { transition: transform .12s ease, background-color .16s ease, box-shadow
 @keyframes spshine { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }
 @keyframes splive { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(2.6); opacity: 0; } }
 .sp-sweep-wrap { transition: opacity .9s ease; }
-.sp-sweep { background: conic-gradient(from 0deg, rgba(16,185,129,0) 0deg, rgba(16,185,129,0) 280deg, rgba(16,185,129,.07) 320deg, rgba(16,185,129,.26) 359deg, rgba(16,185,129,0) 360deg); animation: spspin 4.5s linear infinite; will-change: transform; }
+.sp-sweep { background: conic-gradient(from 0deg, rgba(16,185,129,0) 0deg, rgba(16,185,129,0) 280deg, rgba(16,185,129,.07) 320deg, var(--color-sweep) 359deg, rgba(16,185,129,0) 360deg); animation: spspin 4.5s linear infinite; will-change: transform; }
 .sp-spin-slow { animation: spspin 140s linear infinite; }
 .sp-pos { transition: transform 1.3s cubic-bezier(.6,0,.2,1); }
 .sp-state { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.9,.3,1.3); }
@@ -118,7 +133,7 @@ button { transition: transform .12s ease, background-color .16s ease, box-shadow
 .sp-beacon { animation: spbeacon 1.6s ease-in-out infinite; }
 .sp-tip { animation: sptip .45s ease-out both; }
 .sp-bar { transform-origin: 0 50%; transition: transform 1s linear; }
-.sp-shine { background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); animation: spshine 1.8s ease-in-out infinite; }
+.sp-shine { background: linear-gradient(90deg, transparent, var(--color-sheen), transparent); animation: spshine 1.8s ease-in-out infinite; }
 .sp-live { animation: splive 1.6s ease-out infinite; }
 @keyframes spbadge { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.45); opacity: 0; } }
 .sp-ping-badge { opacity: 0; animation: spbadge 2s ease-out infinite; }

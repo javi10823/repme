@@ -13,8 +13,8 @@ const TOTAL = 6;
 const STEP_KEYS = ['onboarding.steps.lang', 'onboarding.steps.city', 'onboarding.steps.profile', 'onboarding.steps.goal', 'onboarding.steps.photo', 'onboarding.steps.done'] as const;
 const csv = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
 const nul = (s: string) => (s.trim() ? s.trim() : null);
-const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal';
-const choice = (on: boolean) => `min-h-11 rounded-xl border px-4 font-semibold ${on ? 'border-primary bg-tint text-primary' : 'border-input bg-white'}`;
+const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink';
+const choice = (on: boolean) => `min-h-11 rounded-xl border px-4 font-semibold ${on ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`;
 const EMPTY_ID: ProfessionalIdentity = { headline: null, years_experience: null, specialties: [], skills: [], industries: [], experience: [], value_offer: null, linkedin_url: null, github_url: null, portfolio_url: null, other_links: [] };
 const Field = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) =>
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
@@ -222,7 +222,7 @@ export function Onboarding({ api, me, profile, onDone }: { api: RepmeApi; me: Me
           </ul>
           <div className="mt-4"><QuotaCard me={me} /></div>
           <label className="mt-4 flex min-h-11 items-start gap-3 text-[14px]">
-            <input type="checkbox" checked={terms} onChange={e => setTerms(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#135A42]" />
+            <input type="checkbox" checked={terms} onChange={e => setTerms(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-primary" />
             <span>{t('onboarding.terms.a')}<a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">{t('onboarding.terms.terms')}<span className="sr-only"> {t('onboarding.terms.newTab')}</span></a>{t('onboarding.terms.b')}<a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">{t('onboarding.terms.privacy')}<span className="sr-only"> {t('onboarding.terms.newTab')}</span></a></span>
           </label>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
