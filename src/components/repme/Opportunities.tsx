@@ -88,7 +88,7 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
       {dash && run && !running && (
         <>
           <div className="mt-4">
-            <p className="text-[15px] font-semibold">{t('opps.summary.base', { evaluated: dash.metrics.evaluated, selected: dash.metrics.selected })}{pending ? t('opps.summary.pending', { n: pending }) : ''}{t('opps.summary.approved', { count: dash.metrics.approved })}</p>
+            <p className="text-[15px] font-semibold">{t('opps.summary.ev', { count: dash.metrics.evaluated })} · {t('opps.summary.sel', { count: dash.metrics.selected })}{pending ? t('opps.summary.pend', { count: pending }) : ''}{t('opps.summary.approved', { count: dash.metrics.approved })}</p>
             <p className="text-[12px] text-ink2">{t('opps.run.last')} · {new Date(run.started_at).toLocaleString(locale === 'es' ? 'es' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })} · {run.status === 'completed' ? t('opps.run.completed') : run.status === 'partial' ? t('opps.run.partial') : run.status === 'failed' ? t('opps.run.failed', { code: run.error_code ?? t('opps.run.error') }) : t('opps.run.running')} · {t('opps.run.sources', { count: run.sources.length })}{scenario === 'demo' ? ` · ${t('opps.run.fictitious')}` : ''}</p>
             {run.status !== 'completed' && run.status !== 'running' && <p className="mt-2 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('opps.run.incomplete', { code: run.error_code ? ` (${run.error_code})` : '' })}</p>}
           </div>
