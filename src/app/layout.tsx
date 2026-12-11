@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const l = await currentLocale();
   return { title: translate(l, 'meta.title'), description: translate(l, 'meta.description') };
 }
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: [{ media: '(prefers-color-scheme: light)', color: '#11382A' }, { media: '(prefers-color-scheme: dark)', color: '#0A1611' }] };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: [{ media: '(prefers-color-scheme: light)', color: '#11382A' }, { media: '(prefers-color-scheme: dark)', color: '#0B0C0E' }] };
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await currentLocale();
   return <html lang={locale} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head><body><I18nProvider locale={locale}>{children}</I18nProvider></body></html>;
