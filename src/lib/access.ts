@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { admin } from './supabase-server';
 import { ApiError, env } from './env.server';
 import { log, track } from './log';
+import { sendBudgetAlertEmail } from './budget-mail';
 import { alertLevel, alertsToSend, budgetCheck, DEFAULT_BUDGET_USD, monthKey, monthStartUtc, num } from './obs-pure';
 import type { BudgetView } from '@/types/admin';
 
@@ -69,7 +70,10 @@ async function loadBudget(force = false): Promise<BudgetCache> {
     alerted.add(`${month}:${t}`);
     track((async () => {
       const { data } = await admin().rpc('repme_claim_budget_alert', { p_month: month, p_threshold: t });
-      if (data === true) log('warn', 'admin', 'BUDGET_ALERT', `Monthly spend reached ${t}% of the budget`, { threshold: t, percent: pct, spend_usd: Math.round(spend * 100) / 100, budget_usd: budget, month });
+      if (data === true) {
+        log('warn', 'admin', 'BUDGET_ALERT', `Monthly spend reached ${t}% of the budget`, { threshold: t, percent: pct, spend_usd: Math.round(spend * 100) / 100, budget_usd: budget, month });
+        await sendBudgetAlertEmail({ threshold: t, percent: pct, spendUsd: spend, budgetUsd: budget });
+      }
     })());
   }
   return budgetCache;
