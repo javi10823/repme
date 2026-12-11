@@ -16,6 +16,8 @@ import { isLocked } from './channelActions';
 const NOTICE_MS = 8000;
 const STAGES = ['research', 'evaluation', 'strategy'] as const;
 const ringKey = (o: OpportunityView) => ringOf(o.dimensions?.goal?.value) ?? 9;
+/** Owner's rule: people with a published email first, then WhatsApp, then everything else. */
+export const channelTier = (o: OpportunityView) => { const ks = (o.contact_channels ?? []).map(c => c.kind); return ks.includes('email') ? 0 : ks.includes('whatsapp') ? 1 : 2; };
 const SENT: OpportunityView['status'][] = ['contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed'];
 
 /** Compact "search in progress" band, shown above a queue that stays usable. */
@@ -76,7 +78,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
 
   // Queue: overdue follow-ups first, then people to contact (affinity ring, then score).
   const follow = useMemo(() => items.filter(o => isFollowDue(o)).sort((a, b) => Date.parse(a.next_action_at!) - Date.parse(b.next_action_at!)), [items]);
-  const todo = useMemo(() => items.filter(isTodo).sort((a, b) => ringKey(a) - ringKey(b) || b.final_score - a.final_score), [items]);
+  const todo = useMemo(() => items.filter(isTodo).sort((a, b) => channelTier(a) - channelTier(b) || ringKey(a) - ringKey(b) || b.final_score - a.final_score), [items]);
   const queue = useMemo(() => [...follow, ...todo], [follow, todo]);
   const others = useMemo(() => items.filter(o => o.decision !== 'selected'), [items]);
   const skippedList = useMemo(() => items.filter(o => o.decision === 'selected' && o.skipped && !isLocked(o.status)), [items]);

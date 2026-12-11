@@ -138,10 +138,11 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
 }
 
 /** Ranks the valid ('reserve') candidates: affinity ring first, then score. Only rings 1-2 can be recommended; ring 3 stays in reserve. */
-const tierOf = (s: Scored) => (s.direct ? 0 : s.manual ? 2 : 1);
+/** Channel priority (owner's rule): published email first, WhatsApp second, then other messaging channels (LinkedIn…), then hand-contact pages. */
+export const tierOf = (s: Scored) => (s.channels.some(c => c.kind === 'email') ? 0 : s.channels.some(c => c.kind === 'whatsapp') ? 1 : s.manual ? 3 : 2);
 export function rank(scored: Scored[], batchSize: number) {
   const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
-    tierOf(a) - tierOf(b) || // published email/WhatsApp first, then other messaging channels (LinkedIn…), then hand-contact pages
+    tierOf(a) - tierOf(b) || // email, then WhatsApp, then the rest
     (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) ||
     b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || (a.place_km ?? 0) - (b.place_km ?? 0) || a.key.localeCompare(b.key));
   const top = Math.min(batchSize, 2); let n = 0;

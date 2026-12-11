@@ -88,7 +88,10 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
     const max = CHAR_LIMIT[o.channel];
     if (max && b.length > max) {
       const ss = sentences(paras.join(' '));
-      while (ss.length > 1 && [greeting, ss.join(' ')].filter(Boolean).join('\n\n').length > max) ss.pop();
+      const tooLong = () => [greeting, ss.join(' ')].filter(Boolean).join('\n\n').length > max;
+      // Keep the closing question (the ask): drop sentences from the middle first, then the opening one, never the last.
+      while (ss.length > 2 && tooLong()) ss.splice(ss.length - 2, 1);
+      if (ss.length === 2 && tooLong()) ss.shift();
       b = [greeting, ss.join(' ')].filter(Boolean).join('\n\n');
     }
   }

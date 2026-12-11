@@ -6,7 +6,7 @@ import { AI, BatchSchema, withBody, type Cand } from './ai';
 import { callAI } from './usage';
 import { log as obsLog } from './log';
 import { evalPromptFor, researchPrompt, type Area } from './prompts';
-import { decide, rank, type Source } from './opportunity-score';
+import { decide, identityKey, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
@@ -59,7 +59,7 @@ const areaOf = (profile: Profile): Area | null => {
   return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby } : null;
 };
 
-async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null): Promise<Pass> {
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set()): Promise<Pass> {
   const label = `ring${ring}${enrich ? '+enrich' : ''}`;
   const pi = profile.professional_identity as Record<string, unknown>;
   const area = areaOf(profile);
@@ -103,7 +103,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const catMap = new Map(catalog.map(s => [s.id, s]));
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(normName)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
-  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) return false; if (seen.has(identityKey(c, catMap))) return false; /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label };
 }
 
@@ -127,6 +127,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     // Every search should surface NEW people: exclude everyone already shown (selected/reserve) plus people evaluated and discarded or left pending in the last 7 days.
     // A rejection caused only by the identity gate is not excluded: that gate used to misfire on good candidates.
     const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+    const { data: hist } = await admin().from('repme_opportunities').select('identity_key').eq('user_id', uid).in('decision', ['selected', 'reserve', 'pending_contact']).order('created_at', { ascending: false }).limit(300);
+    const seen = new Set((hist ?? []).map(r => String(r.identity_key ?? '')).filter(k => k.includes('/') || k.includes('.'))); // URL-based keys only: name|org keys are covered by the name exclusion
     const [{ data: prev }, { data: recent }] = await Promise.all([
       admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(40),
       admin().from('repme_opportunities').select('full_name,decision,reason_params').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
@@ -209,13 +211,13 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
 
     // Wave 1, concurrent from t=0: circle 1 (core topic) and circle 2 (adjacent people). Merged afterwards; one row per person.
     if (provided.length > 0) {
-      const p1 = await analyze(profile, provided, deadline, false, stage, blocked, [], 1, runId);
+      const p1 = await analyze(profile, provided, deadline, false, stage, blocked, [], 1, runId, seen);
       excerpt = p1.research; take(p1, true); merge();
       await enrichFromPages();
     } else {
       const wave1 = await Promise.allSettled([
-        analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId),
-        analyze(profile, [], deadline, false, stage, blocked, prior, 2, runId),
+        analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId, seen),
+        analyze(profile, [], deadline, false, stage, blocked, prior, 2, runId, seen),
       ]);
       const ok = wave1.filter((r): r is PromiseFulfilledResult<Pass> => r.status === 'fulfilled');
       if (!ok.length) throw (wave1[0] as PromiseRejectedResult).reason;
@@ -225,14 +227,14 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       await enrichFromPages();
 
       // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
-      if ((nReal() === 0 || nViable() < MIN_CANDIDATES) && elapsed() < 45_000 && !deadline.aborted) {
+      if (nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
         const names = [...prior, ...items.map(x => x.c.full_name)];
         // Contact enrichment only for close matches whose pages the reader could NOT read: for the rest it would search the same pages (P3).
         const urls = enrichUrls(items.map(x => ({ decision: x.decision, direct: !!x.direct, pagesOk: !!x.pagesOk, identityPassed: !!x.gates.find(g => g.key === 'identity')?.passed,
           profileUrl: x.c.profile_source_id ? x.catMap.get(x.c.profile_source_id)?.url ?? null : null })), 3);
-        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3, runId).then(p => [p, false] as [Pass, boolean])];
-        if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1, runId).then(p => [p, true] as [Pass, boolean]));
+        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3, runId, seen).then(p => [p, false] as [Pass, boolean])];
+        if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1, runId, seen).then(p => [p, true] as [Pass, boolean]));
         for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
         merge();
         await enrichFromPages(); // new people from wave 2, with what is left of the page budget
