@@ -10,6 +10,8 @@ export function baseScore(d: Dims) {
 }
 
 export type Source = { id: string; title: string; url: string | null };
+/** Minimum overall score to be recommended (lowered from 70 so strong close matches just under the line are not lost). */
+export const MIN_BASE = 65;
 export type GParams = Record<string, string | number>;
 /** `code` + `params` are the language-neutral form of `reason` (English fallback text): the UI translates from them. */
 export type Gate = { key: string; passed: boolean; reason: string; code?: string; params?: GParams };
@@ -99,7 +101,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     const base = baseScore(c.dimensions);
     const thr: Gate[] = [
       { key: 'threshold_goal', passed: c.dimensions.goal.value >= RING_MIN[3], reason: `Topic fit with your goal ${c.dimensions.goal.value}${ringOf(c.dimensions.goal.value) ? ` (${RING_LABEL[ringOf(c.dimensions.goal.value)!]})` : ''}; min ${RING_MIN[3]}`, code: 'v', params: { v: c.dimensions.goal.value, min: RING_MIN[3], ring: ringOf(c.dimensions.goal.value) ?? 0 } },
-      { key: 'threshold_base', passed: base >= 70, reason: `Overall score ${base} (min 70)`, code: 'v', params: { v: base, min: 70 } },
+      { key: 'threshold_base', passed: base >= MIN_BASE, reason: `Overall score ${base} (min ${MIN_BASE})`, code: 'v', params: { v: base, min: MIN_BASE } },
       { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)`, code: 'v', params: { v: c.dimensions.evidence.value, min: 60 } },
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)`, code: 'v', params: { v: c.dimensions.mutual.value, min: 60 } },
     ];

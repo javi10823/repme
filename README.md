@@ -42,7 +42,7 @@ Then plain TypeScript decides (`src/lib/opportunity-score.ts`):
 
 - Weights: goal 30 · mutual 25 · evidence 20 · timing 15 · feasibility 10. The score is a heuristic of opportunity quality, **not** a reply probability.
 - Professional gates (any failure => `rejected`, even with a high score): individual identity, documented local link, a specific professional hook, all source IDs exist in the real catalog, mutual value, eligible, not duplicate / not do-not-contact.
-- Thresholds: score >= 70, evidence >= 60, mutual >= 60.
+- Thresholds: score >= 65, evidence >= 60, mutual >= 60.
 - Passes everything but no **professional email/WhatsApp published with an HTTPS source** => `pending_contact` (no draft, cannot approve/copy).
 - Ranking: score desc, evidence desc, identity key asc. Top `min(batch_size, 2)` => `selected`, the rest => `reserve`.
 - Zero selected is a valid result. Contacts are never invented.

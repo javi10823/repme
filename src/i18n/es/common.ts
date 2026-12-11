@@ -15,7 +15,7 @@ export const common = {
   "gate.eligible": "El evaluador consideró elegible a la persona",
   "gate.no_contact_list": "No está en la lista de no contactar",
   "gate.not_duplicate": "No es un duplicado",
-  "gate.threshold_base": "Puntaje total de al menos 70",
+  "gate.threshold_base": "Puntaje total de al menos 65",
   "gate.threshold_evidence": "Evidencia de al menos 60",
   "gate.threshold_mutual": "Valor mutuo de al menos 60",
   "gate.threshold_goal": "Afinidad con el tema suficiente",

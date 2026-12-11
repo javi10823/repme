@@ -15,7 +15,7 @@ export const common: Record<keyof typeof es, string> = {
   "gate.eligible": "Evaluator found the person eligible",
   "gate.no_contact_list": "Not on the do-not-contact list",
   "gate.not_duplicate": "Not a duplicate",
-  "gate.threshold_base": "Overall score at least 70",
+  "gate.threshold_base": "Overall score at least 65",
   "gate.threshold_evidence": "Evidence at least 60",
   "gate.threshold_mutual": "Mutual value at least 60",
   "gate.threshold_goal": "Enough topic fit",

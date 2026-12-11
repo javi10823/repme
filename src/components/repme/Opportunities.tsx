@@ -34,7 +34,7 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
   const sel = items.find(o => o.id === selId) ?? null;
   const hero = sel && sel.decision === 'selected' && !sel.skipped ? sel : recs[0] ?? null;
   const focus = sel ?? hero;
-  const topRej = items.filter(o => o.decision === 'rejected' && o.final_score >= 70).sort((a, b) => b.final_score - a.final_score)[0];
+  const topRej = items.filter(o => o.decision === 'rejected' && o.final_score >= 65).sort((a, b) => b.final_score - a.final_score)[0];
   const editing = items.find(o => o.id === reviewId) ?? null;
   const run = dash?.run ?? null;
   const pending = items.filter(o => o.decision === 'pending_contact').length;
