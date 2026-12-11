@@ -188,8 +188,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const cap = Math.min(Number(profile.batch_size) || 2, 2);
       const refill = [...pick.values()].slice(0, missing).map(({ id: _i, created_at: _c, ...old }: any) => {
         const o = { ...old, approved_version: null, review_status: 'needs_review', status: 'candidate', draft_version: 1, skipped: false };
-        if (o.decision === 'selected') { if (selectedCount >= cap) return { ...o, run_id: runId, decision: 'reserve', decision_reason: 'Seen in an earlier search. ' + (o.decision_reason ?? '') }; selectedCount++; }
-        return { ...o, run_id: runId, decision_reason: 'Seen in an earlier search. ' + (o.decision_reason ?? '') };
+        if (o.decision === 'selected') { if (selectedCount >= cap) return { ...o, run_id: runId, decision: 'reserve', decision_reason: 'Seen in an earlier search; kept in reserve.' }; selectedCount++; }
+        return { ...o, run_id: runId, decision_reason: 'Seen in an earlier search. ' + String(o.decision_reason ?? '').replace(/^Seen in an earlier search\.?\s*/g, '') };
       });
       for (const r of refill) { const one = await admin().from('repme_opportunities').insert(r); if (one.error) console.error('refill failed:', r.full_name, one.error.message); }
     }
