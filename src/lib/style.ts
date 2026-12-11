@@ -1,0 +1,112 @@
+/** Message style: shared by the generator (server) and the editor (client). No server-only imports. */
+export type MsgLang = 'es' | 'en';
+export type Treatment = 'vos' | 'tu' | 'en';
+export type Channel = 'email' | 'whatsapp' | 'profile';
+
+const ES_COUNTRIES = /argentina|uruguay|chile|m[eé]xico|colombia|per[uú]|espa[nñ]a|spain|bolivia|paraguay|venezuela|ecuador|costa rica|panam[aá]|guatemala|honduras|el salvador|nicaragua|cuba|dominicana|puerto rico/i;
+const VOS_COUNTRIES = /argentina|uruguay|paraguay/i;
+
+/** The message is written in the RECIPIENT's language (inferred from the search city), not the UI language; vos only for Rio de la Plata. */
+export function messageStyle(place: string, uiLang: MsgLang): { lang: MsgLang; treatment: Treatment } {
+  const EN_COUNTRIES = /\b(usa|u\.s\.|united states|uk|united kingdom|england|canada|australia|ireland|new zealand)\b/i;
+  const lang: MsgLang = ES_COUNTRIES.test(place) ? 'es' : EN_COUNTRIES.test(place) ? 'en' : uiLang;
+  return { lang, treatment: lang === 'en' ? 'en' : VOS_COUNTRIES.test(place) ? 'vos' : 'tu' };
+}
+
+/** Whole-sentence clichés: safe to delete. */
+const CLICHES: RegExp[] = [
+  /espero que (est[eé]s|te encuentres|este mensaje|este correo)[^.!?]*[.!?]/gi,
+  /i hope (this|you)[^.!?]*(finds you|well)[^.!?]*[.!?]/gi,
+];
+/** Phrase-level clichés: only flagged (deleting a phrase would break the sentence). */
+const PHRASES: RegExp[] = [
+  /me encantar[ií]a/gi, /(swap|exchange|compare) (notes|experiences)/gi, /intercambiar experiencias/gi, /aprendizajes valiosos/gi, /valiosa?s?/gi,
+];
+const FILLER_OPENERS = /^(vi que|he visto que|saw that|i saw that|i noticed that)\b/i;
+const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
+const CLOSINGS = /^(saludos|abrazo|un abrazo|abrazos|cordialmente|atentamente|gracias|muchas gracias|best|best regards|regards|thanks|thank you|cheers|sincerely)[,.!]*$/i;
+
+const sentences = (s: string) => s.match(/[^.!?\n]+[.!?]?/g)?.map(x => x.trim()).filter(Boolean) ?? [];
+export const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
+/** Subject in natural sentence case (models love Title Case). Proper nouns, acronyms and digits are kept. */
+export function humanSubject(subject: string, keep: string[] = []): string {
+  const k = new Set(keep.flatMap(x => x.split(/\s+/)).map(x => x.toLowerCase()).filter(x => x.length > 2));
+  const words = subject.replace(/[—–]/g, ',').replace(EMOJI, '').trim().replace(/[.]+$/, '').split(/\s+/);
+  const out = words.map(w => {
+    if (/[A-Z]{2,}|\d/.test(w) || k.has(w.toLowerCase().replace(/[^\p{L}]/gu, ''))) return w;
+    return w.toLowerCase();
+  });
+  return out.join(' ').slice(0, 120);
+}
+
+export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[] };
+
+/**
+ * Deterministic cleanup applied ONCE when a draft is generated (never to the user's manual edits):
+ * removes dashes/emojis/clichés, drops a model-written sign-off, guarantees paragraphs, then adds a closing and the user's signature.
+ */
+export function polishDraft(subject: string | null, body: string, o: PolishOpts): { subject: string | null; body: string } {
+  let b = body.replace(/\r\n?/g, '\n').replace(EMOJI, '').replace(/\s+[—–]\s+/g, ', ').replace(/[—–]/g, '-');
+  for (const re of CLICHES) { const next = b.replace(re, ''); if (wordCount(next) >= 25) b = next; }
+  b = b.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
+
+  // Drop a model-written sign-off (closing word and/or the user's name at the end).
+  const first = o.signature.split('\n')[0]?.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+  let lines = b.split('\n');
+  while (lines.length > 1) {
+    const last = lines[lines.length - 1].trim();
+    if (!last) { lines.pop(); continue; }
+    const bare = last.replace(/[,.!]+$/, '').toLowerCase();
+    if (CLOSINGS.test(last) || (first && (bare === first || bare.startsWith(first + ' ') && bare.split(/\s+/).length <= 3)) || /^https?:\/\/\S+$/.test(last)) { lines.pop(); continue; }
+    break;
+  }
+  b = lines.join('\n').trim();
+
+  // Greeting on its own line, then paragraphs.
+  const m = b.match(/^((?:hola|hi|hello|hey|buenas|buen d[ií]a)[^,\n]{0,40},)\s*(.*)$/is);
+  let greeting = '', rest = b;
+  if (m) { greeting = m[1].trim(); rest = m[2].trim(); }
+  let paras = rest.split(/\n{2,}/).map(p => p.replace(/\n/g, ' ').trim()).filter(Boolean);
+  const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+  paras = paras.map(cap);
+  if (paras.length === 1) {
+    const ss = sentences(paras[0]);
+    if (ss.length >= 3) { const cut = Math.ceil(ss.length / 2); paras = [ss.slice(0, cut).join(' '), cap(ss.slice(cut).join(' '))]; }
+  }
+  if (o.channel === 'email') {
+    const close = o.lang === 'es' ? 'Saludos,' : 'Best,';
+    b = [greeting, ...paras, `${close}\n${o.signature}`].filter(Boolean).join('\n\n');
+  } else {
+    b = [greeting, ...paras].filter(Boolean).join('\n\n');
+  }
+  return { subject: subject && o.channel === 'email' ? humanSubject(subject, o.keep) : null, body: b };
+}
+
+export type StyleIssue = 'dash' | 'emoji' | 'cliche' | 'noParagraphs' | 'noSignoff' | 'longSubject' | 'titleCase' | 'mixedTreatment' | 'tooLong' | 'tooShort' | 'openerVi';
+
+/** Live checklist for the editor: each issue code maps to a hint in the UI. */
+export function checkDraft(subject: string, body: string, channel: Channel, lang: MsgLang): StyleIssue[] {
+  const out: StyleIssue[] = [];
+  if (/[—–]/.test(body + subject)) out.push('dash');
+  if (EMOJI.test(body)) out.push('emoji'); EMOJI.lastIndex = 0;
+  if ([...CLICHES, ...PHRASES].some(re => { const hit = re.test(body); re.lastIndex = 0; return hit; })) out.push('cliche');
+  const body0 = body.trim();
+  if (channel === 'email') {
+    if (!/\n\s*\n/.test(body0) && wordCount(body0) > 40) out.push('noParagraphs');
+    const lastLine = body0.split('\n').filter(l => l.trim()).slice(-4);
+    if (!lastLine.some(l => CLOSINGS.test(l.trim()))) out.push('noSignoff');
+    const sw = subject.trim().split(/\s+/).filter(Boolean);
+    if (sw.length > 8) out.push('longSubject');
+    if (sw.length >= 3 && sw.filter(w => /^\p{Lu}/u.test(w)).length >= sw.length - 1) out.push('titleCase');
+  }
+  const wc = wordCount(body0);
+  const [lo, hi] = channel === 'email' ? [60, 125] : [20, 80];
+  if (wc > hi) out.push('tooLong'); else if (wc && wc < lo) out.push('tooShort');
+  if (lang === 'es' && /\b(vos|ten[eé]s|pod[eé]s|quer[eé]s|sab[eé]s|trabaj[aá]s|tu experiencia|tienes|puedes|quieres)\b/i.test(body)) {
+    const vos = /\b(vos|ten[eé]s|pod[eé]s|quer[eé]s|sab[eé]s|trabaj[aá]s|cont[aá]s|te copa)\b/i.test(body); const tu = /\b(tienes|puedes|quieres|sabes|trabajas|tu experiencia)\b/i.test(body);
+    if (vos && tu) out.push('mixedTreatment');
+  }
+  if (FILLER_OPENERS.test(body.replace(/^(hola|hi|hello)[^\n]*\n+/i, '').trim())) out.push('openerVi');
+  return out;
+}

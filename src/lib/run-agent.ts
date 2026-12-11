@@ -6,6 +6,7 @@ import { AI, BatchSchema, openai, type Cand } from './ai';
 import { evalPromptFor, researchPrompt, type Area } from './prompts';
 import { decide, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
+import { messageStyle, polishDraft, type Channel as MsgChannel } from './style';
 import type { Locale } from '@/i18n/core';
 
 type Profile = Record<string, unknown> & { user_id: string; display_name: string; bio: string; city: string; goal: string; website: string | null; contact_url: string | null; professional_identity: Record<string, unknown>; batch_size: number };
@@ -30,6 +31,9 @@ function buildCatalog(resp: any): Source[] {
 }
 
 type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number; tResearchMs: number; tEvalMs: number; label: string };
+
+const msgStyleOf = (profile: Profile) => messageStyle(`${profile.city ?? ''} ${(profile.geo as { label?: string } | null)?.label ?? ''}`, (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en');
+const signatureOf = (profile: Profile) => [String(profile.display_name ?? '').trim(), String(profile.website ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '')].filter(Boolean).join('\n');
 
 const areaOf = (profile: Profile): Area | null => {
   const g = profile.geo as { name?: string; label?: string; radius_km?: number; nearby?: Area['nearby'] } | null | undefined;
@@ -67,7 +71,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   let parsed; const tE0 = Date.now();
   try {
     parsed = await openai().responses.parse({
-      model: AI.model, instructions: evalPromptFor(area, ((profile as any).run_language as Locale) ?? 'es'), input: evalInput, reasoning: { effort: 'none' }, store: false,
+      model: AI.model, instructions: evalPromptFor(area, ((profile as any).run_language as Locale) ?? 'es', msgStyleOf(profile)), input: evalInput, reasoning: { effort: 'none' }, store: false,
       max_output_tokens: AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
     } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
   } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
@@ -189,7 +193,12 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         recommended_channel: rec, gates: s.gates, source_mode: s.viaProvided ? 'provided' : 'web',
         evidence, dimensions: c.dimensions, base_score: s.base, feedback_adjustment: 0, final_score: s.base,
         strategy: c.strategy, strategy_key: c.strategy.key, decision: s.decision, decision_reason: s.reason, reason_code: s.reason_code ?? null, reason_params: s.reason_params ?? null, refilled: false,
-        subject: selected && rec === 'email' ? c.subject : null, body: selected ? c.body : null,
+        ...((): { subject: string | null; body: string | null } => {
+          if (!selected || !c.body) return { subject: null, body: selected ? c.body : null };
+          const st = msgStyleOf(profile);
+          const p = polishDraft(c.subject, c.body, { channel: (rec ?? 'profile') as MsgChannel, lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')] });
+          return { subject: rec === 'email' ? p.subject : null, body: p.body };
+        })(),
         review_status: 'needs_review', draft_version: 1, approved_version: null, status: 'candidate',
         draft_trace_valid: selected && openOk && !!c.body,
         next_action: selected ? (c.body ? 'Review and approve the outreach' : 'Draft missing: review pending') : null,

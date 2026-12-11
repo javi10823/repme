@@ -36,15 +36,13 @@ Identidad, vínculo local y un motivo profesional específico son obligatorios.
 El campo eligible se refiere SOLO a identidad, vínculo local y motivo profesional; la falta de canal directo NO lo vuelve false (eso se resuelve aparte como contacto pendiente). Si faltan identidad, vínculo local o motivo, eligible=false, explicá por qué y no escribas correo. Si cumple profesionalmente pero no tiene canal directo sustentado, no redactes y dejá contacto pendiente.
 Para elegibles: por qué esta persona, qué aporta el usuario, qué gana cada parte,
 qué incertidumbre queda y cuál es el siguiente paso. Elegí una strategy key.
-Escribí email de 70–120 palabras, asunto breve, o WhatsApp de 35–80 palabras sin asunto, en {{LANG_NAME}},
-primera persona. Abrí con un hecho específico de la persona; conectalo con una
-capacidad real del perfil y una propuesta recíproca. Terminá con UN CTA claro.
+{{MSG_STYLE}}
 No afirmar haber leído/asistido/usado algo si el usuario no lo confirmó.
 No elogios vacíos, falsas afinidades, promesas, disponibilidad inventada ni presión.
 Cada acercamiento debe cambiar por su motivo, no solo por nombre o empresa.
-No inventes contacto; usá contact_url solamente si fue aportada. No incluyas teléfono propio ni wa.me: el servidor añade enlace confirmado y autorizado después.
+No inventes contacto; usá contact_url solamente si fue aportada. No incluyas teléfono propio ni wa.me.
 Reglas de IDs: en "evidence" y "contact_channels" usá SOLO los IDs del catálogo de fuentes (source_id). Cada evidence.id debe ser único (ej. "e1","e2"...). evidence.kind debe incluir al menos: identity (quién es), location (vínculo con la ciudad) y professional_hook (hecho específico). Para cada candidato con canal directo publicado, completá contact_channels con la fuente exacta y la atribución.
-IDIOMA DE SALIDA: todos los textos que devuelvas (claim, relevance, reason, strategy, rejection_reason, summary, subject y body) deben estar en {{LANG_NAME}}. No traduzcas nombres propios, topónimos (usá el nombre EXACTO de <nearby_places>), organizaciones ni citas textuales originales.
+IDIOMA DE SALIDA: todos los textos que devuelvas (claim, relevance, reason, strategy, rejection_reason y summary) deben estar en {{LANG_NAME}}. No traduzcas nombres propios, topónimos (usá el nombre EXACTO de <nearby_places>), organizaciones ni citas textuales originales.
 Output schema.`;
 
 /** Extra instructions per affinity ring. Generic: the topic always comes from the user's own goal and profile. */
@@ -74,6 +72,53 @@ export const areaResearchNote = (a: Area) => `
 (hasta ${a.radius_km} km). Dedicá al menos una búsqueda web dirigida a personas de esas localidades cercanas (nombrando algunas de ellas junto al tema); no te limites a la ciudad principal. Para cada persona indicá en qué localidad trabaja o vive y citá esa localidad en la evidencia de ubicación.
 No inventes ni cites distancias: ya las calculamos. Seguí sin deducir la residencia por la sede de una empresa.`;
 
-export const evalPromptFor = (a: Area | null, lang: Locale = 'es') => (a ? `${EVAL_PROMPT}
+import type { MsgLang, Treatment } from './style';
+
+const TREAT: Record<Treatment, string> = {
+  vos: 'voseo rioplatense natural (vos tenés, podés, ¿te copa?), nunca "tú"',
+  tu: 'tuteo neutral (tú tienes, puedes), nunca voseo',
+  en: 'natural American English; contractions are fine',
+};
+const EXAMPLE: Record<Treatment, string> = {
+  vos: `Asunto: agentes en producción, de rosarino a rosarino
+Hola Martín,
+
+Leí que estás armando agentes de IA para automatizar procesos en empresas de la zona. Yo estoy en algo parecido: llevo flujos de negocio a sistemas con IA que funcionan en producción.
+
+¿Te copa un café de media hora para contarnos qué nos está funcionando y qué no? Si no es buen momento, ningún problema.`,
+  tu: `Asunto: agentes en producción, una charla corta
+Hola Martín,
+
+Leí que estás armando agentes de IA para automatizar procesos en empresas de tu ciudad. Yo trabajo en algo parecido: llevo flujos de negocio a sistemas con IA que funcionan en producción.
+
+¿Te interesa una llamada de media hora para contarnos qué nos está funcionando y qué no? Si no es buen momento, no hay problema.`,
+  en: `Subject: whatsapp agents in rosario
+Hi Agustin,
+
+Your work on WhatsApp API agents caught my eye. I'm building similar orchestration for clients, and the hard part for me has been keeping it reliable in production.
+
+Up for a 30-minute coffee to compare what breaks and what holds? No worries if not.`,
+};
+
+/** Style block for the draft: language and treatment follow the RECIPIENT, structure and anti-patterns are fixed. */
+export function messageStylePrompt(lang: MsgLang, treatment: Treatment): string {
+  return `ESTILO DEL MENSAJE (obligatorio; escribilo como lo escribiría una persona real, no un asistente):
+- Idioma del subject y del body: ${lang === 'es' ? 'español' : 'inglés'}. Tratamiento: ${TREAT[treatment]}. Usá UN solo tratamiento en todo el mensaje.
+- Email: asunto de 3 a 6 palabras, en minúscula natural (no Title Case) y específico del tema concreto (no "reunión" ni "café para conversar"). Cuerpo de 60 a 100 palabras. Primera línea: saludo solo con el nombre de pila. Después DOS párrafos cortos separados por una línea en blanco: (1) un hecho concreto y verificable de la persona, tomado de una evidencia citada, y por qué le escribís; (2) una propuesta chica y concreta (un café o llamada de 30 minutos sobre ese tema puntual) con una salida fácil. NO escribas despedida, firma ni tu nombre: el servidor las agrega.
+- WhatsApp: 25 a 55 palabras, sin asunto, tono de mensaje entre colegas, sin firma.
+- Hablá de lo que la persona HACE con sus palabras concretas (un proyecto, una charla, un producto), no de categorías genéricas. Un solo hecho específico, sin lista de halagos.
+- Presentate en UNA frase con algo concreto del perfil del usuario; no repitas siempre el mismo eslogan.
+- Prohibido: "espero que estés bien", "me encantaría", "intercambiar experiencias", "swap/compare notes", "valioso/a", "seguro tenés mucho para aportar", empezar con "Vi que…" / "I saw that…", usar una búsqueda laboral o contratación de la empresa como gancho, rayas largas (—), emojis, exclamaciones múltiples y viñetas.
+- Todo lo que afirmes sobre la persona debe estar respaldado por una evidencia citada: ese hecho es strategy.opening_evidence_id. No inventes.
+EJEMPLO DE TONO Y FORMATO (no lo copies; adaptá al caso):
+${EXAMPLE[treatment]}
+Escribí en primera persona. Terminá con UN CTA claro.`;
+}
+
+export const evalPromptFor = (a: Area | null, lang: Locale = 'es', style?: { lang: MsgLang; treatment: Treatment }) => {
+  const st = style ?? { lang: lang as MsgLang, treatment: (lang === 'en' ? 'en' : 'tu') as Treatment };
+  const base = a ? `${EVAL_PROMPT}
 UBICACIÓN: hay un radio de búsqueda. Si la persona se vincula con una localidad de <nearby_places> (no con la ciudad principal ${a.name}), poné en "place" el nombre EXACTO de esa localidad tal como figura en la lista,
-y marcá city_supported=true solo si una evidencia de tipo location, con fuente, nombra esa localidad. Si se vincula con la ciudad principal, "place" = null. Nunca escribas distancias.` : EVAL_PROMPT).split('{{LANG_NAME}}').join(LANG_NAME[lang]);
+y marcá city_supported=true solo si una evidencia de tipo location, con fuente, nombra esa localidad. Si se vincula con la ciudad principal, "place" = null. Nunca escribas distancias.` : EVAL_PROMPT;
+  return base.split('{{MSG_STYLE}}').join(messageStylePrompt(st.lang, st.treatment)).split('{{LANG_NAME}}').join(LANG_NAME[lang]);
+};

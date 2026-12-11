@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { accessTokenFor, buildRaw } from '@/lib/google';
+import { accessTokenFor, buildRaw, fromHeader } from '@/lib/google';
 
 export const runtime = 'nodejs';
 const Body = z.object({ id: z.string().uuid(), expected_version: z.number().int().min(1) });
@@ -35,7 +35,7 @@ export const POST = handle(async (req: Request) => {
   if (!sendable) throw new ApiError(409, 'NOT_SENDABLE', 'This opportunity cannot be sent');
 
   // daily limit (events of kind 'sent' in the last 24 h)
-  const { data: prof } = await db.from('repme_profiles').select('daily_contact_limit').eq('user_id', user.id).maybeSingle();
+  const { data: prof } = await db.from('repme_profiles').select('daily_contact_limit,display_name').eq('user_id', user.id).maybeSingle();
   const limit = Number(prof?.daily_contact_limit) || 2;
   const { count } = await db.from('repme_events').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('kind', 'sent').gte('created_at', new Date(Date.now() - 24 * 3600_000).toISOString());
   if ((count ?? 0) >= limit) throw new ApiError(429, 'DAILY_LIMIT', 'Daily sending limit reached');
@@ -51,7 +51,7 @@ export const POST = handle(async (req: Request) => {
   try {
     const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
       method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ raw: buildRaw(from, ch!.value, o.subject, o.body) }), signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ raw: buildRaw(fromHeader(prof?.display_name as string | undefined, from), ch!.value, o.subject, o.body) }), signal: AbortSignal.timeout(15000),
     });
     msg = await r.json().catch(() => ({}));
     if (!r.ok || !msg.id) {

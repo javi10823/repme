@@ -111,3 +111,7 @@ Create a Google Cloud OAuth client (Web), enable the Gmail API, and set `GOOGLE_
 - Kill-switch: `runs_enabled` in `repme_settings` (or `RUNS_ENABLED=false`) pauses all searches for non-owners. `GLOBAL_MONTHLY_RUN_CAP` (default 300) is a stand-in for a USD budget until the cost per search is measured.
 - `GET /api/me`, `GET /api/account/export` and `DELETE /api/account` (owner excluded) cover plan state, data export and account deletion.
 - Pending items are tracked in [docs/DEUDA-TECNICA.md](docs/DEUDA-TECNICA.md). Migration: `supabase/migrations/005_signup_access.sql`.
+
+## Message style
+
+Drafts are meant to read like a person wrote them. The generator prompt (`src/lib/prompts.ts`) fixes the structure (short natural-case subject, greeting, two short paragraphs, small proposal with an easy out) and bans boilerplate. The message language follows the **recipient's** city (voseo only for Argentina/Uruguay/Paraguay), not the UI language. `src/lib/style.ts` post-processes each draft once when it is generated (dashes/emoji/clichés, paragraphs, closing + the user's signature, sentence-case subject) and powers the editor's live checklist; manual edits are never rewritten. Gmail sends `From: "Name" <email>` with CRLF line breaks.

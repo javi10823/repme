@@ -42,11 +42,16 @@ export async function accessTokenFor(userId: string): Promise<{ token: string; e
 const clean = (s: string) => { if (/[\r\n]/.test(s)) throw new ApiError(422, 'INVALID_DRAFT', 'Invalid characters in a header'); return s; };
 const wrap76 = (b64: string) => b64.replace(/(.{76})/g, '$1\r\n');
 /** RFC 2822 message, UTF-8, base64 body; headers are rejected if they contain CR/LF. */
+export function fromHeader(name: string | null | undefined, email: string): string {
+  const n = (name ?? '').replace(/[\r\n"<>]/g, '').trim();
+  if (!n) return email;
+  return /^[\x20-\x7e]+$/.test(n) ? `"${n}" <${email}>` : `=?UTF-8?B?${Buffer.from(n, 'utf8').toString('base64')}?= <${email}>`;
+}
 export function buildRaw(from: string, to: string, subject: string, body: string): string {
   const head = [
     `From: ${clean(from)}`, `To: ${clean(to)}`,
     `Subject: =?UTF-8?B?${Buffer.from(clean(subject), 'utf8').toString('base64')}?=`,
     'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64',
   ].join('\r\n');
-  return b64url(Buffer.from(`${head}\r\n\r\n${wrap76(Buffer.from(body, 'utf8').toString('base64'))}`, 'utf8'));
+  return b64url(Buffer.from(`${head}\r\n\r\n${wrap76(Buffer.from(body.replace(/\r?\n/g, '\r\n'), 'utf8').toString('base64'))}`, 'utf8'));
 }

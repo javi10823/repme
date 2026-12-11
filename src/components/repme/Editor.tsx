@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Link2, Mail, MessageCircle, Send } from 'lucide-react';
+import { checkDraft } from '@/lib/style';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { confetti } from './util';
@@ -33,6 +34,8 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
   const approved = o.review_status === 'ready' && o.approved_version === o.draft_version && !dirty;
   const incomplete = !body.trim() || PLACEHOLDER.test(body) || (email && (!subject.trim() || PLACEHOLDER.test(subject)));
   const noChannel = o.contact_status !== 'available' || !ch || o.decision !== 'selected';
+  const chKind = (o.recommended_channel ?? 'email') as 'email' | 'whatsapp' | 'profile';
+  const issues = o.status === 'contacted' ? [] : checkDraft(subject, body, chKind, locale === 'es' ? 'es' : 'en');
   const [wMin, wMax] = email ? [70, 120] : [35, 80];
   const wc = words(body);
   const sent = o.status === 'contacted';
@@ -125,6 +128,22 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
           <label className="block text-[13px] font-semibold">{t('editor.body.label')} <span className="font-normal text-ink2">{t('editor.body.counter', { len: body.length, wc, min: wMin, max: wMax })}</span>
             <textarea value={body} maxLength={2000} rows={9} disabled={sent} onChange={e => setBody(e.target.value)} className="mt-1 w-full rounded-xl border border-input p-3 text-[15px] font-normal leading-relaxed disabled:bg-neutral" />
           </label>
+          {issues.length > 0 && (
+            <div className="rounded-xl bg-warnbg p-3 text-[13px] text-warn" role="status" aria-live="polite">
+              <p className="font-semibold">{t('editor.style.title')}</p>
+              <ul className="mt-1 list-disc pl-5">{issues.map(i => <li key={i}>{t(`editor.style.${i}` as never)}</li>)}</ul>
+            </div>
+          )}
+          {body.trim() && (
+            <details className="rounded-2xl border border-line bg-white p-3 text-[14px]">
+              <summary className="cursor-pointer text-[13px] font-semibold text-primary">{t('editor.preview.title')}</summary>
+              <div className="mt-2 border-t border-line pt-2">
+                {email && <p className="text-[13px] text-ink2"><span className="font-semibold">{t('editor.send.to')}:</span> {ch?.value ?? ''}</p>}
+                {email && <p className="text-[13px] text-ink2"><span className="font-semibold">{t('editor.subject.label')}:</span> {subject}</p>}
+                <div className="mt-2 whitespace-pre-wrap break-words leading-relaxed">{body}</div>
+              </div>
+            </details>
+          )}
         </div>
       )}
 
