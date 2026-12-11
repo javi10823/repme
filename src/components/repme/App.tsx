@@ -76,7 +76,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh lg:flex">
-      <aside className="hidden w-52 shrink-0 flex-col bg-side p-4 text-onside lg:flex">
+      <aside className="hidden w-52 shrink-0 flex-col overflow-y-auto bg-side p-4 text-onside lg:sticky lg:top-0 lg:flex lg:h-dvh">
         <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">Your personal AI representative</div></div></div>
         <nav className="mt-6 space-y-1">
           {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l}</button>)}
