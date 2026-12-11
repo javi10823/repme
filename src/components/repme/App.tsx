@@ -31,7 +31,8 @@ export default function App() {
   useEffect(() => {
     alive.current = true;
     sb().auth.getSession().then(({ data }) => alive.current && setSession(data.session));
-    const { data: sub } = sb().auth.onAuthStateChange((_e, s) => setSession(s));
+    // Supabase re-emits the session on tab focus / token refresh: keep the same object for the same user so nothing reloads.
+    const { data: sub } = sb().auth.onAuthStateChange((_e, s) => setSession(prev => (prev && s && prev.user.id === s.user.id ? prev : s)));
     return () => { alive.current = false; sub.subscription.unsubscribe(); };
   }, []);
 
@@ -44,7 +45,9 @@ export default function App() {
     if (d.ok && d.data.run?.status === 'running') setRunning(true);
   }, [api, live]);
 
-  useEffect(() => { if (session !== undefined) { setDash(null); setProfile(null); setRunError(null); load(); if (session) setScreen(s => (s === 'login' ? 'opps' : s)); } }, [session, load]);
+  const uid = session === undefined ? undefined : session?.user.id ?? null;
+  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setRunError(null); load(); if (uid) setScreen(s => (s === 'login' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid]);
 
   // Poll the real run stage while a run is in flight (live only).
   useEffect(() => {
