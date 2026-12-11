@@ -64,7 +64,7 @@ export type Area = { name: string; label: string; radius_km: number; nearby: { n
 /** Extra research instructions when the user set a search radius. Distances come from our own list; the model must never state or invent them. */
 export const areaResearchNote = (a: Area) => `
 ÁREA DE BÚSQUEDA AMPLIADA: además de la ciudad principal (${a.name}), son válidas las personas con vínculo documentado con alguna de las localidades de <nearby_places>
-(hasta ${a.radius_km} km). Para cada persona indicá en qué localidad trabaja o vive y citá esa localidad en la evidencia de ubicación.
+(hasta ${a.radius_km} km). Dedicá al menos una búsqueda web dirigida a personas de esas localidades cercanas (nombrando algunas de ellas junto al tema); no te limites a la ciudad principal. Para cada persona indicá en qué localidad trabaja o vive y citá esa localidad en la evidencia de ubicación.
 No inventes ni cites distancias: ya las calculamos. Seguí sin deducir la residencia por la sede de una empresa.`;
 
 export const evalPromptFor = (a: Area | null) => a ? `${EVAL_PROMPT}

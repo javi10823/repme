@@ -135,7 +135,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         merge();
       }
       // Circle 3 (community connectors): only if still short and there is time.
-      if (nSel() < batch && elapsed() < 110_000 && !deadline.aborted) {
+      if (nSel() === 0 && elapsed() < 90_000 && !deadline.aborted) { // circle 3 only when nobody is recommendable yet: keeps latency down
         await stage('research');
         try { ingest(await analyze(profile, [], deadline, false, stage, blocked, names(), 3), false); merge(); } catch { /* keep what we have */ }
       }
@@ -143,6 +143,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
 
     const uniqCat = [...new Map(catalogs.map(c => [c.url ?? c.id, c])).values()];
     await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000) } }).eq('id', runId).eq('user_id', uid);
+    // Keep the list focused: best decisions first, then affinity ring, then score; at most 6 people per search.
+    const dOrder: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
+    items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base).slice(0, 6);
     const rows = items.map(s => {
       const c = s.c; const catMap = s.catMap;
       const selected = s.decision === 'selected';
