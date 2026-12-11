@@ -1,5 +1,17 @@
 // Oportunidades sin personas por contactar: tablero de seguimiento + ideas para seguir (EmptyHome).
 export const home = {
+  "home.nav": "Inicio",
+  "home.hello": "Hola, {name}",
+  "home.sub": "Lo que necesita tu atención hoy.",
+  "home.searching.title": "Buscando personas para vos",
+  "home.searching.body": "Podés seguir mirando el resto; te avisamos cuando termine.",
+  "home.searching.cta": "Ver la búsqueda",
+  "home.todo.title_one": "1 persona por contactar",
+  "home.todo.title_other": "{count} personas por contactar",
+  "home.todo.body": "Revisá el mensaje, elegí el canal y enviá cuando quieras.",
+  "home.todo.cta": "Abrir oportunidades",
+  "home.clear.body": "No tenés a nadie pendiente. Buscá más cuando quieras.",
+  "home.clear.first": "Todavía no hiciste ninguna búsqueda. Empezá cuando quieras.",
   "home.title": "Estás al día",
   "home.loading": "Cargando tu resumen",
   "home.error": "No pudimos cargar tu resumen.",

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Briefcase, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
+import { Briefcase, House, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
@@ -25,14 +25,16 @@ import { LangSwitch } from './LangSwitch';
 import { Landing } from './Landing';
 import { ContentSkeleton, ShellSkeleton } from './Skeleton';
 import { Avatar, Btn, youSrc } from './ui';
+import { Home as HomeScreen } from './Home';
+import { isFollowDue, isTodo } from './Queue';
 import { uuid } from './util';
 
-type Screen = 'opps' | 'contacts' | 'mission' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
+type Screen = 'home' | 'opps' | 'contacts' | 'mission' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
 
 export default function App() {
   const t = useT();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [screen, setScreen] = useState<Screen>('opps');
+  const [screen, setScreen] = useState<Screen>('home');
   const [dash, setDash] = useState<DashboardView | null>(null);
   const [profile, setProfile] = useState<ProfileView | null>(null);
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
@@ -41,6 +43,7 @@ export default function App() {
   const [me, setMe] = useState<MeView | null>(null);
   const [meErr, setMeErr] = useState<string | null>(null);
   const [dueCount, setDueCount] = useState(0);
+  const oppCount = (dash?.opportunities ?? []).filter(o => isTodo(o) || isFollowDue(o)).length;
   const [recovery, setRecovery] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -102,7 +105,7 @@ export default function App() {
   }, [running, live, refreshMe, t]);
 
   // The Admin entry only exists for the owner: leave the screen if the signed-in user is not one.
-  useEffect(() => { if (screen === 'admin' && me && !me.is_owner) setScreen('opps'); }, [screen, me]);
+  useEffect(() => { if (screen === 'admin' && me && !me.is_owner) setScreen('home'); }, [screen, me]);
 
   const find = async (provided?: string[]) => {
     setRunning(true); setRunError(null);
@@ -115,22 +118,23 @@ export default function App() {
     refreshMe();
   };
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
-  const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
+  const signOut = async () => { await sb().auth.signOut(); setScreen('home'); };
 
-  const nav = [['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon],
+  const nav = [['home', t('home.nav'), House], ['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon],
     // Owner only: the API refuses everyone else (FORBIDDEN); hiding the entry is just UI.
     ...(live && me?.is_owner ? [['admin', t('admin.nav'), ShieldCheck]] as const : [])] as const;
   const prof = profile; // never show the fictional demo profile while a real profile is loading
   const content = session === undefined ? <ContentSkeleton />
-    : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
+    : screen === 'login' ? <Login onDone={() => setScreen('home')} onCancel={() => setScreen('home')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <ContentSkeleton />
+    : screen === 'home' ? <HomeScreen dash={dash} profile={profile} me={me} api={api} live={live} running={running} onFind={find} onOpenOpps={() => setScreen('opps')} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />
     : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />
     : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
-        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />;
+        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} onOpenHome={() => setScreen('home')} />;
 
   if (session === undefined) return <ShellSkeleton />;
 
@@ -140,8 +144,8 @@ export default function App() {
   // Signed out: landing (its buttons open sign-in / sign-up). No fictional preview data any more.
   if (session === null) {
     const wrap = (c: React.ReactNode) => <div className="mx-auto min-h-dvh max-w-md p-4 pt-4">{c}</div>;
-    if (screen === 'login') return wrap(<Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} onSignup={() => setScreen('signup')} onForgot={() => setScreen('forgot')} />);
-    if (screen === 'signup') return wrap(<Signup onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} onLogin={() => setScreen('login')} />);
+    if (screen === 'login') return wrap(<Login onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onSignup={() => setScreen('signup')} onForgot={() => setScreen('forgot')} />);
+    if (screen === 'signup') return wrap(<Signup onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onLogin={() => setScreen('login')} />);
     if (screen === 'forgot') return wrap(<ForgotPassword onBack={() => setScreen('login')} />);
     return <Landing onStart={() => setScreen('login')} onSignup={() => setScreen('signup')} />;
   }
@@ -151,7 +155,7 @@ export default function App() {
     if (!me && !meErr) return <ShellSkeleton />;
     if (!me) return <div className="mx-auto min-h-dvh max-w-md p-4 pt-10" aria-live="polite"><div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{meErr}<div className="mt-2"><Btn onClick={() => { setMeErr(null); refreshMe(); }}>{t('shell.retry')}</Btn></div></div></div>;
     if (me.plan === 'waitlist') return <InviteGate api={liveApi} email={me.email} onRedeemed={() => { refreshMe(); load(); }} />;
-    if (!me.onboarded) return <Onboarding api={liveApi} me={me} profile={profile} onDone={async opts => { await Promise.all([refreshMe(), load()]); setScreen('opps'); if (opts?.startSearch) find(); }} />;
+    if (!me.onboarded) return <Onboarding api={liveApi} me={me} profile={profile} onDone={async opts => { await Promise.all([refreshMe(), load()]); setScreen(opts?.startSearch ? 'opps' : 'home'); if (opts?.startSearch) find(); }} />;
   }
 
   return (
@@ -159,7 +163,7 @@ export default function App() {
       <aside className="hidden w-52 shrink-0 flex-col overflow-y-auto bg-side p-4 text-onside lg:sticky lg:top-0 lg:flex lg:h-dvh">
         <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
         <nav className="mt-6 space-y-1">
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-surface">{dueCount}</span>}</button>)}
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-onprimary">{oppCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-surface">{dueCount}</span>}</button>)}
           <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> {t('shell.career')} <span className="text-[10px]">{t('shell.soon')}</span></div>
         </nav>
         <LangSwitch className="mt-auto self-start" />
@@ -181,7 +185,7 @@ export default function App() {
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 pb-36 sm:px-6 sm:pt-6 sm:pb-36 lg:pb-10">{content}</main>
         <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span> {l}</button>)}
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-onprimary">{oppCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span> {l}</button>)}
         </nav>
       </div>
     </div>

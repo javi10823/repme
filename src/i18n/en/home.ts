@@ -1,5 +1,17 @@
 import type { home as es } from '../es/home';
 export const home: Record<keyof typeof es, string> = {
+  "home.nav": "Home",
+  "home.hello": "Hi, {name}",
+  "home.sub": "What needs your attention today.",
+  "home.searching.title": "Looking for people for you",
+  "home.searching.body": "You can keep browsing; we will let you know when it is done.",
+  "home.searching.cta": "See the search",
+  "home.todo.title_one": "1 person to contact",
+  "home.todo.title_other": "{count} people to contact",
+  "home.todo.body": "Review the message, pick the channel and send when you are ready.",
+  "home.todo.cta": "Open opportunities",
+  "home.clear.body": "Nobody is waiting on you. Search for more whenever you like.",
+  "home.clear.first": "You have not run a search yet. Start whenever you like.",
   "home.title": "You're all caught up",
   "home.loading": "Loading your summary",
   "home.error": "We couldn't load your summary.",

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardPaste, Search, Undo2 } from 'lucide-react';
+import { CircleCheck, ClipboardPaste, Search, Undo2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import type { TKey } from '@/i18n/dict';
@@ -12,7 +12,6 @@ import { SearchingPanel } from './SearchingPanel';
 import { OthersList, Queue, isFollowDue, isTodo } from './Queue';
 import { PersonPanel } from './PersonPanel';
 import { isLocked } from './channelActions';
-import { EmptyHome, useHomeContacts } from './EmptyHome';
 
 const NOTICE_MS = 8000;
 const STAGES = ['research', 'evaluation', 'strategy'] as const;
@@ -43,11 +42,11 @@ function RunBand({ stage, startedAt }: { stage: string | null; startedAt: string
   );
 }
 
-export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, onRemoved, me, onMeChange, onOpenContacts, onOpenMission }: {
+export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, onRemoved, me, onMeChange, onOpenContacts, onOpenMission, onOpenHome }: {
   dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean; google: GoogleStatus | null;
   running: boolean; runStage: string | null; runError: string | null;
   onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void; onRemoved?: (id: string) => void;
-  me?: MeView | null; onMeChange?: () => void; onOpenContacts?: () => void; onOpenMission?: () => void;
+  me?: MeView | null; onMeChange?: () => void; onOpenContacts?: () => void; onOpenMission?: () => void; onOpenHome?: () => void;
 }) {
   const { t, locale } = useI18n();
   const [selId, setSelId] = useState<string | null>(null);
@@ -178,11 +177,17 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   // ---------- states ----------
   const contactedHere = items.filter(o => SENT.includes(o.status)).length;
   // Nobody left to contact (and the search did not come back empty): follow-up board + ideas. Fetched once for both copies below.
-  const [homeData, reloadHome] = useHomeContacts(api, live, !!run && !inFlight && queue.length === 0 && !zeroState);
   const doneCard = (
-    <EmptyHome data={homeData} onRetry={reloadHome} live={live} city={profile.city} quota={rq} blocked={!!blockReason} inFlight={inFlight}
-      contactedToday={contactedHere} skippedCount={skippedList.length}
-      onFind={() => onFind()} onOpenContacts={onOpenContacts} onOpenMission={onOpenMission} onOpenSkipped={openOthers} />
+    <Card>
+      <h2 className="flex items-center gap-2 text-[20px] font-bold"><CircleCheck size={20} className="text-primary" aria-hidden /> {t('opps.noqueue.title')}</h2>
+      <p className="mt-1 text-[14px] text-ink2">{contactedHere > 0 ? t('opps.done.body', { count: contactedHere }) : t('opps.noqueue.body')}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {live && <Btn v="primary" onClick={() => onFind()} disabled={inFlight || !!blockReason}>{inFlight ? <Spinner /> : <Search size={15} aria-hidden />} {t('opps.searchMore')}</Btn>}
+        {onOpenHome && <Btn onClick={onOpenHome}>{t('opps.noqueue.home')}</Btn>}
+        {skippedList.length > 0 && <Btn v="ghost" onClick={openOthers}>{t('home.idea.skipped', { count: skippedList.length })}</Btn>}
+      </div>
+      {blockReason && <p className="mt-2 text-[12px] text-ink2">{blockReason}</p>}
+    </Card>
   );
   const nOthers = others.length + skippedList.length;
   const zeroCard = zeroState && (
@@ -251,7 +256,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
       {!dash && !inFlight && <p className="mt-6 text-[14px] text-ink2">{t('opps.loading')}</p>}
       {inFlight && <SearchingPanel goal={profile.goal} city={profile.city} stage={runStage} />}
       {dash && !run && !inFlight && (
-        <Card className="mt-4 text-center"><h2 className="text-[20px] font-bold">{t('opps.empty.title')}</h2><p className="mt-1 text-[14px] text-ink2">{t('opps.empty.body')}</p></Card>
+        <Card className="mt-4 text-center"><h2 className="text-[20px] font-bold">{t('opps.noqueue.title')}</h2><p className="mt-1 text-[14px] text-ink2">{t('opps.noqueue.body')}</p></Card>
       )}
 
       {run && (
