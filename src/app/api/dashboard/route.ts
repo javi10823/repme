@@ -18,14 +18,6 @@ export const GET = handle(async (req: Request) => {
     const { data } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).eq('run_id', run.id)
       .order('final_score', { ascending: false });
     opps = data ?? [];
-    // Never show an empty result: if this search produced nobody (failed or found no one new), fall back to the best people from earlier searches.
-    if (opps.length === 0 && run.status !== 'running') {
-      const { data: old } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).order('final_score', { ascending: false }).limit(60);
-      const rk: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
-      const seen = new Set<string>();
-      opps = (old ?? []).sort((a: any, b: any) => (ringOf(a.dimensions?.goal?.value) ?? 9) - (ringOf(b.dimensions?.goal?.value) ?? 9) || (rk[a.decision] - rk[b.decision]) || (b.final_score - a.final_score))
-        .filter((o: any) => { const k = String(o.full_name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
-    }
   }
   const order = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 } as Record<string, number>;
   const ringKey = (o: any) => ringOf(o.dimensions?.goal?.value) ?? 9;

@@ -1,17 +1,18 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Link2, Mail, MessageCircle, Send } from 'lucide-react';
+import { Ban, Check, Copy, Link2, Mail, MessageCircle, Send, Trash2 } from 'lucide-react';
 import { checkDraft } from '@/lib/style';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { confetti } from './util';
-import type { GoogleStatus, OpportunityView, Scenario } from '@/types/ui';
+import type { TKey } from '@/i18n/dict';
+import type { GoogleStatus, OpportunityView, PipelineStatus, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { Btn, Card, Chip, Spinner } from './ui';
 import { PLACEHOLDER, firstName, uuid, words } from './util';
 
-export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
-  o: OpportunityView; api: RepmeApi; scenario: Scenario; google: GoogleStatus | null; onUpdated: (o: OpportunityView) => void; onClose: () => void;
+export function Editor({ o, api, scenario, google, onUpdated, onClose, onRemoved }: {
+  o: OpportunityView; api: RepmeApi; scenario: Scenario; google: GoogleStatus | null; onUpdated: (o: OpportunityView) => void; onClose: () => void; onRemoved?: (id: string) => void;
 }) {
   const { t, locale } = useI18n();
   const [subject, setSubject] = useState(o.subject ?? '');
@@ -22,11 +23,21 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
   const [manual, setManual] = useState<string | null>(null);
   const [dlg, setDlg] = useState(false);
   const [sendErr, setSendErr] = useState<string | null>(null);
+  const [askSent, setAskSent] = useState(false);
+  const [note, setNote] = useState(o.note ?? '');
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [confirm, setConfirm] = useState<null | 'dnc' | 'remove'>(null);
+  const confirmNo = useRef<HTMLButtonElement>(null);
+  const dncBtn = useRef<HTMLButtonElement>(null);
+  const removeBtn = useRef<HTMLButtonElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const sendBtn = useRef<HTMLButtonElement>(null);
   const cancelBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => { head.current?.focus(); head.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, []);
-  useEffect(() => { setSubject(o.subject ?? ''); setBody(o.body ?? ''); setConflict(false); setMsg(null); setManual(null); setDlg(false); setSendErr(null); }, [o.id, o.draft_version]);
+  useEffect(() => { setSubject(o.subject ?? ''); setBody(o.body ?? ''); setConflict(false); setMsg(null); setManual(null); setDlg(false); setSendErr(null); setAskSent(false); setConfirm(null); }, [o.id, o.draft_version]);
+  useEffect(() => { setNote(o.note ?? ''); setNoteSaved(false); }, [o.id, o.note]);
+  useEffect(() => { if (confirm) confirmNo.current?.focus(); }, [confirm]);
+  useEffect(() => { if (o.status !== 'approved') setAskSent(false); }, [o.status]);
 
   const email = o.recommended_channel === 'email';
   const ch = o.contact_channels.find(c => c.kind === o.recommended_channel) ?? o.contact_channels[0];
@@ -39,7 +50,24 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
   const [wMin, wMax] = email ? [70, 120] : [35, 80];
   const wc = words(body);
   const sent = o.status === 'contacted';
-  const canSend = approved && email && !noChannel && !sent && !!google?.connected && google.allowed && !google.needs_reconnect;
+  const dnc = o.status === 'do_not_contact';
+  const POST = ['contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed'];
+  const locked = POST.includes(o.status) || dnc;
+  const NEXT: Record<string, { to: PipelineStatus; label: TKey; primary?: boolean }[]> = {
+    contacted: [{ to: 'replied', label: 'editor.status.toReplied' }, { to: 'meeting_confirmed', label: 'editor.status.toMeeting' }, { to: 'closed', label: 'editor.status.toClosed' }],
+    replied: [{ to: 'meeting_confirmed', label: 'editor.status.toMeeting' }, { to: 'closed', label: 'editor.status.toClosedDone' }],
+    meeting_proposed: [{ to: 'meeting_confirmed', label: 'editor.status.toMeeting' }, { to: 'closed', label: 'editor.status.toClosedDone' }],
+    meeting_confirmed: [{ to: 'closed', label: 'editor.status.toClosedDone' }],
+  };
+  const follow = (() => {
+    if (!o.next_action_at || o.status === 'closed' || o.status === 'meeting_confirmed') return null;
+    const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const n = Math.round((day(new Date(o.next_action_at)) - day(new Date())) / 86400000);
+    return n < 0 ? t('editor.status.followOverdue') : n === 0 ? t('editor.status.followToday') : n === 1 ? t('editor.status.followDay1') : t('editor.status.followDays', { n });
+  })();
+  const showNote = o.decision === 'selected' || o.status !== 'candidate';
+  const noteDirty = note !== (o.note ?? '');
+  const canSend = approved && email && !noChannel && !locked && !!google?.connected && google.allowed && !google.needs_reconnect;
   const fmtDate = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString(locale === 'es' ? 'es' : 'en-US', { dateStyle: 'medium' }) : '';
   const origin = o.evidence.find(e => e.id === o.strategy?.opening_evidence_id);
 
@@ -64,6 +92,30 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
     const ev = await api.recordEvent({ id: o.id, request_id: uuid(), kind: 'exported', scenario, payload: { draft_version: r.data.draft_version } });
     confetti(document.activeElement as HTMLElement);
     setMsg({ kind: 'ok', text: ev.ok ? t('editor.msg.copied') : t('editor.msg.copiedNoLog') });
+    if (o.status === 'approved') setAskSent(true);
+  });
+  const toStatus = (to: PipelineStatus, from: 'ask' | 'strip') => run(`st-${to}`, async () => {
+    const r = await api.setStatus({ id: o.id, status: to, expected_version: o.draft_version });
+    if (!r.ok) return fail(r.code, errText(t, r.code, r.message));
+    onUpdated(r.data); setAskSent(false);
+    if (from === 'ask') { confetti(document.activeElement as HTMLElement); setMsg({ kind: 'ok', text: t('editor.sent.marked') }); }
+    else setMsg({ kind: 'ok', text: t('editor.status.updated', { status: t(`editor.status.${to}` as TKey) }) });
+  });
+  const saveNote = () => run('note', async () => {
+    const r = await api.setNote({ id: o.id, note, expected_version: o.draft_version });
+    if (!r.ok) return fail(r.code, errText(t, r.code, r.message));
+    onUpdated(r.data); setNoteSaved(true);
+  });
+  const closeConfirm = () => { const w = confirm; setConfirm(null); requestAnimationFrame(() => (w === 'dnc' ? dncBtn : removeBtn).current?.focus()); };
+  const doDnc = () => run('dnc', async () => {
+    const r = await api.doNotContact({ id: o.id, expected_version: o.draft_version });
+    if (!r.ok) { setConfirm(null); return fail(r.code, errText(t, r.code, r.message)); }
+    onUpdated(r.data); onClose();
+  });
+  const doRemove = () => run('remove', async () => {
+    const r = await api.deleteOpportunity(o.id);
+    if (!r.ok) { setConfirm(null); return fail(r.code, errText(t, r.code, r.message)); }
+    onRemoved?.(o.id); onClose();
   });
   const closeDlg = () => { setDlg(false); setSendErr(null); requestAnimationFrame(() => (sendBtn.current ?? head.current)?.focus()); };
   const openDlg = () => { setSendErr(null); setDlg(true); };
@@ -93,8 +145,9 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 ref={head} tabIndex={-1} className="text-[20px] font-bold outline-none">{t('editor.heading', { name: firstName(o.full_name) })}</h3>
-        <Chip tone={approved ? 'green' : dirty || incomplete ? 'amber' : 'gray'}>{status}</Chip>
+        {locked ? <Chip tone={dnc ? 'red' : 'blue'}>{t(`editor.status.${o.status}` as TKey)}</Chip> : <Chip tone={approved ? 'green' : dirty || incomplete ? 'amber' : 'gray'}>{status}</Chip>}
       </div>
+      {dnc && <p role="status" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] font-semibold text-err">{t('editor.dnc.banner')}</p>}
 
       {ch && (
         <div className="mt-4 rounded-2xl border border-tintline bg-tint p-3 text-[14px]">
@@ -122,11 +175,11 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
         <div className="mt-4 space-y-3">
           {email && (
             <label className="block text-[13px] font-semibold">{t('editor.subject.label')} <span className="font-normal text-ink2">({subject.length}/120)</span>
-              <input value={subject} maxLength={120} disabled={sent} onChange={e => setSubject(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal disabled:bg-neutral" />
+              <input value={subject} maxLength={120} disabled={locked} onChange={e => setSubject(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal disabled:bg-neutral" />
             </label>
           )}
           <label className="block text-[13px] font-semibold">{t('editor.body.label')} <span className="font-normal text-ink2">{t('editor.body.counter', { len: body.length, wc, min: wMin, max: wMax })}</span>
-            <textarea value={body} maxLength={2000} rows={9} disabled={sent} onChange={e => setBody(e.target.value)} className="mt-1 w-full rounded-xl border border-input p-3 text-[15px] font-normal leading-relaxed disabled:bg-neutral" />
+            <textarea value={body} maxLength={2000} rows={9} disabled={locked} onChange={e => setBody(e.target.value)} className="mt-1 w-full rounded-xl border border-input p-3 text-[15px] font-normal leading-relaxed disabled:bg-neutral" />
           </label>
           {issues.length > 0 && (
             <div className="rounded-xl bg-warnbg p-3 text-[13px] text-warn" role="status" aria-live="polite">
@@ -153,9 +206,50 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
       {msg && <p role="status" className={`mt-3 rounded-xl p-3 text-[14px] ${msg.kind === 'ok' ? 'bg-tint text-primary' : 'bg-errbg text-err'}`}>{msg.text}</p>}
       {manual && <textarea readOnly value={manual} rows={6} onFocus={e => e.currentTarget.select()} className="mt-2 w-full rounded-xl border border-input p-3 text-[14px]" />}
 
+      {showNote && (
+        <details className="mt-4 rounded-2xl border border-line bg-white p-3 text-[14px]" open={!!o.note}>
+          <summary className="min-h-6 cursor-pointer rounded text-[13px] font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{t('editor.note.title')}</summary>
+          <label className="mt-2 block text-[13px] font-semibold">{t('editor.note.label')} <span className="font-normal text-ink2">{t('editor.note.counter', { len: note.length })}</span>
+            <textarea value={note} maxLength={1000} rows={3} onChange={e => { setNote(e.target.value); setNoteSaved(false); }} className="mt-1 w-full rounded-xl border border-input p-3 text-[15px] font-normal" />
+          </label>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Btn onClick={saveNote} disabled={!noteDirty || !!busy}>{busy === 'note' ? <Spinner /> : null} {t('editor.note.save')}</Btn>
+            <span className="text-[12px] text-ink2">{t('editor.note.private')}</span>
+            <span role="status" className="text-[13px] font-semibold text-primary">{noteSaved && !noteDirty ? t('editor.note.saved') : ''}</span>
+          </div>
+        </details>
+      )}
+
+      {locked && !dnc && (
+        <div className="mt-4 rounded-2xl border border-tintline bg-tint p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip tone="blue">{t('editor.status.label', { status: t(`editor.status.${o.status}` as TKey) })}</Chip>
+            {follow && <span className="text-[13px] font-semibold">{follow}</span>}
+          </div>
+          {NEXT[o.status] && (
+            <div className="mt-3" role="group" aria-label={t('editor.status.nextTitle')}>
+              <div className="text-[12px] font-semibold text-ink2">{t('editor.status.nextTitle')}</div>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {NEXT[o.status].map(n => <Btn key={n.to} onClick={() => toStatus(n.to, 'strip')} disabled={!!busy}>{busy === `st-${n.to}` ? <Spinner /> : null} {t(n.label)}</Btn>)}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {askSent && approved && o.status === 'approved' && !dnc && (
+        <div role="status" className="mt-3 rounded-2xl border border-tintline bg-tint p-3">
+          <p className="text-[14px] font-semibold">{t('editor.sent.ask')}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Btn v="primary" onClick={() => toStatus('contacted', 'ask')} disabled={!!busy}>{busy === 'st-contacted' ? <Spinner /> : <Check size={16} />} {t('editor.sent.askYes')}</Btn>
+            <Btn onClick={() => setAskSent(false)} disabled={!!busy}>{t('editor.sent.askNo')}</Btn>
+          </div>
+        </div>
+      )}
+
       {!noChannel && (
         <div className="sticky bottom-16 z-10 -mx-4 mt-4 flex flex-wrap items-center gap-2 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 lg:bottom-0">
-          {sent ? <Chip tone="green" className="min-h-11 px-3 text-[13px]"><Check size={15} aria-hidden /> {t('editor.sent.badge', { email: o.sent_to ?? ch?.value ?? '', date: fmtDate(o.sent_at ?? o.contacted_at) })}</Chip> : <>
+          {dnc ? null : locked ? (sent ? <Chip tone="green" className="min-h-11 px-3 text-[13px]"><Check size={15} aria-hidden /> {t('editor.sent.badge', { email: o.sent_to ?? ch?.value ?? '', date: fmtDate(o.sent_at ?? o.contacted_at) })}</Chip> : null) : <>
           <Btn onClick={save} disabled={!dirty || !!busy || (email && !subject.trim()) || !body.trim()}>{busy === 'save' ? <Spinner /> : null} {t('editor.btn.save')}</Btn>
           {dirty && <span className="text-[12px] text-ink2">{t('editor.hint.saveFirst')}</span>}
           {!dirty && !approved && !incomplete && <Btn v="primary" onClick={approve} disabled={!!busy}>{busy === 'approve' ? <Spinner /> : <Check size={16} />} {t('editor.btn.approve')}</Btn>}
@@ -165,7 +259,23 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
           <Btn v="ghost" onClick={onClose}>{t('editor.btn.close')}</Btn>
         </div>
       )}
-      {sent && <p className="mt-2 text-[12px] text-ink2">{t('editor.sent.locked')}</p>}
+      {locked && !dnc && <p className="mt-2 text-[12px] text-ink2">{t('editor.sent.locked')}</p>}
+      <div className="mt-4 border-t border-line pt-3">
+        {confirm ? (
+          <div role="group" aria-labelledby="confirm-text" className="rounded-2xl border border-line bg-neutral p-3">
+            <p id="confirm-text" className="text-[14px]">{t(confirm === 'dnc' ? 'editor.dnc.confirm' : 'editor.remove.confirm')}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Btn onClick={confirm === 'dnc' ? doDnc : doRemove} disabled={!!busy} className="!bg-err !text-white hover:!opacity-90">{busy === 'dnc' || busy === 'remove' ? <Spinner /> : null} {t(confirm === 'dnc' ? 'editor.dnc.yes' : 'editor.remove.yes')}</Btn>
+              <button ref={confirmNo} type="button" onClick={closeConfirm} disabled={!!busy} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-white px-4 text-[14px] font-semibold hover:bg-neutral disabled:opacity-50">{t(confirm === 'dnc' ? 'editor.dnc.cancel' : 'editor.remove.cancel')}</button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-x-4">
+            {!dnc && <button ref={dncBtn} type="button" onClick={() => setConfirm('dnc')} disabled={!!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded text-[13px] font-semibold text-ink2 underline-offset-2 hover:text-err hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"><Ban size={14} aria-hidden /> {t('editor.dnc.btn')}</button>}
+            {!dnc && <button ref={removeBtn} type="button" onClick={() => setConfirm('remove')} disabled={!!busy} className="inline-flex min-h-11 items-center gap-1.5 rounded text-[13px] font-semibold text-ink2 underline-offset-2 hover:text-err hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"><Trash2 size={14} aria-hidden /> {t('editor.remove.btn')}</button>}
+          </div>
+        )}
+      </div>
       <p className="mt-3 text-[12px] text-ink2">{t('editor.footer.neverSends')}</p>
       {dlg && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onMouseDown={e => { if (e.target === e.currentTarget && busy !== 'send') closeDlg(); }}>

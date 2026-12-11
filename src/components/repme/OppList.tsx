@@ -2,10 +2,20 @@
 import { useState } from 'react';
 import { decisionReason, gateReason } from '@/i18n/reasons';
 import { useT } from '@/i18n';
+import type { TKey } from '@/i18n/dict';
 import { Link2, Mail, MessageCircle } from 'lucide-react';
 import type { OpportunityView } from '@/types/ui';
 import { Avatar, Chip } from './ui';
 import { channelLabel, decisionLabel, placeLabel, ringLabel } from './util';
+
+const STATUS_TONE = { contacted: 'blue', replied: 'green', meeting_proposed: 'mint', meeting_confirmed: 'mint', closed: 'gray', do_not_contact: 'red' } as const;
+/** Pipeline chip for statuses past "approved"; null for candidate/approved. */
+export function StatusChip({ o }: { o: OpportunityView }) {
+  const t = useT();
+  if (!(o.status in STATUS_TONE)) return null;
+  const k = o.status as keyof typeof STATUS_TONE;
+  return <Chip tone={STATUS_TONE[k]}>{t(`opps.status.${k}` as TKey)}</Chip>;
+}
 
 type F = 'all' | 'rec' | 'pending' | 'other';
 export function OppList({ items, selectedId, onSelect }: { items: OpportunityView[]; selectedId: string | null; onSelect: (id: string) => void }) {
@@ -39,7 +49,8 @@ export function OppList({ items, selectedId, onSelect }: { items: OpportunityVie
               {ringLabel(t, o) && <Chip tone={ringLabel(t, o)!.ring === 1 ? 'mint' : ringLabel(t, o)!.ring === 2 ? 'amber' : 'gray'}>{ringLabel(t, o)!.text}</Chip>}
               {placeLabel(t, o) && <Chip tone="gray">{placeLabel(t, o)}</Chip>}
               <Chip tone="gray">{o.recommended_channel === 'whatsapp' ? <MessageCircle size={12} /> : o.recommended_channel === 'profile' ? <Link2 size={12} /> : <Mail size={12} />} {channelLabel(t, o)}</Chip>
-              {o.approved_version !== null && o.approved_version === o.draft_version && <Chip tone="green">{t('opps.list.approved', { n: o.approved_version })}</Chip>}
+              <StatusChip o={o} />
+              {o.approved_version !== null && o.approved_version === o.draft_version && !(o.status in STATUS_TONE) && <Chip tone="green">{t('opps.list.approved', { n: o.approved_version })}</Chip>}
             </div>
           </button>
         ))}

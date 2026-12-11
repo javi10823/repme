@@ -15,10 +15,10 @@ import { QuotaCard } from './QuotaCard';
 import { SearchingPanel } from './SearchingPanel';
 
 
-export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, me, onMeChange }: {
+export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, onRemoved, me, onMeChange }: {
   dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean; google: GoogleStatus | null;
   running: boolean; runStage: string | null; runError: string | null;
-  onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void;
+  onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void; onRemoved?: (id: string) => void;
   me?: MeView | null; onMeChange?: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -31,7 +31,9 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   const parsed = urls.split(/\s+/).map(u => u.trim()).filter(Boolean);
   const urlsOk = parsed.length > 0 && parsed.length <= 3 && parsed.every(u => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(u));
   const researchRef = useRef<HTMLElement>(null);
-  const items = dash?.opportunities ?? [];
+  const [removed, setRemoved] = useState<string[]>([]);
+  const allItems = dash?.opportunities ?? [];
+  const items = useMemo(() => allItems.filter(o => !removed.includes(o.id)), [allItems, removed]);
   const avatarMap = useMemo(() => assignAvatars(items.map(o => o.id), [profile.avatar_id]), [items, profile.avatar_id]);
   const recs = useMemo(() => items.filter(o => o.decision === 'selected' && !o.skipped), [items]);
   const sel = items.find(o => o.id === selId) ?? null;
@@ -124,7 +126,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
                   </div></Card>
               )}
               {topRej && (!hero || topRej.id !== hero.id) && <Rejection o={topRej} onOpen={() => { setSelId(topRej.id); scrollToResearch(); }} />}
-              {editing && <Editor key={`ed-${editing.id}`} o={editing} api={api} scenario={scenario} google={google} onUpdated={onChanged} onClose={() => setReviewId(null)} />}
+              {editing && <Editor key={`ed-${editing.id}`} o={editing} api={api} scenario={scenario} google={google} onUpdated={onChanged} onClose={() => setReviewId(null)} onRemoved={id => { setRemoved(r => [...r, id]); setSelId(null); onRemoved?.(id); }} />}
               {focus && <Research key={`rs-${focus.id}`} o={focus} nSources={run.sources.length} innerRef={researchRef} />}
             </div>
             <div className={`lg:sticky lg:top-4 lg:block ${mobileList ? 'block' : 'hidden'}`}><OppList items={items} selectedId={focus?.id ?? null} onSelect={id => { setSelId(id); setMobileList(false); scrollToResearch(); window.scrollTo({ top: 0 }); }} /></div>

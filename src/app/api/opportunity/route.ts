@@ -7,7 +7,8 @@ import { getOrCreateProfile } from '@/lib/profile';
 export const runtime = 'nodejs';
 const Body = z.object({
   id: z.string().uuid(),
-  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy']),
+  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact']),
+  status: z.enum(['contacted', 'replied', 'meeting_confirmed', 'closed']).optional(), note: z.string().max(1000).optional(),
   expected_version: z.number().int().min(1),
   subject: z.string().max(120).nullable().optional(), body: z.string().max(2000).optional(),
 });
@@ -23,6 +24,39 @@ export const PATCH = handle(async (req: Request) => {
   const { data: o } = await db.from('repme_opportunities').select('*').eq('id', b.id).eq('user_id', user.id).maybeSingle();
   if (!o) throw new ApiError(404, 'NOT_FOUND', 'Opportunity not found');
   if (b.action === 'add_contact') throw new ApiError(409, 'FEATURE_NOT_ENABLED', 'Manual contact is not enabled in V1');
+  const FOLLOW_UP_DAYS = 7;
+  const isPipeline = o.status === 'contacted' || o.status === 'replied' || o.status === 'meeting_confirmed';
+  if (b.action === 'set_note') {
+    const { data: upd } = await db.from('repme_opportunities').update({ note: (b.note ?? '').trim() || null }).eq('id', b.id).eq('user_id', user.id).select('*');
+    return NextResponse.json(strip(upd![0]));
+  }
+  if (b.action === 'do_not_contact') {
+    // Permanent: the search engine reads this (identity_key) and never proposes the person again; copy/send/approve are blocked.
+    const { data: upd } = await db.from('repme_opportunities').update({ status: 'do_not_contact', next_action_at: null, next_action: null, approved_version: null, review_status: 'needs_review' }).eq('id', b.id).eq('user_id', user.id).select('*');
+    await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: `dnc:${o.id}`, scenario: 'live', kind: 'do_not_contact', payload: {} });
+    return NextResponse.json(strip(upd![0]));
+  }
+  if (b.action === 'set_status') {
+    if (!b.status) throw new ApiError(422, 'INVALID_INPUT', 'status required');
+    if (o.status === 'do_not_contact') throw new ApiError(409, 'DO_NOT_CONTACT', 'This person is on your do-not-contact list');
+    const now = new Date();
+    const patch: Record<string, unknown> = { status: b.status };
+    if (b.status === 'contacted') {
+      // "I sent it" (after copying or sending by hand). Only an approved, current draft can be marked as sent.
+      if (!(o.status === 'approved' && o.approved_version === o.draft_version) && o.status !== 'contacted') throw new ApiError(409, 'NOT_APPROVED', 'Approve the current version before marking it as sent');
+      Object.assign(patch, { contacted_at: o.contacted_at ?? now.toISOString(), next_action: 'Follow up if there is no reply', next_action_at: new Date(now.getTime() + FOLLOW_UP_DAYS * 86400_000).toISOString() });
+    } else {
+      if (!isPipeline) throw new ApiError(409, 'INVALID_TRANSITION', 'Mark it as sent first');
+      if (b.status === 'replied') Object.assign(patch, { replied_at: now.toISOString(), next_action: null, next_action_at: null });
+      if (b.status === 'meeting_confirmed') Object.assign(patch, { meeting_confirmed_at: now.toISOString(), next_action: null, next_action_at: null });
+      if (b.status === 'closed') Object.assign(patch, { next_action: null, next_action_at: null });
+    }
+    const { data: upd } = await db.from('repme_opportunities').update(patch).eq('id', b.id).eq('user_id', user.id).select('*');
+    const kind = b.status === 'replied' ? 'reply' : b.status;
+    await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: `status:${o.id}:${b.status}:${now.getTime()}`, scenario: 'live', kind, payload: {} });
+    return NextResponse.json(strip(upd![0]));
+  }
+  if (o.status === 'do_not_contact') throw new ApiError(409, 'DO_NOT_CONTACT', 'This person is on your do-not-contact list');
   if (o.draft_version !== b.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.');
 
   const channels = (o.contact_channels ?? []) as { kind: string; source_url: string | null }[];
@@ -56,4 +90,17 @@ export const PATCH = handle(async (req: Request) => {
   const { data: upd } = await db.from('repme_opportunities').update(patch).eq('id', b.id).eq('user_id', user.id).eq('draft_version', b.expected_version).select('*');
   if (!upd?.length) throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.');
   return NextResponse.json(strip(upd[0]));
+});
+
+/** Remove a person from the user's list (privacy). Not allowed for do-not-contact rows: those are kept so the person is never proposed again. */
+export const DELETE = handle(async (req: Request) => {
+  const { user } = await requireUser(req);
+  const id = new URL(req.url).searchParams.get('id') ?? '';
+  if (!z.string().uuid().safeParse(id).success) throw new ApiError(422, 'INVALID_INPUT', 'id required');
+  const db = admin();
+  const { data: o } = await db.from('repme_opportunities').select('id,status').eq('id', id).eq('user_id', user.id).maybeSingle();
+  if (!o) throw new ApiError(404, 'NOT_FOUND', 'Opportunity not found');
+  if (o.status === 'do_not_contact') throw new ApiError(409, 'KEEP_BLOCK', 'Kept so this person is never proposed again');
+  await db.from('repme_opportunities').delete().eq('id', id).eq('user_id', user.id);
+  return NextResponse.json({ ok: true });
 });

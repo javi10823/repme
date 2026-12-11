@@ -103,4 +103,11 @@ export const opps: Record<keyof typeof es, string> = {
   "opps.res.noRationale": "No rationale saved.",
   "opps.res.inference": "RepMe inference: ",
   "opps.res.scoreNote": "The score reflects fit with your mission, not the likelihood of a reply.",
+  "opps.status.contacted": "Sent",
+  "opps.status.replied": "Replied",
+  "opps.status.meeting_proposed": "Meeting proposed",
+  "opps.status.meeting_confirmed": "Meeting",
+  "opps.status.closed": "Closed",
+  "opps.status.do_not_contact": "Do not contact",
+  "opps.hero.dnc": "This person is on your do-not-contact list.",
 };

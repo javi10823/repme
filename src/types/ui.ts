@@ -15,7 +15,7 @@ export type Capabilities = {
 export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
 export type ContactChannel = { kind: 'email' | 'whatsapp' | 'profile'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
 export type ProfessionalIdentity = {
-  headline: string | null; years_experience: number | null; specialties: string[];
+  signature?: string | null; headline: string | null; years_experience: number | null; specialties: string[];
   skills: string[]; industries: string[]; experience: string[]; value_offer: string | null;
   linkedin_url: string | null; github_url: string | null; portfolio_url: string | null;
   other_links: { label: string; url: string }[];
@@ -81,6 +81,7 @@ export type OpportunityView = {
   next_action: string | null; next_action_at: string | null;
   contacted_at: string | null; meeting_confirmed_at: string | null;
   sent_at?: string | null; sent_to?: string | null;
+  note?: string | null; replied_at?: string | null;
   created_at: string;
 };
 export type GoogleStatus = { configured: boolean; connected: boolean; email: string | null; needs_reconnect: boolean; allowed: boolean };
@@ -136,3 +137,5 @@ export type MeView = {
   limits: { run: { day: number; month: number }; cv: { day: number; month: number } };
 };
 export type InviteView = { code: string; note: string | null; uses: number; max_uses: number; expires_at: string | null; created_at: string };
+
+export type PipelineStatus = 'contacted' | 'replied' | 'meeting_confirmed' | 'closed';

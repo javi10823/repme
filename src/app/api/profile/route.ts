@@ -10,7 +10,7 @@ const CAPS = { research: true, cvImport: true, publicProfiles: false, replyAnaly
 
 const url = z.string().url().startsWith('https://').max(300);
 const Identity = z.object({
-  headline: z.string().max(200).nullable(), years_experience: z.number().int().min(0).max(70).nullable(),
+  signature: z.string().max(300).nullable().optional(), headline: z.string().max(200).nullable(), years_experience: z.number().int().min(0).max(70).nullable(),
   specialties: z.array(z.string().max(80)).max(20), skills: z.array(z.string().max(80)).max(30),
   industries: z.array(z.string().max(80)).max(20), experience: z.array(z.string().max(300)).max(15),
   value_offer: z.string().max(600).nullable(), linkedin_url: url.nullable(), github_url: url.nullable(), portfolio_url: url.nullable(),

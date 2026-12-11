@@ -16,6 +16,7 @@ export const mockApi: RepmeApi = {
   getMe: async () => ({ ok: true, data: { email: null, plan: 'owner', is_owner: true, onboarded: true, terms_accepted: true, terms_version: 'demo', quota: null, limits: { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 } } } }),
   redeemInvite: async () => NOT_ENABLED, completeOnboarding: async () => NOT_ENABLED, exportAccount: async () => NOT_ENABLED, deleteAccount: async () => NOT_ENABLED,
   listInvites: async () => NOT_ENABLED, createInvite: async () => NOT_ENABLED,
+  getContacts: async () => ({ ok: true, data: { contacts: [], due_count: 0 } }), setStatus: async () => NOT_ENABLED, setNote: async () => NOT_ENABLED, doNotContact: async () => NOT_ENABLED, deleteOpportunity: async () => NOT_ENABLED,
   connectGoogle: async () => NOT_ENABLED, disconnectGoogle: async () => NOT_ENABLED, sendOpportunity: async () => NOT_ENABLED,
   startRun: async () => OFF, analyzeReply: async () => OFF,
   updateOpportunity: async (i) => {

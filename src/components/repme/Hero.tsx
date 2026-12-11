@@ -4,6 +4,7 @@ import { useT } from '@/i18n';
 import { ArrowRight, Link2, Mail, MessageCircle, FileSearch, ShieldAlert } from 'lucide-react';
 import type { OpportunityView, ProfileView } from '@/types/ui';
 import { Avatar, Btn, Card, Chip, youSrc } from './ui';
+import { StatusChip } from './OppList';
 import { channelLabel, placeLabel, ringLabel, firstName } from './util';
 
 export function Diagram({ o, you }: { o: OpportunityView; you: ProfileView }) {
@@ -51,6 +52,7 @@ export function Hero({ o, you, first, sources, onReview, onSkip, onResearch, can
   onReview: () => void; onSkip: () => void; onResearch: () => void;
 }) {
   const t = useT();
+  const dnc = o.status === 'do_not_contact';
   const hook = o.evidence.find(e => e.kind === 'professional_hook') ?? o.evidence[0];
   const ch = o.contact_channels.find(c => c.kind === o.recommended_channel) ?? o.contact_channels[0];
   return (
@@ -62,6 +64,7 @@ export function Hero({ o, you, first, sources, onReview, onSkip, onResearch, can
         {ringLabel(t, o) && <Chip tone={ringLabel(t, o)!.ring === 1 ? 'mint' : 'amber'}>{ringLabel(t, o)!.text}</Chip>}
         {placeLabel(t, o, you.city) && <Chip tone="gray">{placeLabel(t, o, you.city)}</Chip>}
         <Chip tone="mint">{ch?.kind === 'whatsapp' ? <MessageCircle size={13} /> : ch?.kind === 'profile' ? <Link2 size={13} /> : <Mail size={13} />} {ch ? t(ch.kind === 'profile' ? 'opps.hero.contactProfile' : 'opps.hero.contact', { channel: channelLabel(t, o) }) : t('opps.hero.noChannel')}</Chip>
+        <StatusChip o={o} />
         {o.source_mode === 'fixture' && <Chip tone="amber">{t('opps.hero.fictional')}</Chip>}
       </div>
       {hook && (
@@ -73,8 +76,9 @@ export function Hero({ o, you, first, sources, onReview, onSkip, onResearch, can
       )}
       <div className="mt-4"><Diagram o={o} you={you} /></div>
       <div className="mt-4 flex flex-wrap gap-2">
+        {dnc ? <p className="rounded-xl bg-errbg p-3 text-[14px] text-err">{t('opps.hero.dnc')}</p> : <>
         <Btn v="primary" onClick={onReview} disabled={!canAct}>{t('opps.hero.review')} <ArrowRight size={16} /></Btn>
-        <Btn onClick={onSkip} disabled={!canAct}>{t('opps.hero.skip')}</Btn>
+        <Btn onClick={onSkip} disabled={!canAct}>{t('opps.hero.skip')}</Btn></>}
       </div>
       <button onClick={onResearch} className="mt-3 inline-flex items-center gap-1 text-[14px] font-semibold text-primary underline-offset-2 hover:underline">
         <FileSearch size={15} /> {t('opps.hero.viewResearch', { count: sources })}

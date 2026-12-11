@@ -110,3 +110,12 @@ export function checkDraft(subject: string, body: string, channel: Channel, lang
   if (FILLER_OPENERS.test(body.replace(/^(hola|hi|hello)[^\n]*\n+/i, '').trim())) out.push('openerVi');
   return out;
 }
+
+/** Default email signature: name, headline, website (no protocol). The user can replace it with their own text (professional_identity.signature). */
+export function defaultSignature(p: { display_name?: string | null; website?: string | null; professional_identity?: { headline?: string | null } | null }): string {
+  return [String(p.display_name ?? '').trim(), String(p.professional_identity?.headline ?? '').trim(), String(p.website ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '')].filter(Boolean).join('\n');
+}
+export function signatureFor(p: { display_name?: string | null; website?: string | null; professional_identity?: { headline?: string | null; signature?: string | null } | null }): string {
+  const custom = String(p.professional_identity?.signature ?? '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 6).join('\n');
+  return custom || defaultSignature(p);
+}

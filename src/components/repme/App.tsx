@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Briefcase, LogOut, Settings as SettingsIcon, Target, UserRound } from 'lucide-react';
+import { Briefcase, LogOut, Settings as SettingsIcon, Target, UserRound, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
@@ -12,6 +12,7 @@ import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView 
 import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Settings } from './Settings';
+import { Contacts } from './Contacts';
 import { Login } from './Login';
 import { Signup } from './Signup';
 import { ForgotPassword } from './ForgotPassword';
@@ -23,7 +24,7 @@ import { Landing } from './Landing';
 import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
 
-type Screen = 'opps' | 'mission' | 'settings' | 'login' | 'signup' | 'forgot';
+type Screen = 'opps' | 'contacts' | 'mission' | 'settings' | 'login' | 'signup' | 'forgot';
 
 export default function App() {
   const t = useT();
@@ -36,6 +37,7 @@ export default function App() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [me, setMe] = useState<MeView | null>(null);
   const [meErr, setMeErr] = useState<string | null>(null);
+  const [dueCount, setDueCount] = useState(0);
   const [recovery, setRecovery] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export default function App() {
   }, []);
 
   const uid = session === undefined ? undefined : session?.user.id ?? null;
-  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setGoogle(null); setRunError(null); meRef.current = null; setMe(null); setMeErr(null); load(); if (uid) refreshMe(); if (uid) setScreen(s => (s === 'login' || s === 'signup' || s === 'forgot' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setGoogle(null); setRunError(null); meRef.current = null; setMe(null); setMeErr(null); load(); if (uid) refreshMe(); setDueCount(0); if (uid) liveApi.getContacts().then(r => { if (r.ok && alive.current) setDueCount(r.data.due_count); }); if (uid) setScreen(s => (s === 'login' || s === 'signup' || s === 'forgot' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
   // Poll the real run stage while a run is in flight (live only).
@@ -106,12 +108,13 @@ export default function App() {
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
 
-  const nav = [['opps', t('shell.nav.opps'), Target], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon]] as const;
+  const nav = [['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon]] as const;
   const prof = profile; // never show the fictional demo profile while a real profile is loading
   const content = session === undefined ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
+    : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
@@ -143,7 +146,7 @@ export default function App() {
       <aside className="hidden w-52 shrink-0 flex-col overflow-y-auto bg-side p-4 text-onside lg:sticky lg:top-0 lg:flex lg:h-dvh">
         <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
         <nav className="mt-6 space-y-1">
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l}</button>)}
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-white">{dueCount}</span>}</button>)}
           <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> {t('shell.career')} <span className="text-[10px]">{t('shell.soon')}</span></div>
         </nav>
         <LangSwitch className="mt-auto self-start" />
@@ -163,7 +166,7 @@ export default function App() {
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 pb-36 sm:px-6 sm:pt-6 sm:pb-36 lg:pb-10">{content}</main>
         <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><I size={20} /> {l}</button>)}
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-white">{dueCount}</span>}</span> {l}</button>)}
         </nav>
       </div>
     </div>

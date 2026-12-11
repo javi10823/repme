@@ -67,5 +67,10 @@ export const liveApi: RepmeApi = {
   deleteAccount: (confirm_email) => call<{ ok: true }>('/api/account', { method: 'DELETE', json: { confirm_email } }),
   listInvites: () => call<{ invites: InviteView[] }>('/api/admin/invites'),
   createInvite: (input) => call<{ code: string }>('/api/admin/invites', { method: 'POST', json: input }),
+  getContacts: () => call<{ contacts: OpportunityView[]; due_count: number }>('/api/contacts'),
+  setStatus: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'set_status', status: i.status, expected_version: i.expected_version } }),
+  setNote: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'set_note', note: i.note, expected_version: i.expected_version } }),
+  doNotContact: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'do_not_contact', expected_version: i.expected_version } }),
+  deleteOpportunity: (id) => call<{ ok: true }>(`/api/opportunity?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
   analyzeReply: async () => NOT_ENABLED,
 };

@@ -6,7 +6,7 @@ import { AI, BatchSchema, openai, withBody, type Cand } from './ai';
 import { evalPromptFor, researchPrompt, type Area } from './prompts';
 import { decide, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
-import { messageStyle, polishDraft, type Channel as MsgChannel } from './style';
+import { messageStyle, polishDraft, signatureFor, type Channel as MsgChannel } from './style';
 import type { Locale } from '@/i18n/core';
 
 type Profile = Record<string, unknown> & { user_id: string; display_name: string; bio: string; city: string; goal: string; website: string | null; contact_url: string | null; professional_identity: Record<string, unknown>; batch_size: number };
@@ -33,7 +33,7 @@ function buildCatalog(resp: any): Source[] {
 type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number; tResearchMs: number; tEvalMs: number; label: string };
 
 const msgStyleOf = (profile: Profile) => messageStyle(`${profile.city ?? ''} ${(profile.geo as { label?: string } | null)?.label ?? ''}`, (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en');
-const signatureOf = (profile: Profile) => [String(profile.display_name ?? '').trim(), String(profile.website ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '')].filter(Boolean).join('\n');
+const signatureOf = (profile: Profile) => signatureFor(profile as never);
 
 const areaOf = (profile: Profile): Area | null => {
   const g = profile.geo as { name?: string; label?: string; radius_km?: number; nearby?: Area['nearby'] } | null | undefined;
@@ -218,28 +218,6 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
       }
     }
-    // Fewer than 3 new people? Top up with people from earlier searches (best first) so the user always sees a full list.
-    const have = new Set(uniq.map(r => r.identity_key as string)); const haveN = new Set(uniq.map(r => normN(String(r.full_name))));
-    const missing = Math.max(0, 3 - uniq.length);
-    if (missing > 0) {
-      const { data: old } = await admin().from('repme_opportunities').select('*').eq('user_id', uid).neq('run_id', runId).order('final_score', { ascending: false }).limit(60);
-      const rank: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
-      const fit = (o: any) => ringOf(o.dimensions?.goal?.value) ?? 9; // closest affinity ring first
-      const pick = new Map<string, any>();
-      for (const o of (old ?? []).sort((a: any, b: any) => (fit(a) - fit(b)) || (rank[a.decision] - rank[b.decision]) || (b.final_score - a.final_score))) {
-        const nn = normN(String(o.full_name));
-        if (!have.has(o.identity_key) && !haveN.has(nn)) { haveN.add(nn); pick.set(o.identity_key, o); }
-      }
-      let selectedCount = uniq.filter(r => r.decision === 'selected').length;
-      const cap = Math.min(Number(profile.batch_size) || 2, 2);
-      const refill = [...pick.values()].slice(0, missing).map(({ id: _i, created_at: _c, ...old }: any) => {
-        const o = { ...old, approved_version: null, review_status: 'needs_review', status: 'candidate', draft_version: 1, skipped: false };
-        if (o.decision === 'selected') { if (selectedCount >= cap) return { ...o, run_id: runId, decision: 'reserve', decision_reason: 'Seen in an earlier search; kept in reserve.', reason_code: 'refill_cap', reason_params: null, refilled: true }; selectedCount++; }
-        return { ...o, run_id: runId, refilled: true, decision_reason: 'Seen in an earlier search. ' + String(o.decision_reason ?? '').replace(/^Seen in an earlier search\.?\s*/g, '') };
-      });
-      for (const r of refill) { const one = await admin().from('repme_opportunities').insert(r); if (one.error) console.error('refill failed:', r.full_name, one.error.message); }
-    }
-
     await admin().from('repme_runs').update({ status: 'completed', stage: 'done', finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid).eq('status', 'running');
   } catch (e) {
     await fail(e instanceof ApiError ? e.code : 'RUN_FAILED', e instanceof ApiError && e.code === 'NO_WEB_SOURCES' ? 'partial' : 'failed');

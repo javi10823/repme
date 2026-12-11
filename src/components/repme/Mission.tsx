@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Camera, FileText, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
+import { defaultSignature, signatureFor } from '@/lib/style';
 import type { ProfessionalIdentity, ProfileView } from '@/types/ui';
 import type { ProfileEditable, RepmeApi } from '@/services/repme-api';
 import { Avatar, Btn, Card, Spinner } from './ui';
@@ -14,7 +15,7 @@ const Field = ({ label, children, hint }: { label: string; children: React.React
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
 const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal disabled:bg-neutral';
 
-const EMPTY_ID: ProfessionalIdentity = { headline: null, years_experience: null, specialties: [], skills: [], industries: [], experience: [], value_offer: null, linkedin_url: null, github_url: null, portfolio_url: null, other_links: [] };
+const EMPTY_ID: ProfessionalIdentity = { headline: null, years_experience: null, specialties: [], skills: [], industries: [], experience: [], value_offer: null, linkedin_url: null, github_url: null, portfolio_url: null, other_links: [], signature: null };
 
 export function Mission({ profile, api, live, onProfile }: { profile: ProfileView; api: RepmeApi; live: boolean; onProfile: (p: ProfileView) => void }) {
   const t = useT();
@@ -24,7 +25,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     display_name: profile.display_name, headline: pi.headline ?? '', city: profile.city, years: pi.years_experience?.toString() ?? '', bio: profile.bio,
     value_offer: pi.value_offer ?? '', specialties: pi.specialties.join(', '), skills: pi.skills.join(', '), industries: pi.industries.join(', '),
     linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '',
-    goal: profile.goal, batch: profile.batch_size === 1 ? 1 : 2, radius: profile.search_radius_km ?? 0,
+    signature: pi.signature ?? '', goal: profile.goal, batch: profile.batch_size === 1 ? 1 : 2, radius: profile.search_radius_km ?? 0,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(p => ({ ...p, [k]: v }));
   const [busy, setBusy] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
   const save = async () => {
     setBusy('save'); setMsg(null);
     const identity: ProfessionalIdentity = {
-      headline: nul(f.headline), years_experience: f.years.trim() ? Math.max(0, Math.min(70, parseInt(f.years, 10) || 0)) : null,
+      signature: nul(f.signature.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 6).join('\n')), headline: nul(f.headline), years_experience: f.years.trim() ? Math.max(0, Math.min(70, parseInt(f.years, 10) || 0)) : null,
       specialties: csv(f.specialties), skills: csv(f.skills), industries: csv(f.industries), experience: exp, value_offer: nul(f.value_offer),
       linkedin_url: link(f.linkedin), github_url: link(f.github), portfolio_url: link(f.portfolio), other_links: pi.other_links,
     };
@@ -138,6 +139,14 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
               <Field label={t('mission.links.portfolio')}><input className={inp} disabled={dis} value={f.portfolio} onChange={e => set('portfolio', e.target.value)} /></Field>
               <Field label={t('mission.links.contact')}><input className={inp} disabled={dis} value={f.contact_url} onChange={e => set('contact_url', e.target.value)} /></Field>
             </div>
+          </Card>
+          <Card>
+            <h2 className="text-[17px] font-bold">{t('mission.sig.title')}</h2>
+            <p className="text-[12px] text-ink2">{t('mission.sig.hint')}</p>
+            <textarea className={inp + ' mt-3 min-h-24'} rows={4} maxLength={300} disabled={dis} value={f.signature} placeholder={defaultSignature({ display_name: f.display_name, website: f.website, professional_identity: { headline: f.headline } })} onChange={e => set('signature', e.target.value)} />
+            <p className="mt-3 text-[12px] font-semibold text-ink2">{t('mission.sig.preview')}</p>
+            <pre className="mt-1 whitespace-pre-wrap rounded-xl border border-line bg-paper px-3 py-2 font-sans text-[14px]">{'Saludos,\n' + (signatureFor({ display_name: f.display_name, website: f.website, professional_identity: { headline: f.headline, signature: f.signature } }))}</pre>
+            {f.signature && <button type="button" className="mt-2 min-h-11 text-[13px] font-semibold text-forest underline" onClick={() => set('signature', '')}>{t('mission.sig.reset')}</button>}
           </Card>
         </div>
       ) : (

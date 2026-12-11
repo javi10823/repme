@@ -103,4 +103,11 @@ export const opps = {
   "opps.res.noRationale": "No se guardó una justificación.",
   "opps.res.inference": "Inferencia de RepMe: ",
   "opps.res.scoreNote": "El puntaje refleja la afinidad con tu misión, no la probabilidad de que respondan.",
+  "opps.status.contacted": "Enviado",
+  "opps.status.replied": "Respondió",
+  "opps.status.meeting_proposed": "Reunión propuesta",
+  "opps.status.meeting_confirmed": "Reunión",
+  "opps.status.closed": "Cerrado",
+  "opps.status.do_not_contact": "No contactar",
+  "opps.hero.dnc": "Esta persona está en tu lista de no contactar.",
 } as const;

@@ -1,5 +1,5 @@
 import type {
-  GoogleStatus, MeView, InviteView, ActionResult, ObjectiveMode, Scenario,
+  GoogleStatus, MeView, InviteView, PipelineStatus, ActionResult, ObjectiveMode, Scenario,
   ProfileView, OpportunityView, DashboardView, ReplyAnalysisView, ProfessionalIdentity, CvSuggestion, ContactChannel
 } from '@/types/ui';
 
@@ -65,6 +65,15 @@ export interface RepmeApi {
   /** Owner only. */
   listInvites(): Promise<ActionResult<{ invites: InviteView[] }>>;
   createInvite(input: { note?: string; max_uses?: number; expires_days?: number }): Promise<ActionResult<{ code: string }>>;
+  /** All people the user moved forward in any search (approved, sent, replied, meeting, closed, do-not-contact) or annotated. */
+  getContacts(): Promise<ActionResult<{ contacts: OpportunityView[]; due_count: number }>>;
+  /** Pipeline: 'contacted' needs an approved current draft (sets a follow-up date in 7 days); the rest need 'contacted' first. */
+  setStatus(input: { id: string; status: PipelineStatus; expected_version: number }): Promise<ActionResult<OpportunityView>>;
+  setNote(input: { id: string; note: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
+  /** Permanent: never proposed again, copy/send/approve blocked. */
+  doNotContact(input: { id: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
+  /** Removes the person from the list (not allowed for do-not-contact rows: code KEEP_BLOCK). */
+  deleteOpportunity(id: string): Promise<ActionResult<{ ok: true }>>;
   analyzeReply(input: {
     id: string;
     request_id: string;
