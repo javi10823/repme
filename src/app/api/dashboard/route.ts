@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
+import { ringOf } from '@/lib/affinity';
 
 export const runtime = 'nodejs';
 
@@ -21,14 +22,14 @@ export const GET = handle(async (req: Request) => {
     if (opps.length === 0 && run.status !== 'running') {
       const { data: old } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).order('final_score', { ascending: false }).limit(60);
       const rk: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
-      const fit = (o: any) => ((o.dimensions?.goal?.value ?? 0) >= 80 ? 0 : 1);
       const seen = new Set<string>();
-      opps = (old ?? []).sort((a: any, b: any) => (fit(a) - fit(b)) || (rk[a.decision] - rk[b.decision]) || (b.final_score - a.final_score))
+      opps = (old ?? []).sort((a: any, b: any) => (ringOf(a.dimensions?.goal?.value) ?? 9) - (ringOf(b.dimensions?.goal?.value) ?? 9) || (rk[a.decision] - rk[b.decision]) || (b.final_score - a.final_score))
         .filter((o: any) => { const k = String(o.full_name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
     }
   }
   const order = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 } as Record<string, number>;
-  opps.sort((a, b) => order[a.decision] - order[b.decision] || b.final_score - a.final_score);
+  const ringKey = (o: any) => ringOf(o.dimensions?.goal?.value) ?? 9;
+  opps.sort((a, b) => order[a.decision] - order[b.decision] || ringKey(a) - ringKey(b) || b.final_score - a.final_score);
   // One row per person (identity keys are URL-based, so the same person can appear under several URLs).
   const normN = (n: string) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   const seenN = new Set<string>();

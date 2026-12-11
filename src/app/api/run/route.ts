@@ -24,9 +24,9 @@ export const POST = handle(async (req: Request) => {
   const { data: existing } = await db.from('repme_runs').select('id,status').eq('user_id', user.id).eq('request_key', key).maybeSingle();
   if (existing) return NextResponse.json({ runId: existing.id, status: existing.status });
 
-  // expire stale runs (>2 min) so they cannot block or revive
+  // expire stale runs only after the engine's own deadline (170s) + margin, so a live run is never killed or duplicated
   await db.from('repme_runs').update({ status: 'failed', error_code: 'TIMEOUT', finished_at: new Date().toISOString() })
-    .eq('user_id', user.id).eq('status', 'running').lt('started_at', new Date(Date.now() - 120_000).toISOString());
+    .eq('user_id', user.id).eq('status', 'running').lt('started_at', new Date(Date.now() - 200_000).toISOString());
 
   const profile = await getOrSeedProfile(user.id);
   const { data: run, error } = await db.from('repme_runs').insert({

@@ -1,4 +1,5 @@
 import type { Cand } from './ai';
+import { RING_LABEL, RING_MIN, ringOf } from './affinity';
 
 export const WEIGHTS = { goal: 30, mutual: 25, evidence: 20, timing: 15, feasibility: 10 } as const;
 export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
@@ -75,7 +76,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run' });
     const base = baseScore(c.dimensions);
     const thr: Gate[] = [
-      { key: 'threshold_goal', passed: c.dimensions.goal.value >= 80, reason: `Topic fit with your goal ${c.dimensions.goal.value} (min 80)` },
+      { key: 'threshold_goal', passed: c.dimensions.goal.value >= RING_MIN[3], reason: `Topic fit with your goal ${c.dimensions.goal.value}${ringOf(c.dimensions.goal.value) ? ` (${RING_LABEL[ringOf(c.dimensions.goal.value)!]})` : ''}; min ${RING_MIN[3]}` },
       { key: 'threshold_base', passed: base >= 70, reason: `Overall score ${base} (min 70)` },
       { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)` },
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)` },
@@ -93,12 +94,20 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; }
     scored.push({ c, key, gates: all, channels, base, decision, reason });
   }
-  const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
-    b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || a.key.localeCompare(b.key));
-  const top = Math.min(batchSize, 2);
-  valid.forEach((s, i) => {
-    if (i < top) { s.decision = 'selected'; s.reason = `Selected #${i + 1} of ${valid.length} valid: score ${s.base}, direct channel with source`; }
-    else s.reason = `Valid but outside the ${top}-slot cap (score ${s.base}); kept in reserve`;
-  });
+  rank(scored, batchSize);
   return scored;
+}
+
+/** Ranks the valid ('reserve') candidates: affinity ring first, then score. Only rings 1-2 can be recommended; ring 3 stays in reserve. */
+export function rank(scored: Scored[], batchSize: number) {
+  const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
+    (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) ||
+    b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || a.key.localeCompare(b.key));
+  const top = Math.min(batchSize, 2); let n = 0;
+  for (const s of valid) {
+    const ring = ringOf(s.c.dimensions.goal.value) ?? 3;
+    if (ring <= 2 && n < top) { n++; s.decision = 'selected'; s.reason = `Selected #${n}: ${RING_LABEL[ring as 1 | 2]} (topic fit ${s.c.dimensions.goal.value}), score ${s.base}, direct channel with source`; }
+    else if (ring === 3) { s.decision = 'reserve'; s.reason = `Community connector (topic fit ${s.c.dimensions.goal.value}): useful for introductions, never recommended first`; }
+    else { s.decision = 'reserve'; s.reason = `Valid but outside the ${top}-slot cap (score ${s.base}); kept in reserve`; }
+  }
 }

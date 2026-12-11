@@ -3,8 +3,9 @@ import { zodTextFormat } from 'openai/helpers/zod';
 import { admin } from './supabase-server';
 import { ApiError } from './env.server';
 import { AI, BatchSchema, openai, type Cand } from './ai';
-import { EVAL_PROMPT, RESEARCH_PROMPT } from './prompts';
-import { decide, type Source } from './opportunity-score';
+import { EVAL_PROMPT, researchPrompt } from './prompts';
+import { decide, rank, type Source } from './opportunity-score';
+import { ringOf } from './affinity';
 
 type Profile = Record<string, unknown> & { user_id: string; display_name: string; bio: string; city: string; goal: string; website: string | null; contact_url: string | null; professional_identity: Record<string, unknown>; batch_size: number };
 
@@ -29,7 +30,7 @@ function buildCatalog(resp: any): Source[] {
 
 type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number };
 
-async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = []): Promise<Pass> {
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1): Promise<Pass> {
   const pi = profile.professional_identity as Record<string, unknown>;
   const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
@@ -38,7 +39,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   let research;
   try {
     research = await openai().responses.create({
-      model: AI.model, instructions: RESEARCH_PROMPT, input,
+      model: AI.model, instructions: researchPrompt(ring), input,
       reasoning: { effort: 'low' }, tools: [{ type: 'web_search' }], tool_choice: 'required',
       max_tool_calls: AI.maxWebToolCalls, include: ['web_search_call.action.sources'], store: false,
       max_output_tokens: AI.researchMaxTokens,
@@ -90,39 +91,53 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     // Every search should surface NEW people: exclude everyone already evaluated in earlier runs.
     const { data: prev } = await admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(40);
     const prior = [...new Set((prev ?? []).map(r => String(r.full_name)))].slice(0, 30);
-    let pass = await analyze(profile, provided, deadline, false, stage, blocked, provided.length ? [] : prior);
-    inTok += pass.inTok; outTok += pass.outTok;
-    let usedProvided = provided.length > 0;
-    const nSel = (p: Pass) => p.scored.filter(x => x.decision === 'selected').length;
-
-    // Reliability: keep trying inside the time budget until something is recommendable (same tool, same gates).
-    const seen = new Set([...prior, ...pass.scored.map(x => x.c.full_name)]);
-    const left = () => 60_000 - (Date.now() - runStart); // only start another pass while under ~60s: keeps the whole search near 90s
-    if (nSel(pass) === 0 && provided.length === 0) {
-      const urls = pass.scored.filter(x => x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
-        .map(x => pass.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
-      if (urls.length && !deadline.aborted) {
-        await stage('research');
-        try {
-          const p2 = await analyze(profile, urls, deadline, true, stage, blocked, prior);
-          inTok += p2.inTok; outTok += p2.outTok; p2.scored.forEach(x => seen.add(x.c.full_name));
-          if (nSel(p2) > nSel(pass)) { pass = p2; usedProvided = true; }
-        } catch { /* keep the first pass */ }
+    const normN = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
+    const batch = Math.min(Number(profile.batch_size) || 2, 2);
+    const elapsed = () => Date.now() - runStart;
+    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean };
+    let items: Item[] = []; const catalogs: Source[] = []; let excerpt = '';
+    const ingest = (p: Pass, viaProvided: boolean) => { for (const x of p.scored) items.push({ ...x, catMap: p.catMap, viaProvided }); catalogs.push(...p.catalog); inTok += p.inTok; outTok += p.outTok; };
+    // Merge every pass: one row per person (best decision wins), then re-rank globally by affinity ring and score.
+    const order: Record<string, number> = { reserve: 0, pending_contact: 1, rejected: 2 };
+    const merge = () => {
+      const byName = new Map<string, Item>();
+      for (const it of items) {
+        const k = normN(it.c.full_name); const cur = byName.get(k);
+        const val = (x: Item) => (x.decision === 'selected' ? 0 : order[x.decision]);
+        if (!cur || val(it) < val(cur) || (val(it) === val(cur) && it.base > cur.base)) byName.set(k, it);
       }
-      for (let attempt = 0; attempt < 1 && nSel(pass) === 0 && !deadline.aborted && left() > 0; attempt++) {
+      items = [...byName.values()].map(x => ({ ...x, decision: x.decision === 'selected' ? 'reserve' : x.decision }) as Item);
+      rank(items, batch);
+    };
+    const nSel = () => items.filter(x => x.decision === 'selected').length;
+
+    // Circle 1: people whose core work is the user's goal topic.
+    const p1 = await analyze(profile, provided, deadline, false, stage, blocked, provided.length ? [] : prior, 1);
+    excerpt = p1.research; ingest(p1, provided.length > 0); merge();
+
+    if (provided.length === 0) {
+      const names = () => [...prior, ...items.map(x => x.c.full_name)];
+      // Circle 2 (adjacent people), in parallel with contact enrichment for close matches that had no channel.
+      if (nSel() < batch && elapsed() < 70_000 && !deadline.aborted) {
         await stage('research');
-        try {
-          const p3 = await analyze(profile, [], deadline, false, stage, blocked, [...seen]);
-          inTok += p3.inTok; outTok += p3.outTok; p3.scored.forEach(x => seen.add(x.c.full_name));
-          if (nSel(p3) > nSel(pass)) { pass = p3; usedProvided = false; }
-        } catch { break; }
+        const urls = items.filter(x => x.decision === 'pending_contact' && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
+          .map(x => x.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
+        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names(), 2).then(p => [p, false] as [Pass, boolean])];
+        if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1).then(p => [p, true] as [Pass, boolean]));
+        for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') ingest(r.value[0], r.value[1]);
+        merge();
+      }
+      // Circle 3 (community connectors): only if still short and there is time.
+      if (nSel() < batch && elapsed() < 110_000 && !deadline.aborted) {
+        await stage('research');
+        try { ingest(await analyze(profile, [], deadline, false, stage, blocked, names(), 3), false); merge(); } catch { /* keep what we have */ }
       }
     }
 
-    await admin().from('repme_runs').update({ sources: pass.catalog, strategy_snapshot: { research_excerpt: pass.research.slice(0, 8000) } }).eq('id', runId).eq('user_id', uid);
-    const catMap = pass.catMap;
-    const rows = pass.scored.map(s => {
-      const c = s.c;
+    const uniqCat = [...new Map(catalogs.map(c => [c.url ?? c.id, c])).values()];
+    await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000) } }).eq('id', runId).eq('user_id', uid);
+    const rows = items.map(s => {
+      const c = s.c; const catMap = s.catMap;
       const selected = s.decision === 'selected';
       const rec = s.channels.find(x => x.kind === c.recommended_channel)?.kind ?? s.channels[0]?.kind ?? null;
       const email = s.channels.find(x => x.kind === 'email');
@@ -134,7 +149,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         profile_url: c.profile_source_id ? catMap.get(c.profile_source_id)?.url ?? null : null,
         email: email?.value ?? null, email_status: email ? 'published' : 'unavailable',
         contact_channels: s.channels, contact_status: s.channels.length ? 'available' : 'pending',
-        recommended_channel: rec, gates: s.gates, source_mode: usedProvided ? 'provided' : 'web',
+        recommended_channel: rec, gates: s.gates, source_mode: s.viaProvided ? 'provided' : 'web',
         evidence, dimensions: c.dimensions, base_score: s.base, feedback_adjustment: 0, final_score: s.base,
         strategy: c.strategy, strategy_key: c.strategy.key, decision: s.decision, decision_reason: s.reason,
         subject: selected && rec === 'email' ? c.subject : null, body: selected ? c.body : null,
@@ -144,7 +159,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       };
     });
     // Never lose a whole search because of one bad row: dedupe by identity, then fall back to row-by-row.
-    const uniq = [...new Map(rows.map(r => [r.identity_key, r])).values()];
+    const uniq = rows.filter((r, i) => rows.findIndex(x => x.identity_key === r.identity_key) === i);
     if (uniq.length) {
       const { error } = await admin().from('repme_opportunities').insert(uniq);
       if (error) {
@@ -158,13 +173,12 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       }
     }
     // Fewer than 3 new people? Top up with people from earlier searches (best first) so the user always sees a full list.
-    const normN = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
     const have = new Set(uniq.map(r => r.identity_key as string)); const haveN = new Set(uniq.map(r => normN(String(r.full_name))));
     const missing = Math.max(0, 3 - uniq.length);
     if (missing > 0) {
       const { data: old } = await admin().from('repme_opportunities').select('*').eq('user_id', uid).neq('run_id', runId).order('final_score', { ascending: false }).limit(60);
       const rank: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
-      const fit = (o: any) => ((o.dimensions?.goal?.value ?? 0) >= 80 ? 0 : 1); // prefer on-topic people
+      const fit = (o: any) => ringOf(o.dimensions?.goal?.value) ?? 9; // closest affinity ring first
       const pick = new Map<string, any>();
       for (const o of (old ?? []).sort((a: any, b: any) => (fit(a) - fit(b)) || (rank[a.decision] - rank[b.decision]) || (b.final_score - a.final_score))) {
         const nn = normN(String(o.full_name));
@@ -172,7 +186,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       }
       let selectedCount = uniq.filter(r => r.decision === 'selected').length;
       const cap = Math.min(Number(profile.batch_size) || 2, 2);
-      const refill = [...pick.values()].slice(0, missing).map(({ id: _i, created_at: _c, ...o }: any) => {
+      const refill = [...pick.values()].slice(0, missing).map(({ id: _i, created_at: _c, ...old }: any) => {
+        const o = { ...old, approved_version: null, review_status: 'needs_review', status: 'candidate', draft_version: 1, skipped: false };
         if (o.decision === 'selected') { if (selectedCount >= cap) return { ...o, run_id: runId, decision: 'reserve', decision_reason: 'Seen in an earlier search. ' + (o.decision_reason ?? '') }; selectedCount++; }
         return { ...o, run_id: runId, decision_reason: 'Seen in an earlier search. ' + (o.decision_reason ?? '') };
       });

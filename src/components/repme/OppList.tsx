@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Mail, MessageCircle } from 'lucide-react';
 import type { OpportunityView } from '@/types/ui';
 import { Avatar, Chip } from './ui';
-import { channelLabel, decisionLabel } from './util';
+import { channelLabel, decisionLabel, ringLabel } from './util';
 
 type F = 'all' | 'rec' | 'pending' | 'other';
 export function OppList({ items, selectedId, onSelect }: { items: OpportunityView[]; selectedId: string | null; onSelect: (id: string) => void }) {
@@ -33,6 +33,7 @@ export function OppList({ items, selectedId, onSelect }: { items: OpportunityVie
             <p className="mt-2 line-clamp-2 text-[13px] text-ink3">{o.strategy?.why_this_person && o.decision === 'selected' ? o.strategy.why_this_person : o.decision_reason}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               <Chip tone={o.decision === 'selected' && !o.skipped ? 'green' : o.decision === 'rejected' ? 'red' : o.decision === 'pending_contact' ? 'amber' : 'gray'}>{decisionLabel(o)}</Chip>
+              {ringLabel(o) && <Chip tone={ringLabel(o)!.ring === 1 ? 'mint' : ringLabel(o)!.ring === 2 ? 'amber' : 'gray'}>{ringLabel(o)!.text}</Chip>}
               <Chip tone="gray">{o.recommended_channel === 'whatsapp' ? <MessageCircle size={12} /> : <Mail size={12} />} {channelLabel(o)}</Chip>
               {o.approved_version !== null && o.approved_version === o.draft_version && <Chip tone="green">Approved v{o.approved_version}</Chip>}
             </div>

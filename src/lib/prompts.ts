@@ -42,3 +42,18 @@ No inventes contacto; usá contact_url solamente si fue aportada. No incluyas te
 Reglas de IDs: en "evidence" y "contact_channels" usá SOLO los IDs del catálogo de fuentes (source_id). Cada evidence.id debe ser único (ej. "e1","e2"...). evidence.kind debe incluir al menos: identity (quién es), location (vínculo con la ciudad) y professional_hook (hecho específico). Para cada candidato con canal directo publicado, completá contact_channels con la fuente exacta y la atribución.
 IDIOMA DE SALIDA: todos los textos que devuelvas (claim, relevance, reason, strategy, rejection_reason, summary, subject y body) deben estar en inglés estadounidense. No traduzcas nombres propios, organizaciones ni citas textuales originales.
 Output schema.`;
+
+/** Extra instructions per affinity ring. Generic: the topic always comes from the user's own goal and profile. */
+export function researchPrompt(ring: 1 | 2 | 3): string {
+  if (ring === 1) return RESEARCH_PROMPT;
+  if (ring === 2) return `${RESEARCH_PROMPT}
+CÍRCULO 2 (búsqueda ampliada): los círculos anteriores ya se agotaron. Esta vez, en lugar de quienes trabajan EN el tema central,
+buscá personas con trabajo COMPLEMENTARIO o vecino: quienes lo usan, lo contratan, lo implementan para otros o lo enseñan,
+o disciplinas cercanas con colaboración plausible. Esto reemplaza la regla de no alejarse del tema y la de descartar otros rubros,
+pero igual exigí identidad pública, vínculo comprobable con la ciudad y un hecho profesional específico.`;
+  return `${RESEARCH_PROMPT}
+CÍRCULO 3 (conectores de comunidad): los círculos anteriores ya se agotaron. Buscá personas que ORGANIZAN o CONVOCAN a la comunidad
+del tema en la ciudad: comunidades, meetups, eventos, instituciones, medios, aceleradoras, espacios de trabajo o universidades.
+No tienen que trabajar en el tema central; sirven para que te presenten a gente del tema. Esto reemplaza la regla de no alejarse del tema.
+Exigí igualmente identidad pública, vínculo comprobable con la ciudad y un hecho específico (qué organizan, cuándo, dónde).`;
+}

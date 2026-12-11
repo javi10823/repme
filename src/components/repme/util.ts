@@ -18,6 +18,12 @@ export const KIND_LABEL: Record<string, string> = {
 };
 export const decisionLabel = (o: OpportunityView) =>
   o.skipped ? 'Skipped by you' : ({ selected: 'Recommended', reserve: 'Reserve', pending_contact: 'Pending contact details', rejected: 'Not recommended' } as const)[o.decision];
+import { RING_LABEL, ringOf } from '@/lib/affinity';
+/** Honest affinity label from the topic-fit score, e.g. "Close match · 95". Null when the score is not usable. */
+export const ringLabel = (o: OpportunityView): { ring: 1 | 2 | 3; text: string } | null => {
+  const g = o.dimensions?.goal?.value; const ring = ringOf(g);
+  return ring ? { ring, text: `${RING_LABEL[ring]} · fit ${g}` } : null;
+};
 export const channelLabel = (o: OpportunityView) => {
   const k = o.recommended_channel ?? o.contact_channels[0]?.kind;
   return k === 'email' ? 'Email' : k === 'whatsapp' ? 'WhatsApp' : 'No direct channel';
