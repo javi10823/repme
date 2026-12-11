@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { LangSwitch } from './LangSwitch';
+import { useT } from '@/i18n';
 import { ArrowRight, BadgeCheck, FileText, Search, ShieldCheck, Sparkles } from 'lucide-react';
 
 const delay = (n: number) => ({ animationDelay: `${n * 120}ms` });
@@ -8,8 +10,9 @@ const W = 480, H = 480, BOT = 60;
 
 /** Friendly RepMe robot: blinks, and every 8 s laughs (happy eyes, open mouth, shake, "jeje"). */
 function Bot() {
+  const t = useT();
   return (
-    <svg viewBox="0 0 200 220" width="134" height="147" role="img" aria-label="RepMe, a friendly AI robot" className="lp-bot absolute left-1/2 top-1/2" style={{ margin: '-74px 0 0 -67px', filter: 'drop-shadow(0 0 28px rgba(52,211,153,.4))' }}>
+    <svg viewBox="0 0 200 220" width="134" height="147" role="img" aria-label={t('auth.landing.botLabel')} className="lp-bot absolute left-1/2 top-1/2" style={{ margin: '-74px 0 0 -67px', filter: 'drop-shadow(0 0 28px rgba(52,211,153,.4))' }}>
       <defs>
         <linearGradient id="lpbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6ee7b7" /><stop offset="1" stopColor="#67e8f9" /></linearGradient>
         <linearGradient id="lpvz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0b2a21" /><stop offset="1" stopColor="#06150f" /></linearGradient>
@@ -37,7 +40,7 @@ function Bot() {
         <rect x="82" y="170" width="36" height="22" rx="8" fill="#07130f" opacity=".85" />
         <path d="M92 181h16M100 175v12" stroke="#6ee7b7" strokeWidth="3" strokeLinecap="round" />
       </g>
-      <text x="150" y="30" fontWeight="700" fontSize="22" fill="#fde68a" className="lp-jeje">jeje</text>
+      <text x="150" y="30" fontWeight="700" fontSize="22" fill="#fde68a" className="lp-jeje">{t('auth.landing.jeje')}</text>
     </svg>
   );
 }
@@ -97,12 +100,13 @@ function Bubbles() {
 }
 
 const STEPS = [
-  { I: FileText, t: 'Tell it who you are', d: 'Import your CV or write your mission. RepMe learns your topic, your city and what you offer.' },
-  { I: Search, t: 'It researches real people', d: 'Public sources only, in widening circles of affinity and around your radius. No invented contacts.' },
-  { I: BadgeCheck, t: 'You review and approve', d: 'Every score shows its evidence. You edit the draft, approve it and copy it. RepMe never sends anything.' },
-];
+  { I: FileText, k: 'auth.landing.step1' },
+  { I: Search, k: 'auth.landing.step2' },
+  { I: BadgeCheck, k: 'auth.landing.step3' },
+] as const;
 
 export function Landing({ onStart }: { onStart: () => void }) {
+  const t = useT();
   return (
     <div className="relative min-h-dvh overflow-hidden bg-[#07130f] text-white">
       <div className="lp-blob pointer-events-none absolute -left-32 -top-32 h-[480px] w-[480px] rounded-full bg-emerald-500/25 blur-[120px]" />
@@ -111,21 +115,22 @@ export function Landing({ onStart }: { onStart: () => void }) {
 
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <div className="flex items-center gap-2 text-[17px] font-bold"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-300 text-[#07130f]">R</span> RepMe</div>
-        <button onClick={onStart} className="min-h-11 rounded-full border border-white/20 px-5 text-[14px] font-semibold hover:bg-white/10">Sign in</button>
+        <div className="flex items-center gap-3"><LangSwitch /><button onClick={onStart} className="min-h-11 rounded-full border border-white/20 px-5 text-[14px] font-semibold hover:bg-white/10">{t('auth.landing.signIn')}</button>
+      </div>
       </header>
 
       <main className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 lg:grid-cols-2 lg:pt-14">
         <div>
-          <span className="lp-up inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[12px] font-semibold text-emerald-200"><Sparkles size={13} /> Your personal networking representative</span>
+          <span className="lp-up inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[12px] font-semibold text-emerald-200"><Sparkles size={13} /> {t('auth.landing.badge')}</span>
           <h1 className="lp-up mt-5 text-[40px] font-extrabold leading-[1.05] tracking-tight sm:text-[58px]" style={delay(1)}>
-            Meet the people<br />who matter to <span className="lp-grad">your work.</span>
+            {t('auth.landing.hero.l1')}<br />{t('auth.landing.hero.l2')} <span className="lp-grad">{t('auth.landing.hero.grad')}</span>
           </h1>
           <p className="lp-up mt-5 max-w-xl text-[16px] leading-relaxed text-white/70 sm:text-[18px]" style={delay(2)}>
-            RepMe researches real professionals near you, shows exactly why each one fits, and drafts the first message. You review it, approve it and send it yourself.
+            {t('auth.landing.lead')}
           </p>
           <div className="lp-up mt-8 flex flex-wrap items-center gap-4" style={delay(3)}>
-            <button onClick={onStart} className="lp-cta inline-flex min-h-14 items-center gap-2 rounded-full px-8 text-[16px] font-bold text-[#07130f]">Get started <ArrowRight size={18} /></button>
-            <span className="inline-flex items-center gap-2 text-[13px] text-white/60"><ShieldCheck size={16} className="text-emerald-300" /> Never sends anything for you</span>
+            <button onClick={onStart} className="lp-cta inline-flex min-h-14 items-center gap-2 rounded-full px-8 text-[16px] font-bold text-[#07130f]">{t('auth.landing.cta')} <ArrowRight size={18} /></button>
+            <span className="inline-flex items-center gap-2 text-[13px] text-white/60"><ShieldCheck size={16} className="text-emerald-300" /> {t('auth.landing.neverSends')}</span>
           </div>
         </div>
 
@@ -140,18 +145,18 @@ export function Landing({ onStart }: { onStart: () => void }) {
 
       <section className="relative z-10 mx-auto max-w-6xl px-5 pb-20">
         <div className="grid gap-4 md:grid-cols-3">
-          {STEPS.map(({ I, t, d }, i) => (
-            <div key={t} className="lp-card lp-up rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur" style={delay(4 + i)}>
+          {STEPS.map(({ I, k }, i) => (
+            <div key={k} className="lp-card lp-up rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur" style={delay(4 + i)}>
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-300/15 text-emerald-200"><I size={22} /></div>
               <div className="mt-1 text-[12px] font-bold text-emerald-300/80">0{i + 1}</div>
-              <h3 className="mt-1 text-[18px] font-bold">{t}</h3>
-              <p className="mt-2 text-[14px] leading-relaxed text-white/65">{d}</p>
+              <h3 className="mt-1 text-[18px] font-bold">{t(`${k}.title` as const)}</h3>
+              <p className="mt-2 text-[14px] leading-relaxed text-white/65">{t(`${k}.desc` as const)}</p>
             </div>
           ))}
         </div>
         <div className="mt-12 text-center">
-          <button onClick={onStart} className="lp-cta inline-flex min-h-14 items-center gap-2 rounded-full px-9 text-[16px] font-bold text-[#07130f]">Start finding people <ArrowRight size={18} /></button>
-          <p className="mt-4 text-[12px] text-white/45">Illustrated avatars, not real photos. Places by GeoNames.</p>
+          <button onClick={onStart} className="lp-cta inline-flex min-h-14 items-center gap-2 rounded-full px-9 text-[16px] font-bold text-[#07130f]">{t('auth.landing.ctaBottom')} <ArrowRight size={18} /></button>
+          <p className="mt-4 text-[12px] text-white/45">{t('auth.landing.footnote')}</p>
         </div>
       </section>
     </div>

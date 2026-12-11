@@ -67,12 +67,12 @@ export type OpportunityView = {
   /** Nearby town (from the search-radius list) and its distance in km, computed by RepMe. */
   place?: string | null; place_km?: number | null;
   draft_trace_valid: boolean; own_whatsapp_snapshot: string | null;
-  gates: { key: string; passed: boolean; reason: string }[];
+  gates: { key: string; passed: boolean; reason: string; code?: string; params?: Record<string, string | number> }[];
   source_mode: 'web' | 'provided' | 'fixture'; evidence: EvidenceView[];
   dimensions: Partial<Record<DimensionKey, DimensionView>>;
   base_score: number; feedback_adjustment: number; final_score: number;
   strategy: StrategyView | null; strategy_key: StrategyView['key'];
-  decision: Decision; decision_reason: string;
+  decision: Decision; decision_reason: string; reason_code?: string | null; reason_params?: Record<string, string | number> | null; refilled?: boolean;
   subject: string | null; body: string | null;
   review_status: 'needs_review' | 'ready' | 'rejected';
   draft_version: number; approved_version: number | null;

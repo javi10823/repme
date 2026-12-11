@@ -4,6 +4,7 @@ import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server'
 import { ApiError } from '@/lib/env.server';
 import { getOrSeedProfile } from '@/lib/profile';
 import { executeRun } from '@/lib/run-agent';
+import { langFromReq } from '@/lib/lang';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -37,7 +38,7 @@ export const POST = handle(async (req: Request) => {
     if (error.code === '23505') throw new ApiError(409, 'RUN_ACTIVE', 'A run is already in progress');
     throw new ApiError(503, 'DB_ERROR', 'Could not create run');
   }
-  await executeRun({ runId: run.id, profile: profile as never, provided: parsed.data.provided_profiles ?? [] });
+  await executeRun({ runId: run.id, profile: { ...(profile as object), run_language: langFromReq(req) } as never, provided: parsed.data.provided_profiles ?? [] });
   const { data: done } = await db.from('repme_runs').select('status,error_code').eq('id', run.id).eq('user_id', user.id).single();
   return NextResponse.json({ runId: run.id, status: done?.status, error_code: done?.error_code ?? null });
 });

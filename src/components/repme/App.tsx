@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Briefcase, LogOut, Target, UserRound } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
+import { useT } from '@/i18n';
+import { errText } from '@/i18n/errors';
 import { sb } from '@/lib/supabase-browser';
 import { liveApi } from '@/services/repme-api.live';
 import { mockApi } from '@/services/repme-api.mock';
@@ -10,6 +12,7 @@ import type { DashboardView, OpportunityView, ProfileView } from '@/types/ui';
 import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Login } from './Login';
+import { LangSwitch } from './LangSwitch';
 import { Landing } from './Landing';
 import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
@@ -17,6 +20,7 @@ import { uuid } from './util';
 type Screen = 'opps' | 'mission' | 'login';
 
 export default function App() {
+  const t = useT();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [screen, setScreen] = useState<Screen>('opps');
   const [dash, setDash] = useState<DashboardView | null>(null);
@@ -40,8 +44,8 @@ export default function App() {
     setLoadErr(null);
     const [p, d] = await Promise.all([api.getProfile(), api.getDashboard('networking')]);
     if (!alive.current) return;
-    if (p.ok) setProfile(p.data); else { setProfile(live ? null : DEMO_PROFILE); setLoadErr(p.message); }
-    if (d.ok) setDash(d.data); else { setDash(null); setLoadErr(d.message); }
+    if (p.ok) setProfile(p.data); else { setProfile(live ? null : DEMO_PROFILE); setLoadErr(errText(t, p.code, p.message)); }
+    if (d.ok) setDash(d.data); else { setDash(null); setLoadErr(errText(t, d.code, d.message)); }
     if (d.ok && d.data.run?.status === 'running') setRunning(true);
   }, [api, live]);
 
@@ -59,7 +63,7 @@ export default function App() {
   const find = async (provided?: string[]) => {
     setRunning(true); setRunError(null);
     const r = await liveApi.startRun({ request_id: uuid(), ...(provided?.length ? { provided_profiles: provided } : {}) });
-    if (!r.ok && r.code !== 'RUN_ACTIVE') setRunError(r.message);
+    if (!r.ok && r.code !== 'RUN_ACTIVE') setRunError(errText(t, r.code, r.message));
     const d = await liveApi.getDashboard('networking');
     if (d.ok) setDash(d.data);
     // If the request dropped or another run is active, keep following the real run instead of showing an empty result.
@@ -68,12 +72,12 @@ export default function App() {
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
 
-  const nav = [['opps', 'Opportunities', Target], ['mission', 'Profile & mission', UserRound]] as const;
+  const nav = [['opps', t('shell.nav.opps'), Target], ['mission', t('shell.nav.mission'), UserRound]] as const;
   const me = profile ?? DEMO_PROFILE;
-  const content = session === undefined ? <p className="text-[14px] text-ink2">Loading…</p>
+  const content = session === undefined ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
-    : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>Retry</Btn></div></div>
-    : !profile ? <p className="text-[14px] text-ink2">Loading…</p>
+    : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
+    : !profile ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
         onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} />;
@@ -86,26 +90,28 @@ export default function App() {
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="hidden w-52 shrink-0 flex-col overflow-y-auto bg-side p-4 text-onside lg:sticky lg:top-0 lg:flex lg:h-dvh">
-        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">Your personal AI representative</div></div></div>
+        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
         <nav className="mt-6 space-y-1">
           {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l}</button>)}
-          <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> Career · Business <span className="text-[10px]">soon</span></div>
+          <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> {t('shell.career')} <span className="text-[10px]">{t('shell.soon')}</span></div>
         </nav>
-        <div className="mt-auto rounded-xl bg-white/10 p-3">
-          <div className="flex items-center gap-2"><Avatar name={me.display_name} url={youSrc(me)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">Networking · {me.city.split(',')[0]}</div></div></div>
-          {live ? <button onClick={signOut} className="mt-2 flex min-h-9 items-center gap-1 text-[12px] font-semibold text-mint"><LogOut size={13} /> Sign out</button>
-            : <button onClick={() => setScreen('login')} className="mt-2 min-h-9 text-[12px] font-semibold text-mint">Sign in</button>}
+        <LangSwitch className="mt-auto self-start" />
+        <div className="mt-3 rounded-xl bg-white/10 p-3">
+          <div className="flex items-center gap-2"><Avatar name={me.display_name} url={youSrc(me)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">{t('shell.mode.networking', { city: me.city.split(',')[0] })}</div></div></div>
+          {live ? <button onClick={signOut} className="mt-2 flex min-h-9 items-center gap-1 text-[12px] font-semibold text-mint"><LogOut size={13} /> {t('shell.signOut')}</button>
+            : <button onClick={() => setScreen('login')} className="mt-2 min-h-9 text-[12px] font-semibold text-mint">{t('shell.signIn')}</button>}
         </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        {!live && session !== undefined && <div className="bg-warnbg px-4 py-2 text-center text-[12px] font-semibold text-warn">Interactive preview — fictional data</div>}
+        {!live && session !== undefined && <div className="bg-warnbg px-4 py-2 text-center text-[12px] font-semibold text-warn">{t('shell.preview')}</div>}
         <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white lg:hidden">
           <div className="flex items-center gap-2 font-bold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint text-onmint">R</span> RepMe</div>
-          {live ? <button onClick={signOut} className="min-h-9 text-[13px] font-semibold text-mint">Sign out</button> : <button onClick={() => setScreen('login')} className="min-h-9 text-[13px] font-semibold text-mint">Sign in</button>}
+          <LangSwitch className="ml-auto mr-3" />
+          {live ? <button onClick={signOut} className="min-h-9 text-[13px] font-semibold text-mint">{t('shell.signOut')}</button> : <button onClick={() => setScreen('login')} className="min-h-9 text-[13px] font-semibold text-mint">{t('shell.signIn')}</button>}
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 pb-36 sm:px-6 sm:pt-6 sm:pb-36 lg:pb-10">{content}</main>
-        <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Main">
+        <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
           {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><I size={20} /> {l}</button>)}
         </nav>
       </div>

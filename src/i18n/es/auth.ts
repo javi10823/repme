@@ -1,0 +1,28 @@
+// Spanish is the source of truth: English must define exactly the same keys (checked by tsc).
+export const auth = {
+  "auth.landing.botLabel": "RepMe, un robot amigable con IA",
+  "auth.landing.jeje": "jeje",
+  "auth.landing.step1.title": "Cuéntale quién eres",
+  "auth.landing.step1.desc": "Importa tu CV o escribe tu misión. RepMe aprende tu tema, tu ciudad y lo que ofreces.",
+  "auth.landing.step2.title": "Investiga personas reales",
+  "auth.landing.step2.desc": "Solo fuentes públicas, en círculos de afinidad cada vez más amplios y dentro de tu radio. Sin contactos inventados.",
+  "auth.landing.step3.title": "Tú revisas y apruebas",
+  "auth.landing.step3.desc": "Cada puntaje muestra su evidencia. Tú editas el borrador, lo apruebas y lo copias. RepMe nunca envía nada.",
+  "auth.landing.signIn": "Iniciar sesión",
+  "auth.landing.badge": "Tu representante personal de networking",
+  "auth.landing.hero.l1": "Conoce a las personas",
+  "auth.landing.hero.l2": "que importan para",
+  "auth.landing.hero.grad": "tu trabajo.",
+  "auth.landing.lead": "RepMe investiga a profesionales reales cerca de ti, te muestra exactamente por qué encaja cada uno y redacta el primer mensaje. Tú lo revisas, lo apruebas y lo envías.",
+  "auth.landing.cta": "Empezar",
+  "auth.landing.neverSends": "Nunca envía nada por ti",
+  "auth.landing.ctaBottom": "Empieza a encontrar personas",
+  "auth.landing.footnote": "Avatares ilustrados, no fotos reales. Lugares por GeoNames.",
+  "auth.login.error": "El email o la contraseña son incorrectos.",
+  "auth.login.title": "Inicia sesión en RepMe",
+  "auth.login.subtitle": "Tu representante personal con IA. El acceso está limitado a cuentas aprobadas.",
+  "auth.login.email": "Email",
+  "auth.login.password": "Contraseña",
+  "auth.login.submit": "Iniciar sesión",
+  "auth.login.back": "Volver"
+} as const;

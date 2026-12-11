@@ -1,0 +1,28 @@
+import type { auth as es } from '../es/auth';
+export const auth: Record<keyof typeof es, string> = {
+  "auth.landing.botLabel": "RepMe, a friendly AI robot",
+  "auth.landing.jeje": "jeje",
+  "auth.landing.step1.title": "Tell it who you are",
+  "auth.landing.step1.desc": "Import your CV or write your mission. RepMe learns your topic, your city and what you offer.",
+  "auth.landing.step2.title": "It researches real people",
+  "auth.landing.step2.desc": "Public sources only, in widening circles of affinity and around your radius. No invented contacts.",
+  "auth.landing.step3.title": "You review and approve",
+  "auth.landing.step3.desc": "Every score shows its evidence. You edit the draft, approve it and copy it. RepMe never sends anything.",
+  "auth.landing.signIn": "Sign in",
+  "auth.landing.badge": "Your personal networking representative",
+  "auth.landing.hero.l1": "Meet the people",
+  "auth.landing.hero.l2": "who matter to",
+  "auth.landing.hero.grad": "your work.",
+  "auth.landing.lead": "RepMe researches real professionals near you, shows exactly why each one fits, and drafts the first message. You review it, approve it and send it yourself.",
+  "auth.landing.cta": "Get started",
+  "auth.landing.neverSends": "Never sends anything for you",
+  "auth.landing.ctaBottom": "Start finding people",
+  "auth.landing.footnote": "Illustrated avatars, not real photos. Places by GeoNames.",
+  "auth.login.error": "Email or password is incorrect.",
+  "auth.login.title": "Sign in to RepMe",
+  "auth.login.subtitle": "Your personal AI representative. Access is limited to approved accounts.",
+  "auth.login.email": "Email",
+  "auth.login.password": "Password",
+  "auth.login.submit": "Sign in",
+  "auth.login.back": "Back"
+};

@@ -1,3 +1,4 @@
+import { langFromReq, LANG_NAME_EN } from '@/lib/lang';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { zodTextFormat } from 'openai/helpers/zod';
@@ -32,7 +33,7 @@ function pdfLinks(buf: Buffer): string[] {
   return [...out].slice(0, 20);
 }
 
-const PROMPT = `Extract a professional profile from the attached CV. Write in American English.
+const PROMPT = (lang: string) => `Extract a professional profile from the attached CV. Write all free-text fields (bio, headline, value_offer) in ${lang}; keep names, companies, skills and technologies as written in the CV.
 Use ONLY facts that are written in the document. Never invent anything; use null or [] when a field is not present.
 Do not include phone numbers or email addresses. headline: current title in a short phrase. bio: 2-3 first-person sentences built only from the CV, max 600 chars.
 value_offer: one sentence on what this person can offer professional contacts, grounded in the CV. experience: up to 6 short lines "Role, Company (years)".
@@ -52,7 +53,7 @@ export const POST = handle(async (req: Request) => {
   let parsed;
   try {
     parsed = await openai().responses.parse({
-      model: AI.model, instructions: PROMPT, reasoning: { effort: 'none' }, store: false, max_output_tokens: 3000,
+      model: AI.model, instructions: PROMPT(LANG_NAME_EN[langFromReq(req)]), reasoning: { effort: 'none' }, store: false, max_output_tokens: 3000,
       input: [{ role: 'user', content: [
         { type: 'input_file', filename: 'cv.pdf', file_data: `data:application/pdf;base64,${buf.toString('base64')}` },
         { type: 'input_text', text: 'Extract the profile.' + (links.length ? ` Hyperlinks embedded in the PDF: ${links.join(' ')}` : '') },

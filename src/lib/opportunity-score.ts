@@ -10,7 +10,9 @@ export function baseScore(d: Dims) {
 }
 
 export type Source = { id: string; title: string; url: string | null };
-export type Gate = { key: string; passed: boolean; reason: string };
+export type GParams = Record<string, string | number>;
+/** `code` + `params` are the language-neutral form of `reason` (English fallback text): the UI translates from them. */
+export type Gate = { key: string; passed: boolean; reason: string; code?: string; params?: GParams };
 export type Channel = { kind: 'email' | 'whatsapp'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
 
 const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
@@ -62,24 +64,24 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
   const evIds = new Set(ev.map(e => e.id));
   const hook = ev.find(e => e.kind === 'professional_hook' && catalog.has(e.source_id));
   return [
-    { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => e.kind === 'identity' && catalog.has(e.source_id)), reason: 'Individual identity backed by a cited source' },
+    { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => e.kind === 'identity' && catalog.has(e.source_id)), reason: 'Individual identity backed by a cited source', code: 'identity' },
     where.kind === 'city'
-      ? { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)), reason: 'Documented link to the target city (not inferred from company HQ)' }
+      ? { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)), reason: 'Documented link to the target city (not inferred from company HQ)', code: 'city' }
       : where.kind === 'near'
-        ? { key: 'local', passed: c.city_supported && locCited(where.name), reason: `Documented link to ${where.name}, about ${where.km} km from ${area!.name} (distance computed from the town list, not from the source)` }
-        : { key: 'local', passed: false, reason: 'Location not matched to your search area' },
-    { key: 'professional_hook', passed: !!hook, reason: 'A specific professional fact with a cited source' },
-    { key: 'source_ids', passed: idsOk && evIds.size === ev.length, reason: 'All evidence/strategy source IDs exist in the real source catalog' },
-    { key: 'mutual', passed: c.strategy.value_we_offer.trim().length > 0 && c.strategy.value_for_user.trim().length > 0, reason: 'Value for both sides is stated' },
-    { key: 'eligible', passed: c.eligible, reason: c.eligible ? 'Evaluator marked eligible' : (c.rejection_reason ?? 'Evaluator marked not eligible') },
-    { key: 'no_contact_list', passed: !blocked, reason: blocked ? 'Identity is on the do-not-contact list' : 'Not on the do-not-contact list' },
+        ? { key: 'local', passed: c.city_supported && locCited(where.name), reason: `Documented link to ${where.name}, about ${where.km} km from ${area!.name} (distance computed from the town list, not from the source)`, code: 'near', params: { place: where.name, km: where.km, city: area!.name } }
+        : { key: 'local', passed: false, reason: 'Location not matched to your search area', code: 'unmatched' },
+    { key: 'professional_hook', passed: !!hook, reason: 'A specific professional fact with a cited source', code: 'hook' },
+    { key: 'source_ids', passed: idsOk && evIds.size === ev.length, reason: 'All evidence/strategy source IDs exist in the real source catalog', code: 'source_ids' },
+    { key: 'mutual', passed: c.strategy.value_we_offer.trim().length > 0 && c.strategy.value_for_user.trim().length > 0, reason: 'Value for both sides is stated', code: 'mutual' },
+    { key: 'eligible', passed: c.eligible, reason: c.eligible ? 'Evaluator marked eligible' : (c.rejection_reason ?? 'Evaluator marked not eligible'), code: c.eligible ? 'ok' : 'no', params: { reason: c.eligible ? '' : (c.rejection_reason ?? '') } },
+    { key: 'no_contact_list', passed: !blocked, reason: blocked ? 'Identity is on the do-not-contact list' : 'Not on the do-not-contact list', code: blocked ? 'blocked' : 'ok' },
   ];
 }
 
 export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
 export type Scored = {
   c: Cand; key: string; gates: Gate[]; channels: Channel[]; base: number;
-  decision: Decision; reason: string; place?: string | null; place_km?: number | null;
+  decision: Decision; reason: string; reason_code?: string; reason_params?: GParams; place?: string | null; place_km?: number | null;
 };
 
 export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null): Scored[] {
@@ -90,26 +92,26 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     const dup = seen.has(key); seen.add(key);
     const gates = professionalGates(c, catalog, blockedKeys.has(key), area);
     const where = placeOf(c, area);
-    gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run' });
+    gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run', code: dup ? 'dup' : 'unique' });
     const base = baseScore(c.dimensions);
     const thr: Gate[] = [
-      { key: 'threshold_goal', passed: c.dimensions.goal.value >= RING_MIN[3], reason: `Topic fit with your goal ${c.dimensions.goal.value}${ringOf(c.dimensions.goal.value) ? ` (${RING_LABEL[ringOf(c.dimensions.goal.value)!]})` : ''}; min ${RING_MIN[3]}` },
-      { key: 'threshold_base', passed: base >= 70, reason: `Overall score ${base} (min 70)` },
-      { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)` },
-      { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)` },
+      { key: 'threshold_goal', passed: c.dimensions.goal.value >= RING_MIN[3], reason: `Topic fit with your goal ${c.dimensions.goal.value}${ringOf(c.dimensions.goal.value) ? ` (${RING_LABEL[ringOf(c.dimensions.goal.value)!]})` : ''}; min ${RING_MIN[3]}`, code: 'v', params: { v: c.dimensions.goal.value, min: RING_MIN[3], ring: ringOf(c.dimensions.goal.value) ?? 0 } },
+      { key: 'threshold_base', passed: base >= 70, reason: `Overall score ${base} (min 70)`, code: 'v', params: { v: base, min: 70 } },
+      { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)`, code: 'v', params: { v: c.dimensions.evidence.value, min: 60 } },
+      { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)`, code: 'v', params: { v: c.dimensions.mutual.value, min: 60 } },
     ];
     const why: string[] = [];
     const channels = validChannels(c, catalog, why);
-    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, reason: channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : (why.length ? `Channel rejected: ${why.join('; ')}` : 'The model returned no professional email/WhatsApp with a source') };
+    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, code: channels.length ? 'ok' : why.length ? 'rejected' : 'none', params: { kinds: channels.map(x => x.kind).join(' + '), why: why.join('; ') }, reason: channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : (why.length ? `Channel rejected: ${why.join('; ')}` : 'The model returned no professional email/WhatsApp with a source') };
     const all = [...gates, ...thr, channelGate];
     const failedPro = gates.find(g => !g.passed);
     const failedThr = thr.find(g => !g.passed);
-    let decision: Decision; let reason: string;
-    if (failedPro) { decision = 'rejected'; reason = `Failed gate "${failedPro.key}": ${failedPro.reason}`; }
-    else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; }
-    else if (!channels.length) { decision = 'pending_contact'; reason = 'Passes all professional gates but no direct professional channel with a source was found'; }
-    else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; }
-    scored.push({ c, key, gates: all, channels, base, decision, reason, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
+    let decision: Decision; let reason: string; let rc = 'valid'; let rp: GParams = {};
+    if (failedPro) { decision = 'rejected'; reason = `Failed gate "${failedPro.key}": ${failedPro.reason}`; rc = 'failed_gate'; rp = { gate: failedPro.key }; }
+    else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; rc = 'below_threshold'; rp = { gate: failedThr.key }; }
+    else if (!channels.length) { decision = 'pending_contact'; reason = 'Passes all professional gates but no direct professional channel with a source was found'; rc = 'pending'; }
+    else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; rc = 'valid'; }
+    scored.push({ c, key, gates: all, channels, base, decision, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
   }
   rank(scored, batchSize);
   return scored;
@@ -123,8 +125,8 @@ export function rank(scored: Scored[], batchSize: number) {
   const top = Math.min(batchSize, 2); let n = 0;
   for (const s of valid) {
     const ring = ringOf(s.c.dimensions.goal.value) ?? 3;
-    if (ring <= 2 && n < top) { n++; s.decision = 'selected'; s.reason = `Selected #${n}: ${RING_LABEL[ring as 1 | 2]} (topic fit ${s.c.dimensions.goal.value}), score ${s.base}, direct channel with source`; }
-    else if (ring === 3) { s.decision = 'reserve'; s.reason = `Community connector (topic fit ${s.c.dimensions.goal.value}): useful for introductions, never recommended first`; }
-    else { s.decision = 'reserve'; s.reason = `Valid but outside the ${top}-slot cap (score ${s.base}); kept in reserve`; }
+    if (ring <= 2 && n < top) { n++; s.decision = 'selected'; s.reason = `Selected #${n}: ${RING_LABEL[ring as 1 | 2]} (topic fit ${s.c.dimensions.goal.value}), score ${s.base}, direct channel with source`; s.reason_code = 'selected'; s.reason_params = { n, ring, goal: s.c.dimensions.goal.value, base: s.base }; }
+    else if (ring === 3) { s.decision = 'reserve'; s.reason = `Community connector (topic fit ${s.c.dimensions.goal.value}): useful for introductions, never recommended first`; s.reason_code = 'connector'; s.reason_params = { goal: s.c.dimensions.goal.value }; }
+    else { s.decision = 'reserve'; s.reason = `Valid but outside the ${top}-slot cap (score ${s.base}); kept in reserve`; s.reason_code = 'cap'; s.reason_params = { top, base: s.base }; }
   }
 }

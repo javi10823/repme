@@ -1,32 +1,26 @@
 import type { DimensionKey, OpportunityView } from '@/types/ui';
+import { ringOf } from '@/lib/affinity';
+import type { T } from '@/i18n';
+import type { TKey } from '@/i18n/dict';
 
 export const firstName = (n: string) => n.trim().split(/\s+/)[0] ?? n;
 export const initials = (n: string) => n.trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase() ?? '').join('');
-export const DIMS: { key: DimensionKey; label: string; weight: number }[] = [
-  { key: 'goal', label: 'Fit with your goal', weight: 30 }, { key: 'mutual', label: 'Mutual value', weight: 25 },
-  { key: 'evidence', label: 'Evidence quality', weight: 20 }, { key: 'timing', label: 'Context and timing', weight: 15 },
-  { key: 'feasibility', label: 'Outreach feasibility', weight: 10 },
+export const DIMS: { key: DimensionKey; weight: number }[] = [
+  { key: 'goal', weight: 30 }, { key: 'mutual', weight: 25 }, { key: 'evidence', weight: 20 }, { key: 'timing', weight: 15 }, { key: 'feasibility', weight: 10 },
 ];
-export const GATE_LABEL: Record<string, string> = {
-  identity: 'Identity confirmed by a cited source', local: 'Documented connection to the city', professional_hook: 'Specific professional evidence',
-  source_ids: 'All cited sources are real', mutual: 'Mutual value stated', eligible: 'Evaluator found the person eligible',
-  no_contact_list: 'Not on the do-not-contact list', not_duplicate: 'Not a duplicate', threshold_base: 'Overall score at least 70',
-  threshold_evidence: 'Evidence at least 60', threshold_mutual: 'Mutual value at least 60', direct_channel: 'Direct professional contact channel',
-};
-export const KIND_LABEL: Record<string, string> = {
-  identity: 'I confirmed who they are', location: 'I found a local connection', professional_hook: 'I found professional activity', business_signal: 'I found a business signal',
-};
-export const decisionLabel = (o: OpportunityView) =>
-  o.skipped ? 'Skipped by you' : ({ selected: 'Recommended', reserve: 'Reserve', pending_contact: 'Pending contact details', rejected: 'Not recommended' } as const)[o.decision];
-import { RING_LABEL, ringOf } from '@/lib/affinity';
-/** Honest affinity label from the topic-fit score, e.g. "Close match · 95". Null when the score is not usable. */
-export const ringLabel = (o: OpportunityView): { ring: 1 | 2 | 3; text: string } | null => {
+/** Translated label helpers: always pass `t` from useT(). Unknown keys fall back to the raw key. */
+export const dimLabel = (t: T, k: DimensionKey) => t(`dim.${k}` as TKey);
+export const gateLabel = (t: T, k: string) => t(`gate.${k}` as TKey);
+export const kindLabel = (t: T, k: string) => t(`kind.${k}` as TKey);
+export const decisionLabel = (t: T, o: OpportunityView) => t(o.skipped ? 'decision.skipped' : (`decision.${o.decision}` as TKey));
+/** Honest affinity label from the topic-fit score, e.g. "Close match · fit 95". Null when the score is not usable. */
+export const ringLabel = (t: T, o: OpportunityView): { ring: 1 | 2 | 3; text: string } | null => {
   const g = o.dimensions?.goal?.value; const ring = ringOf(g);
-  return ring ? { ring, text: `${RING_LABEL[ring]} · fit ${g}` } : null;
+  return ring ? { ring, text: t('ring.label', { label: t(`ring.${ring}` as TKey), n: g as number }) } : null;
 };
-export const channelLabel = (o: OpportunityView) => {
+export const channelLabel = (t: T, o: OpportunityView) => {
   const k = o.recommended_channel ?? o.contact_channels[0]?.kind;
-  return k === 'email' ? 'Email' : k === 'whatsapp' ? 'WhatsApp' : 'No direct channel';
+  return k === 'email' ? t('channel.email') : k === 'whatsapp' ? t('channel.whatsapp') : t('channel.none');
 };
 export const words = (s: string | null | undefined) => (s?.trim() ? s.trim().split(/\s+/).length : 0);
 export const PLACEHOLDER = /\[[^\]]{1,40}\]|\{\{.*?\}\}|<[A-Za-z ]{2,30}>|\bXXX\b|lorem ipsum/i;
@@ -53,5 +47,5 @@ export function confetti(origin?: HTMLElement | null) {
 }
 
 /** Honest location label: the town and the distance WE computed (town centre to city centre), or null for people in the main city. */
-export const placeLabel = (o: OpportunityView, city?: string) =>
-  o.place && o.place_km != null ? `${o.place} · about ${o.place_km} km${city ? ` from ${city.split(',')[0].trim()}` : ' away'}` : null;
+export const placeLabel = (t: T, o: OpportunityView, city?: string) =>
+  o.place && o.place_km != null ? (city ? t('place.from', { place: o.place, km: o.place_km, city: city.split(',')[0].trim() }) : t('place.label', { place: o.place, km: o.place_km })) : null;

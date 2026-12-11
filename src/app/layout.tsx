@@ -1,7 +1,20 @@
 import './globals.css';
+import { cookies } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
-export const metadata: Metadata = { title: 'RepMe — your personal AI representative', description: 'RepMe finds connections worth making and prepares a source-backed first message. It never sends anything.' };
+import { DEFAULT_LOCALE, LANG_COOKIE, isLocale, type Locale } from '@/i18n/core';
+import { translate } from '@/i18n/translate';
+import { I18nProvider } from '@/i18n';
+
+async function currentLocale(): Promise<Locale> {
+  const v = (await cookies()).get(LANG_COOKIE)?.value;
+  return isLocale(v) ? v : DEFAULT_LOCALE;
+}
+export async function generateMetadata(): Promise<Metadata> {
+  const l = await currentLocale();
+  return { title: translate(l, 'meta.title'), description: translate(l, 'meta.description') };
+}
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#11382A' };
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await currentLocale();
+  return <html lang={locale}><body><I18nProvider locale={locale}>{children}</I18nProvider></body></html>;
 }
