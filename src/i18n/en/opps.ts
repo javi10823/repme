@@ -19,6 +19,7 @@ export const opps: Record<keyof typeof es, string> = {
   "opps.run.sources_one": "{count} source",
   "opps.run.sources_other": "{count} sources",
   "opps.run.fictitious": "fictitious scenario",
+  "opps.run.timeout": "The search is taking longer than usual. You can keep using the app and come back later: if it does not finish, it closes on its own.",
   "opps.run.incomplete": "This search did not complete cleanly{code}. What was saved is shown as is.",
   "opps.back": "Back",
   "opps.urls.label": "Try profiles you already know",

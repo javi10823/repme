@@ -93,9 +93,12 @@ export default function App() {
   // Poll the real run stage while a run is in flight (live only).
   useEffect(() => {
     if (!running || !live) return;
-    const t = setInterval(async () => { const d = await liveApi.getDashboard('networking'); if (d.ok && alive.current) { setDash(d.data); if (d.data.run?.status !== 'running') { setRunning(false); refreshMe(); } } }, 3000);
-    return () => clearInterval(t);
-  }, [running, live, refreshMe]);
+    const t0 = Date.now();
+    const iv = setInterval(async () => {
+      if (Date.now() - t0 > 8 * 60_000) { setRunning(false); setRunError(t('opps.run.timeout')); refreshMe(); return; }
+      const d = await liveApi.getDashboard('networking'); if (d.ok && alive.current) { setDash(d.data); if (d.data.run?.status !== 'running') { setRunning(false); refreshMe(); } } }, 3000);
+    return () => clearInterval(iv);
+  }, [running, live, refreshMe, t]);
 
   // The Admin entry only exists for the owner: leave the screen if the signed-in user is not one.
   useEffect(() => { if (screen === 'admin' && me && !me.is_owner) setScreen('opps'); }, [screen, me]);

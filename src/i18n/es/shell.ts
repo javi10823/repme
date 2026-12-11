@@ -44,5 +44,6 @@ export const shell = {
   "errors.NO_WEB_SOURCES": "La búsqueda web no devolvió fuentes.",
   "errors.EVALUATION_FAILED": "La evaluación falló o tardó demasiado.",
   "errors.EVALUATION_INVALID": "El resultado de la evaluación estaba incompleto.",
+  "errors.STALE_RUN": "La búsqueda tardó demasiado y se cerró. No se descontó de tu cuota si fue hoy.",
   "errors.PERSIST_FAILED": "No se pudieron guardar los resultados."
 } as const;

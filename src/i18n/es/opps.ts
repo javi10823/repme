@@ -19,6 +19,7 @@ export const opps = {
   "opps.run.sources_one": "{count} fuente",
   "opps.run.sources_other": "{count} fuentes",
   "opps.run.fictitious": "escenario ficticio",
+  "opps.run.timeout": "La búsqueda está tardando más de lo normal. Puedes seguir usando la app y volver más tarde: si no termina, se cierra sola.",
   "opps.run.incomplete": "Esta búsqueda no terminó correctamente{code}. Se muestra lo que se guardó, tal cual.",
   "opps.back": "Volver",
   "opps.urls.label": "Prueba con perfiles que ya conoces",

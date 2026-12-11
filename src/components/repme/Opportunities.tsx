@@ -255,7 +255,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
       {run && (
         <>
           {inFlight && <RunBand stage={runStage} startedAt={dash?.run?.status === 'running' ? dash.run.started_at : null} />}
-          {run.status !== 'completed' && run.status !== 'running' && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('opps.run.incomplete', { code: run.error_code ? ` (${run.error_code})` : '' })}</p>}
+          {run.status !== 'completed' && run.status !== 'running' && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('opps.run.incomplete', { code: run.error_code ? `: ${errText(t, run.error_code, run.error_code)}` : '' })}</p>}
           <div className="mt-4 grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
             <div className={`min-w-0 space-y-4 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-1 ${mobileOpen ? 'hidden' : ''}`}>
               {(queue.length > 0 || nOthers > 0) && (

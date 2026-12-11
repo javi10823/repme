@@ -44,5 +44,6 @@ export const shell: Record<keyof typeof es, string> = {
   "errors.NO_WEB_SOURCES": "Web search returned no sources",
   "errors.EVALUATION_FAILED": "Evaluation call failed or timed out",
   "errors.EVALUATION_INVALID": "Evaluation output was incomplete",
+  "errors.STALE_RUN": "The search took too long and was closed. It was not counted against your quota if it ran today.",
   "errors.PERSIST_FAILED": "Could not save the results."
 };

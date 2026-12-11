@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { ringOf } from '@/lib/affinity';
+import { sweepStaleRuns } from '@/lib/maintenance';
 
 export const runtime = 'nodejs';
 
@@ -12,6 +13,7 @@ export const GET = handle(async (req: Request) => {
   const mode = new URL(req.url).searchParams.get('mode') ?? 'networking';
   if (mode !== 'networking') throw new ApiError(409, 'FEATURE_NOT_ENABLED', 'Only networking is enabled in V1');
   const db = admin();
+  await sweepStaleRuns(user.id); // a search whose function died would otherwise stay 'running' forever
   const { data: run } = await db.from('repme_runs').select('*').eq('user_id', user.id).eq('mode', mode).order('started_at', { ascending: false }).limit(1).maybeSingle();
   let opps: any[] = [];
   if (run) {
