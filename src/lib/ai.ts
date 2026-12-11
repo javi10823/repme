@@ -36,9 +36,15 @@ export const BatchSchema = z.object({
       desired_outcome: z.string(), next_action: z.string(), source_ids: z.array(z.string()),
       opening_evidence_id: z.string().nullable(), profile_basis: z.string().nullable(), channel_reason: z.string().nullable(),
     }),
-    subject: z.string().nullable(), body: z.string().nullable(),
+    subject: z.string().nullable(), greeting: z.string().nullable(), paragraphs: z.array(z.string()),
   })),
   summary: z.string(),
 });
 export type Batch = z.infer<typeof BatchSchema>;
-export type Cand = Batch['candidates'][number];
+type RawCand = Batch['candidates'][number];
+/** A candidate with its draft joined into one `body` (greeting + paragraphs, blank line between). The model never writes the closing or signature. */
+export type Cand = RawCand & { body: string | null };
+export const withBody = (c: RawCand): Cand => {
+  const parts = [c.greeting?.trim(), ...c.paragraphs.slice(0, 3).map(p => p.trim())].filter((x): x is string => !!x);
+  return { ...c, body: parts.length ? parts.join('\n\n') : null };
+};

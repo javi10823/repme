@@ -2,7 +2,7 @@ import 'server-only';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { admin } from './supabase-server';
 import { ApiError } from './env.server';
-import { AI, BatchSchema, openai, type Cand } from './ai';
+import { AI, BatchSchema, openai, withBody, type Cand } from './ai';
 import { evalPromptFor, researchPrompt, type Area } from './prompts';
 import { decide, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
@@ -84,7 +84,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const norm = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(norm)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
-  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area), catMap, inTok, outTok, tResearchMs, tEvalMs, label: `ring${ring}${enrich ? '+enrich' : ''}` };
 }
 
