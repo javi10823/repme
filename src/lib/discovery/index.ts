@@ -18,14 +18,14 @@ export function prefilter(leads: Lead[], q: Pick<DiscoveryQuery, 'excludeNames' 
   return out;
 }
 
-export async function runDiscovery(sources: DiscoverySource[], q: DiscoveryQuery, json: JsonFetcher, opts: { budgetMs?: number; maxRequests?: number; signal?: AbortSignal } = {}): Promise<{ leads: Lead[]; stats: SourceStats[] }> {
+export async function runDiscovery(sources: DiscoverySource[], q: DiscoveryQuery, json: JsonFetcher, opts: { budgetMs?: number; maxRequests?: number; signal?: AbortSignal; cache?: import('./types').Cache } = {}): Promise<{ leads: Lead[]; stats: SourceStats[] }> {
   const budgetMs = opts.budgetMs ?? DISCOVERY_BUDGET_MS;
   const settled = await Promise.all(sources.map(async s => {
     const t0 = Date.now();
     try {
       const timer = AbortSignal.timeout(budgetMs);
       const r = await Promise.race([
-        s.discover(q, { json, signal: opts.signal ? AbortSignal.any([opts.signal, timer]) : timer, budgetMs, maxRequests: opts.maxRequests ?? 25 }),
+        s.discover(q, { json, signal: opts.signal ? AbortSignal.any([opts.signal, timer]) : timer, budgetMs, maxRequests: opts.maxRequests ?? 25, cache: opts.cache }),
         new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), budgetMs + 500)),
       ]);
       return { id: s.id, leads: r.leads, requests: r.requests, ms: Date.now() - t0, error: r.error ?? null, truncated: !!r.truncated };

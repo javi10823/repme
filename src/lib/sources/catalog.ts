@@ -22,7 +22,7 @@ export const SOURCES: SourceDef[] = [
   { id: 'github', kind: 'discovery', paid: false, env: 'GITHUB_TOKEN', base: 'active', follows: 'discovery_mode', terms: 'GitHub AUP: its data is never used to send unsolicited email; the contact comes from the person\'s own site' },
   { id: 'news_local', kind: 'discovery', paid: false, base: 'planned', terms: 'Public feeds and articles of local media, robots.txt respected' },
   { id: 'directories', kind: 'discovery', paid: false, base: 'planned', terms: 'Public institutional directories, reviewed site by site' },
-  { id: 'overpass', kind: 'discovery', paid: false, base: 'planned', terms: 'OpenStreetMap Overpass, ODbL attribution' },
+  { id: 'overpass', kind: 'discovery', paid: false, base: 'active', follows: 'discovery_mode', terms: 'OpenStreetMap Overpass, ODbL attribution' },
   { id: 'wikidata', kind: 'discovery', paid: false, base: 'planned', terms: 'Wikidata Query Service, CC0' },
   { id: 'openalex', kind: 'discovery', paid: false, env: 'OPENALEX_API_KEY', base: 'planned', terms: 'OpenAlex free key; academics by institution city' },
   { id: 'brave', kind: 'search', paid: true, env: 'BRAVE_API_KEY', base: 'planned', terms: 'Brave Search API; results are not stored, only pages the reader confirmed' },

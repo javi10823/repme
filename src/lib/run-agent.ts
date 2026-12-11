@@ -20,7 +20,8 @@ import type { Locale } from '@/i18n/core';
 import { normName, cleanName } from './norm';
 import { enrichUrls, maxWebCallsFor, webSearchTool } from './run-plan';
 import { isDevFixtures } from './dev-fixtures';
-import { expandArea } from './geo';
+import { cityCenter, expandArea, weeklyCache } from './geo';
+import { orgTeamSource } from './discovery/orgs';
 import { githubSource, topicsOf } from './discovery/github';
 import { runDiscovery, toSeeds, type SourceStats } from './discovery';
 import { discoveryJson } from './discovery/fetch';
@@ -180,7 +181,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const pi0 = (profile.professional_identity ?? {}) as Record<string, unknown>;
       const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
       const topics = topicsOf({ specialties: strs(pi0.specialties), skills: strs(pi0.skills), headline: typeof pi0.headline === 'string' ? pi0.headline : null, goal: neutralizeGoal(String(profile.goal ?? ''), cityName).text.split(ZONE_TOKEN).join(' ') }, 3);
-      if (topics.length) discP = runDiscovery([githubSource()], { city: cityName, country: null, topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, now: Date.now() }, discoveryJson(), { signal: deadline }).catch(() => null);
+      const center = await cityCenter(String(profile.city ?? '')).catch(() => null);
+      const pageFn = createFetcher();
+      if (topics.length) discP = runDiscovery([githubSource(), orgTeamSource(async (u, sg) => { const r = await pageFn(u, sg); return r.ok ? { ok: true as const, html: r.html, url: r.url } : { ok: false as const }; })], { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
     }
     const esc: { from: { sat: number; returned: number; dropped: number } | null } = { from: null };
     const w1: { sat: number | null; nv: number | null } = { sat: null, nv: null };

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { cityIs, githubSource, toLead, topicsOf } from '../src/lib/discovery/github';
 import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
 import { pickUrls } from '../src/lib/page-reader';
+import { orgsFromOverpass, extractTeam, looksLikePersonName } from '../src/lib/discovery/team';
+import { orgTeamSource } from '../src/lib/discovery/orgs';
 import type { JsonFetcher } from '../src/lib/discovery/types';
 
 let passed = 0;
@@ -37,6 +39,34 @@ await test('pickUrls: a site declared on the person\'s own profile is read as th
   const t = { key: 'k', name: 'Ana Pérez Gómez', profileUrl: 'https://github.com/anaperez', urls: ['https://github.com/anaperez'] };
   assert.deepEqual(pickUrls(t).map(x => x.url), []);
   const d = pickUrls({ ...t, declared: ['https://acmelabs.example/'] }); assert.equal(d.length, 1); assert.equal(d[0].own, true);
+});
+await test('orgsFromOverpass: needs name and a real website, drops social hosts and duplicates, forces https', () => {
+  const o = orgsFromOverpass({ elements: [{ tags: { name: 'Acme Labs', website: 'http://www.acme.example/' } }, { tags: { name: 'Acme again', website: 'https://acme.example/x' } }, { tags: { name: 'Fb', website: 'https://facebook.com/acme' } }, { tags: { name: 'NoSite' } }, { tags: { website: 'x.example' } }] });
+  assert.deepEqual(o.map(x => x.host), ['acme.example']); assert.ok(o[0].website.startsWith('https://'));
+});
+await test('looksLikePersonName: people yes, roles and companies no', () => {
+  for (const ok of ['Ana Pérez', 'Juan Carlos De Castro', 'María del Carmen Sosa']) assert.ok(looksLikePersonName(ok), ok);
+  for (const no of ['Acme Labs', 'Chief Executive Officer', 'Nuestro Equipo', 'ana pérez', 'Ana', 'Contacto 2024', 'Tech Group SA']) assert.ok(!looksLikePersonName(no), no);
+});
+await test('extractTeam: JSON-LD, "Name — Role" and name-then-role lines; ignores nav text and duplicates', () => {
+  const html = `<script type="application/ld+json">{"@type":"Person","name":"Ana Pérez","jobTitle":"CTO"}</script><nav>Inicio Nosotros Contacto</nav>
+    <div><h3>Beto Díaz — Founder & CEO</h3></div><div><h4>Carla Ruiz</h4><p>Directora de ingeniería</p></div><p>Ana Pérez</p><p>CTO</p><h2>Nuestro Equipo</h2>`;
+  const t = extractTeam(html); assert.deepEqual(t.map(x => x.name), ['Ana Pérez', 'Beto Díaz', 'Carla Ruiz']); assert.equal(t[1].role, 'Founder & CEO');
+});
+await test('orgTeamSource: reads a team page of each org, turns people into leads with the page as evidence, uses the cache and never calls a network by itself', async () => {
+  const store = new Map<string, unknown>(); const cache = { get: async <T,>(k: string) => (store.get(k) as T) ?? null, set: async (k: string, v: unknown) => { store.set(k, v); } };
+  const calls: string[] = [];
+  const json: JsonFetcher = async url => { calls.push(url); return { elements: [{ tags: { name: 'Acme Labs', office: 'it', website: 'https://acme.example/' } }] }; };
+  const pages: Record<string, string> = {
+    'https://acme.example/': '<a href="/equipo">Nuestro equipo</a>',
+    'https://acme.example/equipo': '<h3>Carla Ruiz</h3><p>Directora de ingeniería</p>',
+  };
+  const page = async (u: string) => (pages[u] ? { ok: true as const, html: pages[u], url: u } : { ok: false as const });
+  const run = () => orgTeamSource(page).discover({ ...q, center: { lat: -32.9, lon: -60.6 }, radiusKm: 20, excludeNames: new Set(), excludeKeys: new Set() }, { json, budgetMs: 8000, maxRequests: 20, cache });
+  const r = await run(); assert.equal(r.leads.length, 1); assert.equal(r.leads[0].name, 'Carla Ruiz'); assert.equal(r.leads[0].evidence[0].url, 'https://acme.example/equipo'); assert.equal(r.leads[0].org, 'Acme Labs');
+  await run(); assert.equal(calls.length, 1); // second run: organizations come from the cache
+  const none = await orgTeamSource(page).discover({ ...q, excludeNames: new Set(), excludeKeys: new Set() }, { json, budgetMs: 1000, maxRequests: 5 }); assert.deepEqual(none.leads, []);
+  const down = await orgTeamSource(page).discover({ ...q, center: { lat: 1, lon: 1 }, excludeNames: new Set(), excludeKeys: new Set() }, { json: async () => null, budgetMs: 1000, maxRequests: 5 }); assert.equal(down.error, 'overpass_unavailable');
 });
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);
