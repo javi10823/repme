@@ -49,7 +49,7 @@ function buildCatalog(resp: any): Source[] {
   return [...seen.values()];
 }
 
-type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number; tResearchMs: number; tEvalMs: number; label: string };
+type Pass = { funnel?: { sources: number; returned: number; dropped_name: number; dropped_identity: number; kept: number }; catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number; tResearchMs: number; tEvalMs: number; label: string };
 
 const msgStyleOf = (profile: Profile) => messageStyle(`${profile.city ?? ''} ${(profile.geo as { label?: string } | null)?.label ?? ''}`, (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en');
 const signatureOf = (profile: Profile) => signatureFor(profile as never);
@@ -103,8 +103,10 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const catMap = new Map(catalog.map(s => [s.id, s]));
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(normName)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
-  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) return false; if (seen.has(identityKey(c, catMap))) return false; /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label };
+  const funnel = { sources: catalog.length, returned: batch.candidates.length, dropped_name: 0, dropped_identity: 0, kept: 0 };
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
+  funnel.kept = cands.length;
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
@@ -130,11 +132,11 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const { data: hist } = await admin().from('repme_opportunities').select('identity_key').eq('user_id', uid).in('decision', ['selected', 'reserve', 'pending_contact']).order('created_at', { ascending: false }).limit(300);
     const seen = new Set((hist ?? []).map(r => String(r.identity_key ?? '')).filter(k => k.includes('/') || k.includes('.'))); // URL-based keys only: name|org keys are covered by the name exclusion
     const [{ data: prev }, { data: recent }] = await Promise.all([
-      admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(40),
+      admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(150),
       admin().from('repme_opportunities').select('full_name,decision,reason_params').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
     ]);
     const seenRecent = (recent ?? []).filter(r => !(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')).map(r => String(r.full_name));
-    const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 30), ...seenRecent.slice(0, 20)])].slice(0, 45);
+    const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 120), ...seenRecent.slice(0, 30)])].slice(0, 140);
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
     type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; pagesOk?: boolean; photo?: string | null; signals?: Signal[] };
@@ -164,8 +166,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (nm) { nm.decision = 'selected'; nm.reason = `Medium affinity (best effort): ${nm.reason}`; nm.reason_code = 'best_effort'; nm.reason_params = { ...(nm.reason_params ?? {}), base: nm.base }; }
     };
 
-    const timings: ({ label: string; research_ms: number; eval_ms: number; at_ms: number } & Partial<Record<'read_ms' | 'pages' | 'pages_ok' | 'found' | 'people' | 'blocked', number>>)[] = [];
-    const log = (p: Pass) => { timings.push({ label: p.label, research_ms: p.tResearchMs, eval_ms: p.tEvalMs, at_ms: elapsed() }); console.log(`[run ${runId.slice(0, 8)}] ${p.label} research=${p.tResearchMs}ms eval=${p.tEvalMs}ms done@${elapsed()}ms`); };
+    const timings: ({ label: string; research_ms: number; eval_ms: number; at_ms: number; funnel?: Pass['funnel'] } & Partial<Record<'read_ms' | 'pages' | 'pages_ok' | 'found' | 'people' | 'blocked', number>>)[] = [];
+    const log = (p: Pass) => { timings.push({ label: p.label, research_ms: p.tResearchMs, eval_ms: p.tEvalMs, at_ms: elapsed(), funnel: p.funnel }); console.log(`[run ${runId.slice(0, 8)}] ${p.label} research=${p.tResearchMs}ms eval=${p.tEvalMs}ms done@${elapsed()}ms funnel=${JSON.stringify(p.funnel ?? {})}`); };
     const take = (p: Pass, viaProvided: boolean) => { log(p); ingest(p, viaProvided); };
 
     // Page reader: reads the public pages of each person (own site, org contact/team page) to find the channel THEY published.
