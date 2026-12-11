@@ -52,7 +52,7 @@ function Stage({ children }: { children: React.ReactNode }) {
     const fit = () => { const k = Math.min(1, el.clientWidth / W); if (inner.current) inner.current.style.transform = `scale(${k})`; el.style.height = `${H * k}px`; };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
   }, []);
-  return <div ref={box} className="mx-auto w-full" style={{ maxWidth: W, height: H }}>
+  return <div ref={box} className="mx-auto w-full min-w-0" style={{ maxWidth: W, height: H }}>
     <div ref={inner} className="relative origin-top-left overflow-hidden rounded-[40px]" style={{ width: W, height: H }}>{children}</div>
   </div>;
 }
@@ -129,7 +129,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </div>
         </div>
 
-        <div className="lp-up mx-auto w-full" style={delay(2)} aria-hidden>
+        <div className="lp-up mx-auto w-full min-w-0" style={delay(2)} aria-hidden>
           <Stage>
             {[0, 1.7].map(d => <span key={d} className="lp-ring absolute left-1/2 top-1/2 rounded-full border border-emerald-300/50" style={{ width: 170, height: 170, margin: '-85px 0 0 -85px', animationDelay: `${d}s` }} />)}
             <Bot />
