@@ -28,7 +28,7 @@ function buildCatalog(resp: any): Source[] {
   return [...seen.values()];
 }
 
-type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number };
+type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number; tResearchMs: number; tEvalMs: number; label: string };
 
 const areaOf = (profile: Profile): Area | null => {
   const g = profile.geo as { name?: string; label?: string; radius_km?: number; nearby?: Area['nearby'] } | null | undefined;
@@ -43,7 +43,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
     `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
-  let research;
+  let research; const tR0 = Date.now();
   try {
     research = await openai().responses.create({
       model: AI.model, instructions: researchPrompt(ring, area), input,
@@ -52,6 +52,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
       max_output_tokens: AI.researchMaxTokens,
     } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
   } catch { throw new ApiError(502, 'RESEARCH_FAILED', 'Research call failed or timed out'); }
+  const tResearchMs = Date.now() - tR0;
   const catalog = buildCatalog(research);
   const ranWeb = (research.output ?? []).some((o: any) => o.type === 'web_search_call');
   let inTok = research.usage?.input_tokens ?? 0, outTok = research.usage?.output_tokens ?? 0;
@@ -62,13 +63,14 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
     `<source_catalog>\n${JSON.stringify(catalog.map(s => ({ id: s.id, title: s.title, url: s.url })))}\n</source_catalog>\n` +
     `<research untrusted="true">\n${research.output_text}\n</research>\n` +
     `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo 3 candidatos.`;
-  let parsed;
+  let parsed; const tE0 = Date.now();
   try {
     parsed = await openai().responses.parse({
       model: AI.model, instructions: evalPromptFor(area), input: evalInput, reasoning: { effort: 'none' }, store: false,
       max_output_tokens: AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
     } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
   } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
+  const tEvalMs = Date.now() - tE0;
   inTok += parsed.usage?.input_tokens ?? 0; outTok += parsed.usage?.output_tokens ?? 0;
   const batch = parsed.output_parsed as import('./ai').Batch | null;
   if (!batch || parsed.status === 'incomplete') throw new ApiError(502, 'EVALUATION_INVALID', 'Evaluation output was incomplete');
@@ -78,7 +80,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const ex = new Set(exclude.map(norm));
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area), catMap, inTok, outTok };
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area), catMap, inTok, outTok, tResearchMs, tEvalMs, label: `ring${ring}${enrich ? '+enrich' : ''}` };
 }
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
@@ -118,31 +120,39 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     };
     const nSel = () => items.filter(x => x.decision === 'selected').length;
 
-    // Circle 1: people whose core work is the user's goal topic.
-    const p1 = await analyze(profile, provided, deadline, false, stage, blocked, provided.length ? [] : prior, 1);
-    excerpt = p1.research; ingest(p1, provided.length > 0); merge();
+    const timings: { label: string; research_ms: number; eval_ms: number; at_ms: number }[] = [];
+    const log = (p: Pass) => { timings.push({ label: p.label, research_ms: p.tResearchMs, eval_ms: p.tEvalMs, at_ms: elapsed() }); console.log(`[run ${runId.slice(0, 8)}] ${p.label} research=${p.tResearchMs}ms eval=${p.tEvalMs}ms done@${elapsed()}ms`); };
+    const take = (p: Pass, viaProvided: boolean) => { log(p); ingest(p, viaProvided); };
 
-    if (provided.length === 0) {
-      const names = () => [...prior, ...items.map(x => x.c.full_name)];
-      // Circle 2 (adjacent people), in parallel with contact enrichment for close matches that had no channel.
-      if (nSel() < batch && elapsed() < 70_000 && !deadline.aborted) {
+    // Wave 1, concurrent from t=0: circle 1 (core topic) and circle 2 (adjacent people). Merged afterwards; one row per person.
+    if (provided.length > 0) {
+      const p1 = await analyze(profile, provided, deadline, false, stage, blocked, [], 1);
+      excerpt = p1.research; take(p1, true); merge();
+    } else {
+      const wave1 = await Promise.allSettled([
+        analyze(profile, [], deadline, false, stage, blocked, prior, 1),
+        analyze(profile, [], deadline, false, stage, blocked, prior, 2),
+      ]);
+      const ok = wave1.filter((r): r is PromiseFulfilledResult<Pass> => r.status === 'fulfilled');
+      if (!ok.length) throw (wave1[0] as PromiseRejectedResult).reason;
+      excerpt = ok[0].value.research; ok.forEach(r => take(r.value, false)); merge();
+
+      // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
+      if (nSel() === 0 && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
+        const names = [...prior, ...items.map(x => x.c.full_name)];
         const urls = items.filter(x => x.decision === 'pending_contact' && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
           .map(x => x.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
-        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names(), 2).then(p => [p, false] as [Pass, boolean])];
+        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3).then(p => [p, false] as [Pass, boolean])];
         if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1).then(p => [p, true] as [Pass, boolean]));
-        for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') ingest(r.value[0], r.value[1]);
+        for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
         merge();
       }
-      // Circle 3 (community connectors): only if still short and there is time.
-      if (nSel() === 0 && elapsed() < 90_000 && !deadline.aborted) { // circle 3 only when nobody is recommendable yet: keeps latency down
-        await stage('research');
-        try { ingest(await analyze(profile, [], deadline, false, stage, blocked, names(), 3), false); merge(); } catch { /* keep what we have */ }
-      }
     }
+    console.log(`[run ${runId.slice(0, 8)}] total=${elapsed()}ms people=${items.length} selected=${nSel()}`);
 
     const uniqCat = [...new Map(catalogs.map(c => [c.url ?? c.id, c])).values()];
-    await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000) } }).eq('id', runId).eq('user_id', uid);
+    await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings } }).eq('id', runId).eq('user_id', uid);
     // Keep the list focused: best decisions first, then affinity ring, then score; at most 6 people per search.
     const dOrder: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
     items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base).slice(0, 6);

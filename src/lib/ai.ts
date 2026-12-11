@@ -5,9 +5,9 @@ import { env } from './env.server';
 
 export const AI = {
   model: 'gpt-5.4-mini-2026-03-17',
-  researchTimeoutMs: 50_000, decisionTimeoutMs: 30_000, runDeadlineMs: 170_000,
+  researchTimeoutMs: 50_000, decisionTimeoutMs: 30_000, runDeadlineMs: 90_000,
   maxWebToolCalls: 5, maxResearchCandidates: 3, maxSelected: 2,
-  researchMaxTokens: 4200, decisionMaxTokens: 4500,
+  researchMaxTokens: 2400, decisionMaxTokens: 3800,
 } as const;
 
 let _c: OpenAI | null = null;
