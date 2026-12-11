@@ -23,6 +23,7 @@ import { InviteGate } from './InviteGate';
 import { Onboarding } from './Onboarding';
 import { LangSwitch } from './LangSwitch';
 import { Landing } from './Landing';
+import { ContentSkeleton, ShellSkeleton } from './Skeleton';
 import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
 
@@ -120,16 +121,18 @@ export default function App() {
     // Owner only: the API refuses everyone else (FORBIDDEN); hiding the entry is just UI.
     ...(live && me?.is_owner ? [['admin', t('admin.nav'), ShieldCheck]] as const : [])] as const;
   const prof = profile; // never show the fictional demo profile while a real profile is loading
-  const content = session === undefined ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
+  const content = session === undefined ? <ContentSkeleton />
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
-    : !profile ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
+    : !profile ? <ContentSkeleton />
     : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />
     : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
         onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} />;
+
+  if (session === undefined) return <ShellSkeleton />;
 
   // Password recovery link: choose a new password first, then continue into the app.
   if (recovery && session) return <div className="mx-auto min-h-dvh max-w-md p-4 pt-10"><ResetPassword onDone={() => { setRecovery(false); window.history.replaceState(null, '', window.location.pathname + window.location.search); }} /></div>;
@@ -145,9 +148,8 @@ export default function App() {
 
   // Signed in: the private beta gates everything else.
   if (session) {
-    if (!me) return <div className="mx-auto min-h-dvh max-w-md p-4 pt-10" aria-live="polite">{meErr
-      ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{meErr}<div className="mt-2"><Btn onClick={() => { setMeErr(null); refreshMe(); }}>{t('shell.retry')}</Btn></div></div>
-      : <p className="text-[14px] text-ink2">{t('shell.loading')}</p>}</div>;
+    if (!me && !meErr) return <ShellSkeleton />;
+    if (!me) return <div className="mx-auto min-h-dvh max-w-md p-4 pt-10" aria-live="polite"><div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{meErr}<div className="mt-2"><Btn onClick={() => { setMeErr(null); refreshMe(); }}>{t('shell.retry')}</Btn></div></div></div>;
     if (me.plan === 'waitlist') return <InviteGate api={liveApi} email={me.email} onRedeemed={() => { refreshMe(); load(); }} />;
     if (!me.onboarded) return <Onboarding api={liveApi} me={me} profile={profile} onDone={async opts => { await Promise.all([refreshMe(), load()]); setScreen('opps'); if (opts?.startSearch) find(); }} />;
   }

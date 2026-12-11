@@ -232,6 +232,15 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
     setAsk(false); onUpdated(r.data);
     showToast(t('cp.sent.toast', { name, date: fmtDate(followUpDate(r.data.next_action_at)) }));
   });
+  /** Always-available "I already sent it": approves the current draft if needed, then marks it as contacted. */
+  const alreadySent = () => run('sent', async () => {
+    const cur = await ensureApproved();
+    if (!cur) return;
+    const r = await api.setStatus({ id: o.id, status: 'contacted', expected_version: cur.draft_version });
+    if (!r.ok) return fail(r.code, r.message);
+    setAsk(false); onUpdated(r.data);
+    showToast(t('cp.sent.toast', { name, date: fmtDate(followUpDate(r.data.next_action_at)) }));
+  });
   const showToast = useCallback((text: string) => {
     setToast(text); clearTimers();
     timers.current.push(window.setTimeout(() => { setToast(null); onNext?.(); }, TOAST_MS));
@@ -375,6 +384,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
           {action!.external && <><span aria-hidden>↗</span><span className="sr-only"> {t('cp.newTab')}</span></>}
         </button>
         {action!.id !== 'copy' && action!.id !== 'copy_phone' && <button type="button" onClick={copyOnly} disabled={blocked} className={textBtnCls}>{busy === 'copy' ? <Spinner /> : <Copy size={15} aria-hidden />} {t('cp.act.copy')}</button>}
+        <button type="button" onClick={alreadySent} disabled={!!busy || blocked} className={textBtnCls}>{busy === 'sent' ? <Spinner /> : <Check size={15} aria-hidden />} {t('cp.sent.already')}</button>
         <button type="button" onClick={skip} disabled={!!busy} className={`${textBtnCls} text-ink2`}>{busy === 'skip' ? <Spinner /> : null} {t('cp.act.skip')}</button>
       </div>
       <p className="text-[12px] text-ink2">{t('cp.neverSends')}</p>

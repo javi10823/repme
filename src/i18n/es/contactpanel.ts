@@ -88,6 +88,7 @@ export const contactpanel = {
   "cp.send.confirm": "Enviar ahora",
   "cp.send.sending": "Enviando…",
   "cp.sent.ask": "¿Le enviaste el mensaje a {name}?",
+  "cp.sent.already": "Ya lo envié",
   "cp.sent.yes": "Sí, marcar enviado",
   "cp.sent.no": "Todavía no",
   "cp.sent.toast": "{name} marcado como enviado · seguimiento el {date}",

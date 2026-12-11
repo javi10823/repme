@@ -88,6 +88,7 @@ export const contactpanel: Record<keyof typeof es, string> = {
   "cp.send.confirm": "Send now",
   "cp.send.sending": "Sending…",
   "cp.sent.ask": "Did you send it to {name}?",
+  "cp.sent.already": "I already sent it",
   "cp.sent.yes": "Yes, mark as sent",
   "cp.sent.no": "Not yet",
   "cp.sent.toast": "{name} marked as sent · follow-up on {date}",
