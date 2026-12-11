@@ -78,7 +78,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   await onStage('strategy');
   const catMap = new Map(catalog.map(s => [s.id, s]));
   const norm = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
-  const ex = new Set(exclude.map(norm));
+  const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(norm)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area), catMap, inTok, outTok, tResearchMs, tEvalMs, label: `ring${ring}${enrich ? '+enrich' : ''}` };
