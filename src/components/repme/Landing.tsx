@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LangSwitch } from './LangSwitch';
 import { useT } from '@/i18n';
 import { ArrowRight, BadgeCheck, FileText, Search, ShieldCheck, Sparkles } from 'lucide-react';
@@ -105,6 +105,66 @@ const STEPS = [
   { I: BadgeCheck, k: 'auth.landing.step3' },
 ] as const;
 
+type Hot = 1 | 2 | 3 | null;
+const CIRCLES = [
+  { n: 1, size: 39, cls: 'lp-o1', dot: 'bg-emerald-300', num: 'border-emerald-300 text-emerald-300', tag: 'bg-emerald-300/15 text-emerald-200', glow: '#6ee7b7', dotPx: 16, angles: [20, 140, 255] },
+  { n: 2, size: 68.5, cls: 'lp-o2', dot: 'bg-cyan-300', num: 'border-cyan-300 text-cyan-300', tag: 'bg-cyan-300/15 text-cyan-200', glow: '#67e8f9', dotPx: 14, angles: [60, 150, 230, 320] },
+  { n: 3, size: 96.3, cls: 'lp-o3', dot: 'bg-amber-200/90', num: 'border-amber-200 text-amber-200', tag: 'bg-amber-200/15 text-amber-200', glow: '#fde68a', dotPx: 12, angles: [10, 100, 175, 265, 330] },
+] as const;
+
+function Circles() {
+  const t = useT();
+  const [hot, setHot] = useState<Hot>(null);
+  return (
+    <section className="relative z-10 mx-auto max-w-6xl px-5 pb-20 pt-6">
+      <div className="grid items-center gap-12 lg:grid-cols-2">
+        <div className="min-w-0">
+          <span className="lp-up inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[12px] font-semibold text-emerald-200">{t('auth.circles.badge')}</span>
+          <h2 className="lp-up mt-4 text-[32px] font-extrabold leading-[1.08] tracking-tight sm:text-[44px]" style={delay(1)}>{t('auth.circles.title.l1')} <span className="text-emerald-300">{t('auth.circles.title.grad')}</span></h2>
+          <p className="lp-up mt-4 max-w-xl text-[16px] leading-relaxed text-white/70 sm:text-[17px]" style={delay(2)}>{t('auth.circles.lead')}</p>
+          <div className="mt-7 flex flex-col gap-3">
+            {CIRCLES.map((c, i) => (
+              <div key={c.n} className="lp-row lp-up flex items-start gap-4 rounded-[22px] border border-white/10 bg-white/[.04] p-4" style={delay(3 + i)}
+                onMouseEnter={() => setHot(c.n)} onMouseLeave={() => setHot(null)}>
+                <div className={`flex h-11 w-11 flex-none items-center justify-center rounded-full border-2 text-[16px] font-bold ${c.num}`}>{c.n}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h3 className="text-[18px] font-bold">{t(`auth.circles.r${c.n}.name` as const)}</h3><span className="text-[12px] font-semibold text-white/60">{t(`auth.circles.r${c.n}.range` as const)}</span></div>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-white/70">{t(`auth.circles.r${c.n}.desc` as const)}</p>
+                  <span className={`mt-2 inline-block rounded-full px-3 py-0.5 text-[11.5px] font-bold ${c.tag}`}>{t(`auth.circles.r${c.n}.tag` as const)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="lp-up mt-4 text-[13px] text-white/60" style={delay(6)}>{t('auth.circles.foot')}</p>
+        </div>
+
+        <div className="lp-up mx-auto w-full min-w-0 max-w-[540px]" style={delay(2)}>
+          <div role="img" aria-label={t('auth.circles.aria')} className="relative aspect-square w-full">
+            {[...CIRCLES].reverse().map(c => (
+              <div key={c.n} className={`lp-orb ${c.cls}`} style={{ left: `${(100 - c.size) / 2}%`, top: `${(100 - c.size) / 2}%`, width: `${c.size}%`, height: `${c.size}%`, ...(hot === c.n ? { borderColor: c.glow, boxShadow: `0 0 44px ${c.glow}55` } : null) }}>
+                {c.angles.map((a, i) => (
+                  <span key={a} className={`lp-dot ${c.dot}`} style={{ left: `${50 + 50 * Math.cos((a * Math.PI) / 180)}%`, top: `${50 + 50 * Math.sin((a * Math.PI) / 180)}%`, width: c.dotPx, height: c.dotPx, animationDelay: `${-i * 1.3}s` }} />
+                ))}
+              </div>
+            ))}
+            <span className="lp-halo absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-emerald-300/50" />
+            <svg viewBox="0 0 200 220" width="64" height="70" aria-hidden="true" className="lp-bot absolute left-1/2 top-1/2 -ml-8 -mt-[35px]">
+              <defs><linearGradient id="cbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6ee7b7" /><stop offset="1" stopColor="#67e8f9" /></linearGradient></defs>
+              <line x1="100" y1="22" x2="100" y2="42" stroke="#a7f3d0" strokeWidth="6" strokeLinecap="round" /><circle cx="100" cy="16" r="9" fill="#fde68a" />
+              <rect x="14" y="78" width="14" height="40" rx="7" fill="#34d399" /><rect x="172" y="78" width="14" height="40" rx="7" fill="#34d399" />
+              <rect x="26" y="40" width="148" height="112" rx="42" fill="url(#cbg)" /><rect x="42" y="58" width="116" height="76" rx="30" fill="#06150f" />
+              <g className="lp-blink"><ellipse cx="78" cy="92" rx="10" ry="13" fill="#6ee7b7" /><ellipse cx="122" cy="92" rx="10" ry="13" fill="#6ee7b7" /></g>
+              <path d="M86 117q14 11 28 0" fill="none" stroke="#6ee7b7" strokeWidth="5" strokeLinecap="round" />
+              <rect x="62" y="156" width="76" height="52" rx="22" fill="url(#cbg)" />
+            </svg>
+            <div className="absolute left-1/2 top-[calc(50%+48px)] -translate-x-1/2 text-[13px] font-bold text-emerald-200">{t('auth.circles.you')}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function Landing({ onStart }: { onStart: () => void }) {
   const t = useT();
   return (
@@ -143,7 +203,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
         </div>
       </main>
 
-      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-20">
+      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-16">
         <div className="grid gap-4 md:grid-cols-3">
           {STEPS.map(({ I, k }, i) => (
             <div key={k} className="lp-card lp-up rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur" style={delay(4 + i)}>
@@ -154,7 +214,12 @@ export function Landing({ onStart }: { onStart: () => void }) {
             </div>
           ))}
         </div>
-        <div className="mt-12 text-center">
+      </section>
+
+      <Circles />
+
+      <section className="relative z-10 mx-auto max-w-6xl px-5 pb-20">
+        <div className="text-center">
           <button onClick={onStart} className="lp-cta inline-flex min-h-14 items-center gap-2 rounded-full px-9 text-[16px] font-bold text-[#07130f]">{t('auth.landing.ctaBottom')} <ArrowRight size={18} /></button>
           <p className="mt-4 text-[12px] text-white/45">{t('auth.landing.footnote')}</p>
         </div>
