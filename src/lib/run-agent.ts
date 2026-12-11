@@ -67,7 +67,7 @@ const areaOf = (profile: Profile): Area | null => {
   return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby, ...(g.escalated ? { escalated: true } : {}) } : null;
 };
 
-async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set(), wide = false, seeds: { catalog: Source[]; text: string } | null = null): Promise<Pass> {
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set(), wide = false, seeds: { catalog: Source[]; text: string; cityUrls?: string[] } | null = null): Promise<Pass> {
   const label = seeds ? 'seeds' : wide ? 'wide' : `ring${ring}${enrich ? '+enrich' : ''}`;
   const pi = profile.professional_identity as Record<string, unknown>;
   const area = areaOf(profile);
@@ -115,6 +115,9 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const funnel = { sources: catalog.length, returned: batch.candidates.length, dropped_name: 0, dropped_identity: 0, kept: 0 };
   const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).map(c => (wide && !c.body ? { ...c, body: DRAFT_PENDING } : c)).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, wide ? AI.wideCandidates : AI.maxResearchCandidates);
+  // Seeds: our adapter already verified, in code, that the GitHub profile itself declares this city (cityIs). The model tends to call a self-declared location "not documented",
+  // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
+  if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
   funnel.kept = cands.length;
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
@@ -218,8 +221,10 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     let area = areaOf(wp);
     const fetcher = createFetcher();
     let pageMsUsed = 0, pagesUsed = 0;
+    const homes = new Map<string, string>(); // identity key -> the lead's own site (GitHub "blog" field), for the page reader: the only source of contact
     const urlsOf = (x: Item) => [
       ...x.c.evidence.map(e => x.catMap.get(e.source_id)?.url),
+      homes.get(x.key),
       ...x.channels.filter(ch => ch.kind === 'website' || ch.kind === 'contact_form' || ch.kind === 'other' || ch.kind === 'profile').flatMap(ch => [ch.url, ch.source_url]),
     ].filter((u): u is string => !!u);
     const enrichFromPages = async () => {
@@ -280,6 +285,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           console.log(`[run ${runId.slice(0, 8)}] discovery ${discMode} ${d.stats.map(st => `${st.id}: leads=${st.leads} kept=${st.after_prefilter} req=${st.requests} ${st.ms}ms${st.error ? ' err=' + st.error : ''}`).join('; ')}`);
           if (discMode === 'on' && d.leads.length && elapsed() < 55_000 && !deadline.aborted) {
             await stage('evaluation');
+            for (const l of d.leads) if (l.homepage) homes.set(l.key, l.homepage);
             const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 1, runId, seen, false, toSeeds(d.leads))]);
             for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
             merge();

@@ -70,6 +70,7 @@ await test('runDiscovery: a failing or slow source degrades silently to no leads
 await test('toSeeds: every fact cites a catalog id and no email appears', () => {
   const l = toLead(user(), repos, q)!; const s = toSeeds([l]);
   assert.ok(s.catalog.length >= 3 && s.catalog.every(c => c.url.startsWith('https://'))); assert.ok(/\[fuente d1\]/.test(s.text)); assert.ok(!/@.*\./.test(s.text.replace(/@Acme/g, '')));
+  assert.deepEqual(s.cityUrls, ['https://github.com/anaperez']); // only the profile that states the code-verified city
 });
   console.log(`OK ${passed} discovery tests`);
 }
