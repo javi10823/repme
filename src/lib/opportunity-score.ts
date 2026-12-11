@@ -52,7 +52,10 @@ export function placeOf(c: Cand, area: Area | null): { kind: 'city' } | { kind: 
   const p = c.place ? normPlace(c.place) : '';
   if (!area || !p || p === normPlace(area.name)) return { kind: 'city' };
   const hits = area.nearby.filter(n => normPlace(n.name) === p);
-  return hits.length === 1 ? { kind: 'near', name: hits[0].name, km: hits[0].km } : { kind: 'unmatched' };
+  if (hits.length === 1) return { kind: 'near', name: hits[0].name, km: hits[0].km };
+  // "Rosario, Santa Fe" / "Rosario Argentina" still means the main city when no nearby town is named in it.
+  const centre = normPlace(area.name);
+  return (' ' + p + ' ').includes(' ' + centre + ' ') && !area.nearby.some(n => (' ' + p + ' ').includes(' ' + normPlace(n.name) + ' ')) ? { kind: 'city' } : { kind: 'unmatched' };
 }
 
 export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked: boolean, area: Area | null = null): Gate[] {
