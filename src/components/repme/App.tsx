@@ -179,7 +179,7 @@ export default function App() {
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 pb-36 sm:px-6 sm:pt-6 sm:pb-36 lg:pb-10">{content}</main>
         <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px] font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span> {l}</button>)}
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span> {l}</button>)}
         </nav>
       </div>
     </div>

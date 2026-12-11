@@ -7,7 +7,6 @@ Hecho: `repme_usage_log` (una fila por llamada a OpenAI, también las fallidas),
 - **Precios sin confirmar:** la fila inicial de `gpt-5.4-mini` (0.75 / 0.075 / 4.50 por 1M y 10.00 por 1k búsquedas) tiene `confirmed=false`. Confirmarlos contra la página oficial de precios y cargarlos con `POST /api/admin/pricing` (queda `confirmed=true`). Tampoco se cobran los tokens de contenido de búsqueda que OpenAI pudiera facturar aparte; verificar en la factura real.
 - **Estimación histórica:** las búsquedas anteriores a 009 tienen una fila `pass_label='backfill'` con costo estimado solo por tokens (sin caché ni `web_search_call`). El resumen avisa `includes_estimates`.
 - **Alertas por email:** hoy las alertas son filas en `repme_logs` (`BUDGET_ALERT`). Falta enviarlas por email al dueño (requiere SMTP propio, ítem 2).
-- **Retención programada:** existe `public.purge_old_logs()` (info 30 días; warn/error/security/admin 90 días; `repme_usage_log` nunca), pero no está programada. Si pg_cron está activo: `select cron.schedule('repme_purge_logs', '15 3 * * *', 'select public.purge_old_logs()');`.
 - **Tokens de pasadas fallidas en `repme_runs`:** si la evaluación falla, los tokens de la investigación de esa pasada no se suman a `repme_runs.input_tokens/output_tokens` (sí quedan en `repme_usage_log`, que es la fuente de verdad del costo).
 - **Caché por instancia:** gasto, presupuesto y precios se cachean 60 s por instancia del servidor; con varias instancias el corte puede llegar unos segundos tarde.
 - **UI del panel admin:** el contrato está en `src/types/admin.ts`.
@@ -25,12 +24,19 @@ Hecho: `repme_usage_log` (una fila por llamada a OpenAI, también las fallidas),
 - Necesario para la verificación de Google y para los correos de confirmación. Hoy: `repme-seven.vercel.app`.
 
 ## 6. Retención de datos de terceros
-- La política promete eliminar las personas no aprobadas a los 90 días. Falta el trabajo programado (pg_cron) que lo haga, más la limpieza de `repme_oauth_states` vencidos y una lista global "no contactar".
+- Hecho: cron diario de Vercel (`vercel.json`, 04:00 UTC) → `GET /api/cron/maintenance` (protegido con `CRON_SECRET`): borra candidatos nunca aprobados de más de 90 días (se conservan aprobados, pipeline, notas y "no contactar"), corre `purge_old_logs()` (info 30 días; warn/error/security/admin 90 días; `repme_usage_log` nunca) y cierra búsquedas colgadas devolviendo la cuota.
+- Falta: limpieza de `repme_oauth_states` vencidos y una lista global "no contactar" (entre usuarios). Si `CRON_SECRET` no está configurado en Vercel, el endpoint queda cerrado y no se purga nada: verificarlo en cada entorno.
 
 ## 7. Otros
-- `inflateSync` en `import-cv` sin `maxOutputLength` (posible zip bomb).
-- `normName` duplicado en 4 lugares.
 - Búsquedas síncronas de hasta 300 s: con muchos usuarios a la vez conviene una cola.
 - `md-specs/CLAUDE.md` desactualizado (deadline, maxDuration, llamadas por búsqueda).
-- `README.md` aún dice en un punto que toda la UI está en inglés.
 - Selector de idioma del mensaje generado separado del idioma de la interfaz.
+- Falta mostrar en Admin los motivos agregados de "No era buena recomendación" (`repme_opportunities.feedback_reason`, eventos `bad_recommendation`) y usarlos para ajustar el scoring.
+
+## 8. Seguridad y pruebas: pendientes (endurecimiento previo a invitar)
+Hecho: descompresión acotada de PDFs en `import-cv` (`src/lib/pdf-links.ts`: 8 MB por stream, 200 streams, 32 MB en total; después de `guardCostly`), cabeceras de seguridad y CSP en `next.config.mjs`, límite de uso por usuario/IP y ruta (`src/lib/ratelimit.ts`, 429 `RATE_LIMITED` con `Retry-After`), `normName` unificado en `src/lib/norm.ts` (ya no borra nombres no latinos), `npm run check` (typecheck + todos los `scripts/test-*.ts`) y `npm run lint` (ESLint 9 + eslint-config-next). Falta:
+- **CSP sin `'unsafe-inline'` en scripts:** requiere nonce por request vía middleware (todas las páginas pasan a dinámicas). Hoy la CSP no frena un XSS que logre inyectar un `<script>` inline; sí frena scripts y conexiones a otros orígenes, framing y `<object>`. Probar a mano login (email y Google), avatar, tema y búsqueda tras cada cambio de cabeceras (lista en el comentario de `next.config.mjs`).
+- **Rate limit global:** el actual es en memoria por instancia (mejor esfuerzo). Para uno global: Upstash Redis / Vercel KV (`@upstash/ratelimit`), una función Postgres atómica, o reglas de Vercel Firewall sobre `/api`.
+- **Lint estricto:** hoy 0 errores y ~50 avisos (`no-explicit-any`, deps de hooks, `prefer-const`). Limpiarlos y subir reglas a `error` de a una. Ignora `design-mockup/` y `md-specs/`. typescript-eslint todavía no declara soporte oficial de TypeScript 6.
+- **Pruebas de rutas:** los tests cubren lógica pura (sin red, Supabase ni OpenAI). Faltan pruebas de integración de rutas (auth, RLS, cuotas) contra un Supabase local, y correr `npm run check` + `npm run lint` en CI (GitHub Actions) antes de cada deploy.
+- **Clave de persona por nombre:** `normName` es una clave de deduplicación; dos personas homónimas se fusionan y en cirílico `й`/`и` coinciden (NFD quita la breve). Una identidad por URL/canal verificado sería más robusta.

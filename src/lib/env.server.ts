@@ -19,4 +19,6 @@ export class ApiError extends Error {
   }
   /** Optional extra context for repme_logs (sanitized by handle(); allow-listed keys only, never bodies or names). */
   logCtx?: Record<string, unknown>;
+  /** Optional response headers (e.g. Retry-After on 429 RATE_LIMITED). */
+  headers?: Record<string, string>;
 }

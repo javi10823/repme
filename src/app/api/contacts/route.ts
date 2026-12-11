@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
+import { normName } from '@/lib/norm';
 
 export const runtime = 'nodejs';
 const PIPELINE = ['approved', 'contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed', 'do_not_contact'];
 const STAGE: Record<string, number> = { meeting_confirmed: 0, replied: 1, contacted: 2, approved: 3, closed: 4, do_not_contact: 5 };
-const normN = (n: string) => String(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').trim();
 
 /** "Mis contactos": every person the user has moved forward in ANY search (approved, sent, replied, meeting, closed, do-not-contact) or annotated. One row per person. */
 export const GET = handle(async (req: Request) => {
@@ -17,7 +17,7 @@ export const GET = handle(async (req: Request) => {
   void dnc;
   const seen = new Map<string, Record<string, any>>();
   for (const o of rows ?? []) {
-    const k = normN(o.full_name) || o.identity_key; const cur = seen.get(k);
+    const k = normName(o.full_name) || o.identity_key; const cur = seen.get(k);
     if (!cur || (STAGE[o.status] ?? 9) < (STAGE[cur.status] ?? 9)) seen.set(k, o);
   }
   const contacts = [...seen.values()].map(({ user_id: _u, strategy, ...o }) => ({ ...o, strategy: strategy && Object.keys(strategy).length ? strategy : null }))

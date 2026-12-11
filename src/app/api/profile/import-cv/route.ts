@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { handle, requireUser } from '@/lib/supabase-server';
 import { guardCostly } from '@/lib/access';
-import { inflateSync } from 'node:zlib';
+import { pdfLinks } from '@/lib/pdf-links';
 import { ApiError } from '@/lib/env.server';
 import { AI } from '@/lib/ai';
 import { callAI } from '@/lib/usage';
@@ -21,20 +21,6 @@ const Cv = z.object({
 const https = (u: string | null) => (u && /^https:\/\/\S{3,280}$/.test(u) ? u : null);
 const cut = (a: string[], n: number, m: number) => a.map(x => x.trim().slice(0, m)).filter(Boolean).slice(0, n);
 
-/** Hyperlinks embedded as PDF annotations are not visible text: read /URI entries from the raw bytes and Flate streams. */
-function pdfLinks(buf: Buffer): string[] {
-  const out = new Set<string>();
-  const scan = (b: Buffer) => { for (const m of b.toString('latin1').matchAll(/\/URI\s*\(([^)]{4,300})\)/g)) { const u = m[1].trim(); if (/^https:\/\/\S+$/.test(u)) out.add(u); } };
-  scan(buf);
-  const text = buf.toString('latin1');
-  for (const m of text.matchAll(/stream\r?\n/g)) {
-    const start = (m.index ?? 0) + m[0].length; const end = text.indexOf('endstream', start);
-    if (end < 0 || end - start > 2_000_000) continue;
-    try { scan(inflateSync(buf.subarray(start, end))); } catch { /* not a Flate stream */ }
-  }
-  return [...out].slice(0, 20);
-}
-
 const PROMPT = (lang: string) => `Extract a professional profile from the attached CV. Write all free-text fields (bio, headline, value_offer) in ${lang}; keep names, companies, skills and technologies as written in the CV.
 Use ONLY facts that are written in the document. Never invent anything; use null or [] when a field is not present.
 Do not include phone numbers or email addresses. headline: current title in a short phrase. bio: 2-3 first-person sentences built only from the CV, max 600 chars.
@@ -50,8 +36,10 @@ export const POST = handle(async (req: Request) => {
   const buf = Buffer.from(await file.arrayBuffer());
   if (file.type !== 'application/pdf' || buf.subarray(0, 4).toString('latin1') !== '%PDF') throw new ApiError(422, 'INVALID_INPUT', 'That file is not a PDF');
 
-  const links = pdfLinks(buf);
   const guard = await guardCostly(user, 'cv');
+  // Bounded decompression (see pdf-links.ts: per-stream, stream-count and total caps), after the quota check so a crafted PDF
+  // costs the sender a CV import. Links are only a hint for the model: they are not needed to decide the quota.
+  const { links } = pdfLinks(buf);
   let parsed;
   try {
     parsed = await callAI({ kind: 'cv_import', userId: user.id, label: 'cv' }, {

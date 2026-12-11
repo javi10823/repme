@@ -88,7 +88,7 @@ export type OpportunityView = {
   next_action: string | null; next_action_at: string | null;
   contacted_at: string | null; meeting_confirmed_at: string | null;
   sent_at?: string | null; sent_to?: string | null;
-  note?: string | null; replied_at?: string | null;
+  note?: string | null; replied_at?: string | null; feedback_reason?: string | null;
   created_at: string;
 };
 export type GoogleStatus = { configured: boolean; connected: boolean; email: string | null; needs_reconnect: boolean; allowed: boolean };

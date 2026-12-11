@@ -13,6 +13,7 @@ import { createFetcher } from './safe-fetch';
 import { readPages, type ReadTarget } from './page-reader';
 import type { ObservedPoint } from './contact-points';
 import type { Locale } from '@/i18n/core';
+import { normName } from './norm';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -93,10 +94,9 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   if (!batch || parsed.status === 'incomplete') throw new ApiError(502, 'EVALUATION_INVALID', 'Evaluation output was incomplete');
   await onStage('strategy');
   const catMap = new Map(catalog.map(s => [s.id, s]));
-  const norm = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
-  const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(norm)); // never propose the user themself
+  const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(normName)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
-  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label };
 }
 
@@ -124,7 +124,6 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     ]);
     const seenRecent = (recent ?? []).filter(r => !(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')).map(r => String(r.full_name));
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 30), ...seenRecent.slice(0, 20)])].slice(0, 45);
-    const normN = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
     type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean };
@@ -135,7 +134,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const merge = () => {
       const byName = new Map<string, Item>();
       for (const it of items) {
-        const k = normN(it.c.full_name); const cur = byName.get(k);
+        const k = normName(it.c.full_name); const cur = byName.get(k);
         const val = (x: Item) => (x.decision === 'selected' ? 0 : order[x.decision]);
         if (!cur || val(it) < val(cur) || (val(it) === val(cur) && it.base > cur.base)) byName.set(k, it);
       }
@@ -173,13 +172,13 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const cands = items.filter(x => x.decision !== 'rejected' && !x.direct && !x.pagesRead && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
         .sort((a, b) => prio[a.decision] - prio[b.decision] || b.base - a.base);
       if (!cands.length) return;
-      const targets: ReadTarget[] = cands.map(x => ({ key: normN(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x) }));
+      const targets: ReadTarget[] = cands.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x) }));
       try {
         const { observed, stats } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
         pageMsUsed += stats.ms; pagesUsed += stats.pages;
         const readKeys = new Set(targets.map(t => t.key));
         items = items.map(x => {
-          const k = normN(x.c.full_name);
+          const k = normName(x.c.full_name);
           if (!readKeys.has(k)) return x;
           const obs = observed.get(k);
           if (!obs?.length) return { ...x, pagesRead: true };

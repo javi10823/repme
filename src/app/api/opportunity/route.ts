@@ -15,7 +15,8 @@ import type { User } from '@supabase/supabase-js';
 export const runtime = 'nodejs';
 const Body = z.object({
   id: z.string().uuid(),
-  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts']),
+  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts', 'feedback']),
+  reason: z.enum(['not_my_field', 'wrong_city', 'not_relevant', 'bad_data', 'other']).optional(),
   status: z.enum(['contacted', 'replied', 'meeting_confirmed', 'closed']).optional(), note: z.string().max(1000).optional(),
   expected_version: z.number().int().min(1),
   subject: z.string().max(120).nullable().optional(), body: z.string().max(2000).optional(),
@@ -112,6 +113,19 @@ export const PATCH = handle(async (req: Request) => {
       if (upd?.[0]) row = upd[0];
     }
     return NextResponse.json(strip(row));
+  }
+  if (b.action === 'feedback') {
+    // "Not a good recommendation": a coded reason (no free text) saved on the row plus a quality event. Also skips the person unless already contacted/advanced.
+    if (!b.reason) throw new ApiError(422, 'INVALID_INPUT', 'reason required');
+    if (o.decision !== 'selected') throw new ApiError(409, 'NOT_RECOMMENDED', 'Only recommended people can be rated');
+    if (o.feedback_reason) return NextResponse.json(strip(o));
+    if (o.draft_version !== b.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.');
+    const patch: Record<string, unknown> = { feedback_reason: b.reason };
+    if ((o.status === 'candidate' || o.status === 'approved') && !o.skipped) Object.assign(patch, { skipped: true, draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' });
+    const { data: upd } = await db.from('repme_opportunities').update(patch).eq('id', b.id).eq('user_id', user.id).eq('draft_version', b.expected_version).is('feedback_reason', null).select('*');
+    if (!upd?.length) throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.');
+    await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: `feedback:${o.id}:${Date.now()}`, scenario: 'live', kind: 'bad_recommendation', payload: { reason: b.reason } });
+    return NextResponse.json(strip(upd[0]));
   }
   if (b.action === 'do_not_contact') {
     // Permanent: the search engine reads this (identity_key) and never proposes the person again; copy/send/approve are blocked.

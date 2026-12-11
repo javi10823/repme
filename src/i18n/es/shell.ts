@@ -23,6 +23,7 @@ export const shell = {
   "errors.NETWORK": "No se pudo conectar con el servidor. Tus datos no cambiaron.",
   "errors.TIMEOUT": "La operación tardó demasiado y se canceló.",
   "errors.INTERNAL": "Error inesperado del servidor.",
+  "errors.RATE_LIMITED": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
   "errors.INVALID_INPUT": "Los datos enviados no son válidos.",
   "errors.NOT_FOUND": "No se encontró.",
   "errors.VERSION_CONFLICT": "Este borrador cambió en otro lugar. Recarga para ver la última versión.",

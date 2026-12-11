@@ -23,6 +23,7 @@ export const shell: Record<keyof typeof es, string> = {
   "errors.NETWORK": "Could not reach the server. Your data is unchanged.",
   "errors.TIMEOUT": "The operation took too long and was cancelled.",
   "errors.INTERNAL": "Unexpected server error",
+  "errors.RATE_LIMITED": "Too many requests. Wait a moment and try again.",
   "errors.INVALID_INPUT": "The submitted data is not valid.",
   "errors.NOT_FOUND": "Not found",
   "errors.VERSION_CONFLICT": "This draft changed elsewhere. Reload to see the latest version.",

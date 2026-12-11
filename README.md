@@ -85,6 +85,25 @@ Environment variables (names only): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUP
 
 The migration creates the four tables with RLS, the `avatar_path` column, the private `avatars` bucket (2 MB, JPG/PNG/WebP) and its per-user Storage policies. Create the Auth user in the Supabase dashboard (public signup stays disabled).
 
+## Tests and checks
+
+```bash
+npm run typecheck   # tsc --noEmit
+npm test            # every scripts/test-*.ts, each in its own process with NODE_OPTIONS=--conditions=react-server
+npm run check       # typecheck + test (run before every deploy)
+npm run lint        # ESLint 9 + eslint-config-next; existing issues are warnings, rules-of-hooks is an error
+npm test -- ratelimit   # only the files whose name contains "ratelimit"
+```
+
+Tests are offline and use synthetic data only: no network, no Supabase, no OpenAI (resolvers, transports and clients are injected fakes). Add a test by creating `scripts/test-<area>.ts` that exits non-zero on failure; the runner picks it up.
+
+## Security
+
+- **Headers** (`next.config.mjs`): Content-Security-Policy (`default-src 'self'`; Supabase origin for REST/Auth/Realtime and signed avatar URLs; `frame-ancestors 'none'`, `object-src 'none'`, `base-uri`/`form-action 'self'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` (no camera, microphone, geolocation), `X-Frame-Options: DENY`, and HSTS in production only. Scripts still need `'unsafe-inline'` (Next's inline bootstrap and the theme script); `'unsafe-eval'` is dev-only. After changing headers, check by hand with the DevTools console open: email and Google login, avatar upload, theme switch (no flash on reload), a full search, and the contact links.
+- **Rate limit** (`src/lib/ratelimit.ts`, applied in `handle()`/`requireUser()`): sliding window per user (after the token is verified) and, looser, per IP, per route: reads 120/min, writes 60/min, account export/deletion 5/hour, admin 120/min. Answers `429 RATE_LIMITED` with `Retry-After`. `/api/run`, CV import (already metered by quotas and the USD budget) and the cron are exempt. In memory and per server instance: best effort, not a global limit.
+- **CV import**: PDF streams are inflated with hard caps (8 MB per stream, 200 streams, 32 MB per file) after the quota check, so a compressed "zip bomb" cannot exhaust memory.
+- **Retention**: a daily Vercel Cron (`vercel.json`) calls `/api/cron/maintenance` with `CRON_SECRET` to delete never-approved people after 90 days, purge old logs and close stuck searches.
+
 ## Stack
 
 Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres + RLS, Storage) · OpenAI Responses API · Zod. No ORM, queues, LangGraph, RAG or embeddings.
@@ -97,10 +116,10 @@ Create a Google Cloud OAuth client (Web), enable the Gmail API, and set `GOOGLE_
 
 - A run takes ~40–90 s, up to ~3 min when it needs retries; it runs synchronously inside the request (`maxDuration = 300`). The UI shows the real stage (Research → Evaluation → Strategy).
 - Research quality depends on what is publicly published; if no candidate has a verifiable direct channel, the run honestly returns `pending_contact` / zero selected.
-- All UI and generated content is in American English.
+- The UI is in Spanish and English (see Languages); generated messages follow the language chosen for the search.
 - Search results vary between runs. Not every person has a published email: those are listed as pending contact and have no draft.
 - The 10 avatars are illustrations from the design handoff, not real photos.
-- Not covered by automated tests (hackathon scope); verified manually and by API against production.
+- Automated tests cover the pure logic only (see Tests); routes, auth and RLS are still verified manually and by API.
 - Clipboard copy needs a browser that allows it; otherwise the app shows the text to copy manually and does not log an export.
 
 ## Beta access, sign-up and quotas

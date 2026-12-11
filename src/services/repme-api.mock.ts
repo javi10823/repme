@@ -29,6 +29,7 @@ export const mockApi: RepmeApi = {
     if (i.action === 'edit') Object.assign(o, { body: i.body ?? o.body, subject: i.subject ?? o.subject, draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate', draft_trace_valid: false });
     else if (i.action === 'approve') Object.assign(o, { approved_version: o.draft_version, review_status: 'ready', status: 'approved' });
     else if (i.action === 'skip' || i.action === 'undo_skip') Object.assign(o, { skipped: i.action === 'skip', draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' });
+    else if (i.action === 'feedback') Object.assign(o, { feedback_reason: i.reason ?? 'other', skipped: true });
     else if (i.action === 'prepare_copy' && o.approved_version !== o.draft_version) return { ok: false, code: 'NOT_APPROVED', message: 'Approve the current version before copying.' };
     dash.metrics.approved = dash.opportunities.filter(x => x.approved_version !== null).length;
     return { ok: true, data: structuredClone(o) as OpportunityView };

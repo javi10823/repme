@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Ban, ChevronLeft, ChevronRight, MoreHorizontal, NotebookPen, SkipForward, Trash2, Undo2 } from 'lucide-react';
+import { Ban, ChevronLeft, ChevronRight, MoreHorizontal, NotebookPen, SkipForward, ThumbsDown, Trash2, Undo2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { decisionReason } from '@/i18n/reasons';
@@ -22,11 +22,13 @@ const NEXT: Partial<Record<OpportunityView['status'], { to: PipelineStatus; labe
   meeting_confirmed: [{ to: 'closed', label: 'editor.status.toClosedDone' }],
 };
 const POST: OpportunityView['status'][] = ['contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed'];
+const FEEDBACK_REASONS = ['not_my_field', 'wrong_city', 'not_relevant', 'bad_data', 'other'] as const;
+type FeedbackReason = (typeof FEEDBACK_REASONS)[number];
 const menuItemCls = 'flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[14px] font-semibold text-ink hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50';
 const iconBtnCls = 'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-input bg-surface text-ink hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40';
 const fieldCls = 'mt-1 w-full rounded-xl border border-input bg-surface p-3 text-[15px] font-normal text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 
-type Busy = null | 'skip' | 'note' | 'dnc' | 'remove' | `st-${PipelineStatus}`;
+type Busy = null | 'fb' | 'skip' | 'note' | 'dnc' | 'remove' | `st-${PipelineStatus}`;
 
 /**
  * One person: header (position, ⋯ menu with skip / note / do-not-contact / remove), "Why this person"
@@ -65,11 +67,16 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
   const [note, setNote] = useState(o.note ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
   const [confirm, setConfirm] = useState<null | 'dnc' | 'remove'>(null);
+  const [fbOpen, setFbOpen] = useState(false);
+  const [fbReason, setFbReason] = useState<FeedbackReason | null>(null);
+  const fbFirst = useRef<HTMLInputElement>(null);
 
   // Focus the title when the user moves to this person (not on the first automatic pick, so page load never steals focus).
   useEffect(() => { if (focusKey > 0) head.current?.focus(); }, [focusKey]);
   useEffect(() => { setNote(o.note ?? ''); setNoteSaved(false); }, [o.note]);
   useEffect(() => { if (confirm) confirmNo.current?.focus(); }, [confirm]);
+  useEffect(() => { if (fbOpen) fbFirst.current?.focus(); }, [fbOpen]);
+  useEffect(() => { setFbOpen(false); setFbReason(null); }, [o.id]);
   // Menu: Escape closes and returns focus; a click outside closes.
   useEffect(() => {
     if (!menu) return;
@@ -127,6 +134,13 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
     if (!r.ok) { setConfirm(null); setErr(errText(t, r.code, r.message)); return; }
     onNotice(t('opps.removed', { name: o.full_name })); onRemoved(o.id);
   });
+  const sendFeedback = () => run('fb', async () => {
+    if (!fbReason) return;
+    const r = await api.updateOpportunity({ id: o.id, action: 'feedback', reason: fbReason, expected_version: o.draft_version });
+    if (!r.ok) { setErr(errText(t, r.code, r.message)); return; }
+    setFbOpen(false); setFbReason(null); onUpdated(r.data); onNotice(t('opps.feedback.thanks')); onAdvance();
+  });
+  const closeFeedback = () => { setFbOpen(false); setFbReason(null); requestAnimationFrame(() => menuBtn.current?.focus()); };
   const closeConfirm = () => { setConfirm(null); requestAnimationFrame(() => menuBtn.current?.focus()); };
   const openNote = () => { closeMenu(false); setNoteOpen(true); requestAnimationFrame(() => noteField.current?.focus()); };
 
@@ -181,6 +195,7 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
                     ? <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy} onClick={() => { closeMenu(); skip('undo_skip'); }}><Undo2 size={16} aria-hidden /> {t('opps.menu.unskip')}</button>
                     : <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy} onClick={() => { closeMenu(false); skip('skip'); }}><SkipForward size={16} aria-hidden /> {t('opps.menu.skip')}</button>)}
                   <button type="button" role="menuitem" className={menuItemCls} onClick={openNote}><NotebookPen size={16} aria-hidden /> {t('opps.menu.note')}</button>
+                  {selected && <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy || !!o.feedback_reason} onClick={() => { closeMenu(false); setFbOpen(true); }}><ThumbsDown size={16} aria-hidden /> {o.feedback_reason ? t('opps.feedback.done') : t('opps.feedback.menu')}</button>}
                   {!dnc && <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy} onClick={() => { closeMenu(false); setConfirm('dnc'); }}><Ban size={16} aria-hidden /> {t('opps.menu.dnc')}</button>}
                   <button type="button" role="menuitem" className={`${menuItemCls} text-err`} disabled={!!busy} onClick={() => { closeMenu(false); setConfirm('remove'); }}><Trash2 size={16} aria-hidden /> {t('opps.menu.remove')}</button>
                 </div>
@@ -195,6 +210,23 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
             <div className="mt-2 flex flex-wrap gap-2">
               <Btn onClick={confirm === 'dnc' ? doDnc : doRemove} disabled={!!busy} className="!border-0 !bg-err !text-surface hover:!opacity-90">{busy === 'dnc' || busy === 'remove' ? <Spinner /> : null} {t(confirm === 'dnc' ? 'editor.dnc.yes' : 'editor.remove.yes')}</Btn>
               <button ref={confirmNo} type="button" onClick={closeConfirm} disabled={!!busy} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{t(confirm === 'dnc' ? 'editor.dnc.cancel' : 'editor.remove.cancel')}</button>
+            </div>
+          </div>
+        )}
+        {fbOpen && (
+          <div role="group" aria-labelledby={`pp-fb-${o.id}`} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeFeedback(); } }} className="mt-4 rounded-2xl border border-line bg-surface2 p-3">
+            <p id={`pp-fb-${o.id}`} className="text-[14px] font-semibold">{t('opps.feedback.title')}</p>
+            <div role="radiogroup" aria-labelledby={`pp-fb-${o.id}`} className="mt-2 grid gap-1">
+              {FEEDBACK_REASONS.map((k, i) => (
+                <label key={k} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-[14px] text-ink hover:bg-surface">
+                  <input ref={i === 0 ? fbFirst : undefined} type="radio" name={`pp-fb-r-${o.id}`} value={k} checked={fbReason === k} onChange={() => setFbReason(k)} className="h-4 w-4 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
+                  {t(`opps.feedback.${k}` as TKey)}
+                </label>
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Btn v="primary" onClick={sendFeedback} disabled={!fbReason || !!busy}>{busy === 'fb' ? <Spinner /> : null} {t('opps.feedback.send')}</Btn>
+              <button type="button" onClick={closeFeedback} disabled={!!busy} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-input bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{t('opps.feedback.cancel')}</button>
             </div>
           </div>
         )}

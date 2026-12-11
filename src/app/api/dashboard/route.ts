@@ -3,6 +3,7 @@ import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { ringOf } from '@/lib/affinity';
 import { sweepStaleRuns } from '@/lib/maintenance';
+import { normName } from '@/lib/norm';
 
 export const runtime = 'nodejs';
 
@@ -25,9 +26,8 @@ export const GET = handle(async (req: Request) => {
   const ringKey = (o: any) => ringOf(o.dimensions?.goal?.value) ?? 9;
   opps.sort((a, b) => order[a.decision] - order[b.decision] || ringKey(a) - ringKey(b) || b.final_score - a.final_score);
   // One row per person (identity keys are URL-based, so the same person can appear under several URLs).
-  const normN = (n: string) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
   const seenN = new Set<string>();
-  opps = opps.filter(o => { const k = normN(o.full_name); if (seenN.has(k)) return false; seenN.add(k); return true; });
+  opps = opps.filter(o => { const k = normName(o.full_name); if (seenN.has(k)) return false; seenN.add(k); return true; });
   const opportunities = opps.map(({ user_id: _u, strategy, ...o }) => ({ ...o, strategy: strategy && Object.keys(strategy).length ? strategy : null }));
   const runView = run && { id: run.id, mode: run.mode, goal_snapshot: run.goal_snapshot, status: run.status, stage: run.stage,
     sources: run.sources, strategy_snapshot: [], error_code: run.error_code, input_tokens: run.input_tokens, output_tokens: run.output_tokens,
