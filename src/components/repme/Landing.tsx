@@ -1,8 +1,86 @@
 'use client';
+import { useEffect, useRef } from 'react';
 import { ArrowRight, BadgeCheck, FileText, Search, ShieldCheck, Sparkles } from 'lucide-react';
 
 const delay = (n: number) => ({ animationDelay: `${n * 120}ms` });
-const ORBIT = [[1, 150, 30, 0], [4, 150, 30, 120], [7, 150, 30, 240], [3, 235, 44, 60], [9, 235, 44, 180], [6, 235, 44, 300]] as const;
+const BUBBLES = [[1, 38], [4, 32], [7, 40], [3, 34]] as const; // [avatar number, radius px]
+const W = 480, H = 480, BOT = 60;
+
+/** Friendly RepMe robot: blinks, and every 8 s laughs (happy eyes, open mouth, shake, "jeje"). */
+function Bot() {
+  return (
+    <svg viewBox="0 0 200 220" width="134" height="147" role="img" aria-label="RepMe, a friendly AI robot" className="lp-bot absolute left-1/2 top-1/2" style={{ margin: '-74px 0 0 -67px', filter: 'drop-shadow(0 0 28px rgba(52,211,153,.4))' }}>
+      <defs>
+        <linearGradient id="lpbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6ee7b7" /><stop offset="1" stopColor="#67e8f9" /></linearGradient>
+        <linearGradient id="lpvz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0b2a21" /><stop offset="1" stopColor="#06150f" /></linearGradient>
+      </defs>
+      <g className="lp-shake">
+        <line x1="100" y1="22" x2="100" y2="42" stroke="#a7f3d0" strokeWidth="5" strokeLinecap="round" />
+        <circle cx="100" cy="16" r="8" fill="#fde68a" />
+        <rect x="14" y="78" width="14" height="40" rx="7" fill="#34d399" /><rect x="172" y="78" width="14" height="40" rx="7" fill="#34d399" />
+        <rect x="26" y="40" width="148" height="112" rx="42" fill="url(#lpbg)" />
+        <rect x="42" y="58" width="116" height="76" rx="30" fill="url(#lpvz)" />
+        <g className="lp-eyes-off">
+          <g className="lp-blink">
+            <ellipse cx="78" cy="92" rx="10" ry="13" fill="#6ee7b7" /><ellipse cx="122" cy="92" rx="10" ry="13" fill="#6ee7b7" />
+            <circle cx="81" cy="87" r="3.4" fill="#fff" /><circle cx="125" cy="87" r="3.4" fill="#fff" />
+          </g>
+          <path d="M86 117q14 11 28 0" fill="none" stroke="#6ee7b7" strokeWidth="4.5" strokeLinecap="round" />
+        </g>
+        <g className="lp-eyes-on">
+          <path d="M66 98q12-18 24 0M110 98q12-18 24 0" fill="none" stroke="#6ee7b7" strokeWidth="5" strokeLinecap="round" />
+          <path d="M82 110q18 26 36 0z" fill="#06150f" stroke="#6ee7b7" strokeWidth="4" strokeLinejoin="round" />
+          <path d="M92 121q8-7 16 0q-8 6-16 0z" fill="#f9a8d4" />
+        </g>
+        <circle cx="52" cy="122" r="5" fill="#f9a8d4" opacity=".7" /><circle cx="148" cy="122" r="5" fill="#f9a8d4" opacity=".7" />
+        <rect x="62" y="156" width="76" height="52" rx="22" fill="url(#lpbg)" />
+        <rect x="82" y="170" width="36" height="22" rx="8" fill="#07130f" opacity=".85" />
+        <path d="M92 181h16M100 175v12" stroke="#6ee7b7" strokeWidth="3" strokeLinecap="round" />
+      </g>
+      <text x="150" y="30" fontWeight="700" fontSize="22" fill="#fde68a" className="lp-jeje">jeje</text>
+    </svg>
+  );
+}
+
+/** A few avatar bubbles that drift slowly and bounce off the walls, the robot and each other (momentum-conserving collisions). Positions are written straight to the DOM, no React re-renders. */
+function Bubbles() {
+  const els = useRef<(HTMLDivElement | null)[]>([]);
+  useEffect(() => {
+    const bs = BUBBLES.map(([, r], i) => { const a = (i / BUBBLES.length) * Math.PI * 2 + 0.4, d = 150 + (i % 2) * 50; return { r, x: W / 2 + Math.cos(a) * d, y: H / 2 + Math.sin(a) * d, vx: Math.cos(a + 1.9) * 0.55, vy: Math.sin(a + 1.9) * 0.55 }; });
+    const paint = () => bs.forEach((b, i) => { const e = els.current[i]; if (e) e.style.transform = `translate(${(b.x - b.r).toFixed(1)}px,${(b.y - b.r).toFixed(1)}px)`; });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(); return; }
+    let raf = 0;
+    const step = () => {
+      for (const b of bs) {
+        b.x += b.vx; b.y += b.vy;
+        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
+        if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+        if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); }
+        if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy); }
+        const dx = b.x - W / 2, dy = b.y - H / 2, dist = Math.hypot(dx, dy) || 1, min = b.r + BOT;
+        if (dist < min) { const nx = dx / dist, ny = dy / dist, dot = b.vx * nx + b.vy * ny; b.x = W / 2 + nx * min; b.y = H / 2 + ny * min; if (dot < 0) { b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; } }
+      }
+      for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+        const a = bs[i], c = bs[j], dx = c.x - a.x, dy = c.y - a.y, dist = Math.hypot(dx, dy) || 1, min = a.r + c.r;
+        if (dist < min) {
+          const nx = dx / dist, ny = dy / dist, ma = a.r * a.r, mc = c.r * c.r, p = (a.vx - c.vx) * nx + (a.vy - c.vy) * ny;
+          if (p > 0) { const k = (2 * p) / (ma + mc); a.vx -= k * mc * nx; a.vy -= k * mc * ny; c.vx += k * ma * nx; c.vy += k * ma * ny; }
+          const o = (min - dist) / 2; a.x -= nx * o; a.y -= ny * o; c.x += nx * o; c.y += ny * o;
+        }
+      }
+      for (const b of bs) { const sp = Math.hypot(b.vx, b.vy) || 1, t = Math.min(0.8, Math.max(0.35, sp)); b.vx *= t / sp; b.vy *= t / sp; }
+      paint(); raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <>{BUBBLES.map(([n, r], i) => (
+    <div key={n} ref={el => { els.current[i] = el; }} className="absolute left-0 top-0 overflow-hidden rounded-full border-2 border-emerald-300/75 bg-[#0d2a20] shadow-xl will-change-transform" style={{ width: r * 2, height: r * 2 }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/avatars/avatar-${String(n).padStart(2, '0')}.webp`} alt="" draggable={false} className="h-full w-full max-w-none object-cover" />
+    </div>
+  ))}</>;
+}
 
 const STEPS = [
   { I: FileText, t: 'Tell it who you are', d: 'Import your CV or write your mission. RepMe learns your topic, your city and what you offer.' },
@@ -37,17 +115,12 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </div>
         </div>
 
-        <div className="lp-up relative mx-auto aspect-square w-full max-w-[520px]" style={delay(2)} aria-hidden>
-          {[0, 1.1, 2.2].map(d => <span key={d} className="lp-ring absolute inset-[34%] rounded-full border border-emerald-300/50" style={{ animationDelay: `${d}s` }} />)}
-          <div className="absolute left-1/2 top-1/2 flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-300 to-cyan-300 text-[34px] font-black text-[#07130f] shadow-[0_0_60px_rgba(52,211,153,.5)]">R</div>
-          {ORBIT.map(([n, r, size, start], i) => (
-            <div key={i} className="absolute left-1/2 top-1/2" style={{ width: 0, height: 0, transform: `rotate(${start}deg)` }}>
-              <div className="lp-orbit" style={{ ['--r' as string]: `${r}px`, ['--d' as string]: `${r > 200 ? 38 : 26}s`, animationDirection: r > 200 ? 'reverse' : 'normal' }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/avatars/avatar-${String(n).padStart(2, '0')}.webp`} alt="" width={size * 2} height={size * 2} className="max-w-none -ml-[var(--h)] -mt-[var(--h)] rounded-full border-2 border-emerald-300/70 bg-[#0d2a20] object-cover shadow-lg" style={{ ['--h' as string]: `${size}px`, width: size * 2, height: size * 2 }} />
-              </div>
-            </div>
-          ))}
+        <div className="lp-up mx-auto" style={delay(2)} aria-hidden>
+          <div className="relative overflow-hidden rounded-[40px]" style={{ width: W, height: H, maxWidth: '100%' }}>
+            {[0, 1.7].map(d => <span key={d} className="lp-ring absolute left-1/2 top-1/2 rounded-full border border-emerald-300/50" style={{ width: 170, height: 170, margin: '-85px 0 0 -85px', animationDelay: `${d}s` }} />)}
+            <Bot />
+            <Bubbles />
+          </div>
         </div>
       </main>
 

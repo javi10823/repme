@@ -48,3 +48,18 @@ button { transition: transform .12s ease, background-color .16s ease, box-shadow
 .lp-card { transition: transform .3s, border-color .3s, background .3s; }
 .lp-card:hover { transform: translateY(-6px); border-color: rgba(110,231,183,.5); background: rgba(255,255,255,.08); }
 @media (prefers-reduced-motion: reduce) { .lp-blob, .lp-up, .lp-orbit, .lp-ring, .lp-grad, .lp-cta { animation: none !important; opacity: 1 !important; } }
+
+/* Landing bot */
+@keyframes lpblink { 0%,14%,18%,36%,40%,100% { transform: scaleY(1); } 16%,38% { transform: scaleY(.08); } }
+@keyframes lpeyesoff { 0%,56%,80%,100% { opacity: 1; } 58%,78% { opacity: 0; } }
+@keyframes lpeyeson { 0%,56%,80%,100% { opacity: 0; } 58%,78% { opacity: 1; } }
+@keyframes lpshake { 0%,56%,80%,100% { transform: rotate(0); } 60% { transform: rotate(-3deg); } 64% { transform: rotate(3deg); } 68% { transform: rotate(-3deg); } 72% { transform: rotate(3deg); } 76% { transform: rotate(-2deg); } }
+@keyframes lpjeje { 0%,57%,80%,100% { opacity: 0; transform: translateY(6px) scale(.7); } 60%,76% { opacity: 1; transform: none; } }
+@keyframes lpfloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.lp-bot { animation: lpfloat 4s ease-in-out infinite; }
+.lp-blink { transform-origin: 100px 94px; animation: lpblink 8s infinite; }
+.lp-eyes-off { animation: lpeyesoff 8s infinite; }
+.lp-eyes-on { opacity: 0; animation: lpeyeson 8s infinite; }
+.lp-shake { transform-origin: 100px 130px; animation: lpshake 8s infinite; }
+.lp-jeje { opacity: 0; transform-origin: 150px 30px; animation: lpjeje 8s infinite; }
+@media (prefers-reduced-motion: reduce) { .lp-bot, .lp-blink, .lp-eyes-off, .lp-shake, .lp-jeje { animation: none !important; } .lp-eyes-on { opacity: 0 !important; } .lp-jeje { opacity: 0 !important; } }
