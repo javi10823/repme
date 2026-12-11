@@ -1,13 +1,12 @@
 import './globals.css';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
-import { DEFAULT_LOCALE, LANG_COOKIE, isLocale, type Locale } from '@/i18n/core';
+import { LANG_COOKIE, pickLocale, type Locale } from '@/i18n/core';
 import { translate } from '@/i18n/translate';
 import { I18nProvider } from '@/i18n';
 
 async function currentLocale(): Promise<Locale> {
-  const v = (await cookies()).get(LANG_COOKIE)?.value;
-  return isLocale(v) ? v : DEFAULT_LOCALE;
+  return pickLocale((await cookies()).get(LANG_COOKIE)?.value, (await headers()).get('accept-language'));
 }
 export async function generateMetadata(): Promise<Metadata> {
   const l = await currentLocale();

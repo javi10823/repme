@@ -66,7 +66,7 @@ Security: JWT is validated with `auth.getUser`; costly operations are restricted
 
 ## Languages
 
-The UI is available in **Spanish (default)** and **English**. A switcher (ES | EN) is on the landing page and inside the app; the choice is stored in the `repme_lang` cookie.
+The UI is available in **Spanish** and **English**. The language is detected from the browser (`Accept-Language`): Spanish browsers get Spanish, English browsers get English, anything else falls back to Spanish. A switcher (ES | EN) is on the landing page and inside the app; once the visitor picks a language it is stored in the `repme_lang` cookie and wins over detection.
 
 - Dictionaries live in `src/i18n/es/*.ts` (source of truth) and `src/i18n/en/*.ts`; TypeScript fails the build if a key is missing in English. Add a language by adding a locale file set and an entry in `src/i18n/core.ts`.
 - Engine explanations (gate and decision reasons) are saved as a stable code plus parameters and translated when displayed; rows saved before this change keep their original English text.
