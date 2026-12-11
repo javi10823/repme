@@ -44,16 +44,29 @@ IDIOMA DE SALIDA: todos los textos que devuelvas (claim, relevance, reason, stra
 Output schema.`;
 
 /** Extra instructions per affinity ring. Generic: the topic always comes from the user's own goal and profile. */
-export function researchPrompt(ring: 1 | 2 | 3): string {
-  if (ring === 1) return RESEARCH_PROMPT;
-  if (ring === 2) return `${RESEARCH_PROMPT}
+export function researchPrompt(ring: 1 | 2 | 3, area: Area | null = null): string {
+  const base = area ? RESEARCH_PROMPT + areaResearchNote(area) : RESEARCH_PROMPT;
+  if (ring === 1) return base;
+  if (ring === 2) return `${base}
 CÍRCULO 2 (búsqueda ampliada): los círculos anteriores ya se agotaron. Esta vez, en lugar de quienes trabajan EN el tema central,
 buscá personas con trabajo COMPLEMENTARIO o vecino: quienes lo usan, lo contratan, lo implementan para otros o lo enseñan,
 o disciplinas cercanas con colaboración plausible. Esto reemplaza la regla de no alejarse del tema y la de descartar otros rubros,
 pero igual exigí identidad pública, vínculo comprobable con la ciudad y un hecho profesional específico.`;
-  return `${RESEARCH_PROMPT}
+  return `${base}
 CÍRCULO 3 (conectores de comunidad): los círculos anteriores ya se agotaron. Buscá personas que ORGANIZAN o CONVOCAN a la comunidad
 del tema en la ciudad: comunidades, meetups, eventos, instituciones, medios, aceleradoras, espacios de trabajo o universidades.
 No tienen que trabajar en el tema central; sirven para que te presenten a gente del tema. Esto reemplaza la regla de no alejarse del tema.
 Exigí igualmente identidad pública, vínculo comprobable con la ciudad y un hecho específico (qué organizan, cuándo, dónde).`;
 }
+
+export type Area = { name: string; label: string; radius_km: number; nearby: { name: string; admin1: string | null; km: number }[] };
+
+/** Extra research instructions when the user set a search radius. Distances come from our own list; the model must never state or invent them. */
+export const areaResearchNote = (a: Area) => `
+ÁREA DE BÚSQUEDA AMPLIADA: además de la ciudad principal (${a.name}), son válidas las personas con vínculo documentado con alguna de las localidades de <nearby_places>
+(hasta ${a.radius_km} km). Para cada persona indicá en qué localidad trabaja o vive y citá esa localidad en la evidencia de ubicación.
+No inventes ni cites distancias: ya las calculamos. Seguí sin deducir la residencia por la sede de una empresa.`;
+
+export const evalPromptFor = (a: Area | null) => a ? `${EVAL_PROMPT}
+UBICACIÓN: hay un radio de búsqueda. Si la persona se vincula con una localidad de <nearby_places> (no con la ciudad principal ${a.name}), poné en "place" el nombre EXACTO de esa localidad tal como figura en la lista,
+y marcá city_supported=true solo si una evidencia de tipo location, con fuente, nombra esa localidad. Si se vincula con la ciudad principal, "place" = null. Nunca escribas distancias.` : EVAL_PROMPT;

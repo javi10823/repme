@@ -1,5 +1,7 @@
 import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
+import { normPlace } from './geo';
+import type { Area } from './prompts';
 
 export const WEIGHTS = { goal: 30, mutual: 25, evidence: 20, timing: 15, feasibility: 10 } as const;
 export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
@@ -43,7 +45,17 @@ export function validChannels(c: Cand, catalog: Map<string, Source>, why?: strin
   return out;
 }
 
-export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked: boolean): Gate[] {
+/** Where the person is: the main city, or one town from OUR nearby list (distance never comes from the model). */
+export function placeOf(c: Cand, area: Area | null): { kind: 'city' } | { kind: 'near'; name: string; km: number } | { kind: 'unmatched' } {
+  const p = c.place ? normPlace(c.place) : '';
+  if (!area || !p || p === normPlace(area.name)) return { kind: 'city' };
+  const hits = area.nearby.filter(n => normPlace(n.name) === p);
+  return hits.length === 1 ? { kind: 'near', name: hits[0].name, km: hits[0].km } : { kind: 'unmatched' };
+}
+
+export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked: boolean, area: Area | null = null): Gate[] {
+  const where = placeOf(c, area);
+  const locCited = (name: string) => c.evidence.some(e => e.kind === 'location' && catalog.has(e.source_id) && normPlace(e.claim).includes(normPlace(name)));
   const ev = c.evidence;
   const idsOk = ev.every(e => catalog.has(e.source_id)) && c.strategy.source_ids.every(s => catalog.has(s)) &&
     (c.profile_source_id === null || catalog.has(c.profile_source_id));
@@ -51,7 +63,11 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
   const hook = ev.find(e => e.kind === 'professional_hook' && catalog.has(e.source_id));
   return [
     { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => e.kind === 'identity' && catalog.has(e.source_id)), reason: 'Individual identity backed by a cited source' },
-    { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)), reason: 'Documented link to the target city (not inferred from company HQ)' },
+    where.kind === 'city'
+      ? { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)), reason: 'Documented link to the target city (not inferred from company HQ)' }
+      : where.kind === 'near'
+        ? { key: 'local', passed: c.city_supported && locCited(where.name), reason: `Documented link to ${where.name}, about ${where.km} km from ${area!.name} (distance computed from the town list, not from the source)` }
+        : { key: 'local', passed: false, reason: 'Location not matched to your search area' },
     { key: 'professional_hook', passed: !!hook, reason: 'A specific professional fact with a cited source' },
     { key: 'source_ids', passed: idsOk && evIds.size === ev.length, reason: 'All evidence/strategy source IDs exist in the real source catalog' },
     { key: 'mutual', passed: c.strategy.value_we_offer.trim().length > 0 && c.strategy.value_for_user.trim().length > 0, reason: 'Value for both sides is stated' },
@@ -63,16 +79,17 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
 export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
 export type Scored = {
   c: Cand; key: string; gates: Gate[]; channels: Channel[]; base: number;
-  decision: Decision; reason: string;
+  decision: Decision; reason: string; place?: string | null; place_km?: number | null;
 };
 
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number): Scored[] {
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
     const key = identityKey(c, catalog);
     const dup = seen.has(key); seen.add(key);
-    const gates = professionalGates(c, catalog, blockedKeys.has(key));
+    const gates = professionalGates(c, catalog, blockedKeys.has(key), area);
+    const where = placeOf(c, area);
     gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run' });
     const base = baseScore(c.dimensions);
     const thr: Gate[] = [
@@ -92,7 +109,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; }
     else if (!channels.length) { decision = 'pending_contact'; reason = 'Passes all professional gates but no direct professional channel with a source was found'; }
     else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; }
-    scored.push({ c, key, gates: all, channels, base, decision, reason });
+    scored.push({ c, key, gates: all, channels, base, decision, reason, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
   }
   rank(scored, batchSize);
   return scored;
@@ -102,7 +119,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
 export function rank(scored: Scored[], batchSize: number) {
   const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
     (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) ||
-    b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || a.key.localeCompare(b.key));
+    b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || (a.place_km ?? 0) - (b.place_km ?? 0) || a.key.localeCompare(b.key));
   const top = Math.min(batchSize, 2); let n = 0;
   for (const s of valid) {
     const ring = ringOf(s.c.dimensions.goal.value) ?? 3;

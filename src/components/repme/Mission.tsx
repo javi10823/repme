@@ -21,7 +21,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     display_name: profile.display_name, headline: pi.headline ?? '', city: profile.city, years: pi.years_experience?.toString() ?? '', bio: profile.bio,
     value_offer: pi.value_offer ?? '', specialties: pi.specialties.join(', '), skills: pi.skills.join(', '), industries: pi.industries.join(', '),
     linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '',
-    goal: profile.goal, batch: profile.batch_size === 1 ? 1 : 2,
+    goal: profile.goal, batch: profile.batch_size === 1 ? 1 : 2, radius: profile.search_radius_km ?? 0,
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(p => ({ ...p, [k]: v }));
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     const input: ProfileEditable = {
       display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url),
       professional_identity: identity, avatar_id: profile.avatar_id, whatsapp_number: profile.whatsapp_number, whatsapp_confirmed: profile.whatsapp_confirmed,
-      whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: profile.daily_contact_limit, frequency: 'manual',
+      whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: profile.daily_contact_limit, frequency: 'manual', search_radius_km: f.radius,
     };
     const r = await api.saveProfile(input);
     setBusy(null);
@@ -152,6 +152,13 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
               <legend className="text-[13px] font-semibold">How many opportunities to select</legend>
               <div className="mt-2 flex gap-2">{[1, 2].map(n => <button key={n} type="button" disabled={dis} aria-pressed={f.batch === n} onClick={() => set('batch', n)} className={`min-h-11 min-w-16 rounded-xl border px-4 font-semibold ${f.batch === n ? 'border-primary bg-tint text-primary' : 'border-input bg-white'}`}>{n}</button>)}</div>
               <p className="mt-1 text-[12px] text-ink2">Applies to the next search.</p>
+            </fieldset>
+            <fieldset className="mt-4">
+              <legend className="text-[13px] font-semibold">Search radius</legend>
+              <div className="mt-2 flex flex-wrap gap-2">{([[0, 'City only'], [25, '25 km'], [50, '50 km'], [100, '100 km'], [200, '200 km']] as const).map(([km, l]) => <button key={km} type="button" disabled={dis} aria-pressed={f.radius === km} onClick={() => set('radius', km)} className={`min-h-11 rounded-xl border px-4 font-semibold ${f.radius === km ? 'border-primary bg-tint text-primary' : 'border-input bg-white'}`}>{l}</button>)}</div>
+              <p className="mt-1 text-[12px] text-ink2">Include people in nearby towns. Distances are computed by RepMe (town centre to city centre). Applies after you save.</p>
+              {profile.geo && (profile.search_radius_km ?? 0) > 0 && <p className="mt-1 text-[12px] font-semibold text-primary">Searching around {profile.geo.label} · {profile.geo.nearby.length} towns within {profile.geo.radius_km} km. Places: GeoNames.</p>}
+              {!profile.geo && (profile.search_radius_km ?? 0) > 0 && <p className="mt-1 text-[12px] font-semibold text-warn">Couldn’t locate this city, so searches will cover the city only.</p>}
             </fieldset>
           </Card>
         </div>

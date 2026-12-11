@@ -21,7 +21,7 @@ export const strategyKeys = ['shared_topic', 'complementary_expertise', 'project
 export const BatchSchema = z.object({
   candidates: z.array(z.object({
     full_name: z.string(), role: z.string().nullable(), organization: z.string().nullable(),
-    profile_source_id: z.string().nullable(), city_supported: z.boolean(),
+    profile_source_id: z.string().nullable(), city_supported: z.boolean(), place: z.string().nullable(),
     contact_channels: z.array(z.object({ kind: z.enum(['email', 'whatsapp']), value: z.string(), source_id: z.string(), attribution: z.string() })),
     recommended_channel: z.enum(['email', 'whatsapp']).nullable(),
     evidence: z.array(z.object({

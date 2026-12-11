@@ -34,6 +34,9 @@ export type ProfileView = {
   frequency: 'manual' | 'daily' | 'weekdays'; created_at: string;
   /** Supabase Storage path (private bucket `avatars`) and a short-lived signed URL. */
   avatar_path: string | null; avatar_url: string | null;
+  /** Search radius around `city` in km (0 = city only) and the area resolved from it. */
+  search_radius_km?: number;
+  geo?: { label: string; radius_km: number; name: string; nearby: { name: string; admin1: string | null; km: number }[] } | null;
 };
 export type SourceView = {
   id: string; title: string; url: string | null;
@@ -61,6 +64,8 @@ export type OpportunityView = {
   contact_channels: ContactChannel[]; contact_status: 'available' | 'pending';
   recommended_channel: 'email' | 'whatsapp' | null;
   skipped: boolean; public_profile_links: PublicProfileLink[];
+  /** Nearby town (from the search-radius list) and its distance in km, computed by RepMe. */
+  place?: string | null; place_km?: number | null;
   draft_trace_valid: boolean; own_whatsapp_snapshot: string | null;
   gates: { key: string; passed: boolean; reason: string }[];
   source_mode: 'web' | 'provided' | 'fixture'; evidence: EvidenceView[];

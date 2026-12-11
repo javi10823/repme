@@ -51,3 +51,7 @@ export function confetti(origin?: HTMLElement | null) {
     ], { duration: 1100 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
   }
 }
+
+/** Honest location label: the town and the distance WE computed (town centre to city centre), or null for people in the main city. */
+export const placeLabel = (o: OpportunityView, city?: string) =>
+  o.place && o.place_km != null ? `${o.place} · about ${o.place_km} km${city ? ` from ${city.split(',')[0].trim()}` : ' away'}` : null;

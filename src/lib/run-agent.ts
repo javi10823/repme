@@ -3,7 +3,7 @@ import { zodTextFormat } from 'openai/helpers/zod';
 import { admin } from './supabase-server';
 import { ApiError } from './env.server';
 import { AI, BatchSchema, openai, type Cand } from './ai';
-import { EVAL_PROMPT, researchPrompt } from './prompts';
+import { evalPromptFor, researchPrompt, type Area } from './prompts';
 import { decide, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 
@@ -30,16 +30,23 @@ function buildCatalog(resp: any): Source[] {
 
 type Pass = { catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number };
 
+const areaOf = (profile: Profile): Area | null => {
+  const g = profile.geo as { name?: string; label?: string; radius_km?: number; nearby?: Area['nearby'] } | null | undefined;
+  return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby } : null;
+};
+
 async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1): Promise<Pass> {
   const pi = profile.professional_identity as Record<string, unknown>;
+  const area = areaOf(profile);
+  const nearbyBlock = area ? `<nearby_places radius_km="${area.radius_km}">\n${area.nearby.map(n => `${n.name}${n.admin1 ? ' (' + n.admin1 + ')' : ''}`).join('; ')}\n</nearby_places>\n` : '';
   const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
-  const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
+  const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
     `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
   let research;
   try {
     research = await openai().responses.create({
-      model: AI.model, instructions: researchPrompt(ring), input,
+      model: AI.model, instructions: researchPrompt(ring, area), input,
       reasoning: { effort: 'low' }, tools: [{ type: 'web_search' }], tool_choice: 'required',
       max_tool_calls: AI.maxWebToolCalls, include: ['web_search_call.action.sources'], store: false,
       max_output_tokens: AI.researchMaxTokens,
@@ -51,14 +58,14 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   if (!ranWeb || !catalog.length) throw new ApiError(502, 'NO_WEB_SOURCES', 'Web search returned no sources');
   await onStage('evaluation');
 
-  const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
+  const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     `<source_catalog>\n${JSON.stringify(catalog.map(s => ({ id: s.id, title: s.title, url: s.url })))}\n</source_catalog>\n` +
     `<research untrusted="true">\n${research.output_text}\n</research>\n` +
     `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo 3 candidatos.`;
   let parsed;
   try {
     parsed = await openai().responses.parse({
-      model: AI.model, instructions: EVAL_PROMPT, input: evalInput, reasoning: { effort: 'none' }, store: false,
+      model: AI.model, instructions: evalPromptFor(area), input: evalInput, reasoning: { effort: 'none' }, store: false,
       max_output_tokens: AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
     } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
   } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
@@ -71,7 +78,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const ex = new Set(exclude.map(norm));
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2), catMap, inTok, outTok };
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area), catMap, inTok, outTok };
 }
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
@@ -145,7 +152,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const openOk = !!c.strategy.opening_evidence_id && c.evidence.some(e => e.id === c.strategy.opening_evidence_id);
       return {
         user_id: uid, run_id: runId, identity_key: s.key, mode: 'networking',
-        full_name: c.full_name, organization: c.organization, role: c.role,
+        full_name: c.full_name, organization: c.organization, role: c.role, place: s.place ?? null, place_km: s.place_km ?? null,
         profile_url: c.profile_source_id ? catMap.get(c.profile_source_id)?.url ?? null : null,
         email: email?.value ?? null, email_status: email ? 'published' : 'unavailable',
         contact_channels: s.channels, contact_status: s.channels.length ? 'available' : 'pending',

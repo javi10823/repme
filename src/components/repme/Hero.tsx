@@ -2,7 +2,7 @@
 import { ArrowRight, Mail, MessageCircle, FileSearch, ShieldAlert } from 'lucide-react';
 import type { OpportunityView, ProfileView } from '@/types/ui';
 import { Avatar, Btn, Card, Chip, youSrc } from './ui';
-import { channelLabel, ringLabel, firstName } from './util';
+import { channelLabel, placeLabel, ringLabel, firstName } from './util';
 
 export function Diagram({ o, you }: { o: OpportunityView; you: ProfileView }) {
   const s = o.strategy;
@@ -56,6 +56,7 @@ export function Hero({ o, you, first, sources, onReview, onSkip, onResearch, can
       <div className="mt-1 text-[14px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</div>
       <div className="mt-2 flex flex-wrap gap-2">
         {ringLabel(o) && <Chip tone={ringLabel(o)!.ring === 1 ? 'mint' : 'amber'}>{ringLabel(o)!.text}</Chip>}
+        {placeLabel(o, you.city) && <Chip tone="gray">{placeLabel(o, you.city)}</Chip>}
         <Chip tone="mint">{ch?.kind === 'whatsapp' ? <MessageCircle size={13} /> : <Mail size={13} />} Contact: {ch ? `${channelLabel(o)} published` : 'no direct channel'}</Chip>
         {o.source_mode === 'fixture' && <Chip tone="amber">Fictional example</Chip>}
       </div>

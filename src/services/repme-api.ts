@@ -16,6 +16,7 @@ export type ProfileEditable = {
   batch_size: number;
   daily_contact_limit: number;
   frequency: 'manual' | 'daily' | 'weekdays';
+  search_radius_km?: number;
 };
 
 export type UserEventKind =

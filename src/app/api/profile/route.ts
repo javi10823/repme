@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrSeedProfile, signedAvatar } from '@/lib/profile';
+import { resolveArea } from '@/lib/geo';
 
 export const runtime = 'nodejs';
 const CAPS = { research: true, cvImport: true, publicProfiles: false, replyAnalysis: false, business: false, learning: false, apollo: false, emailTest: false, scheduler: false };
@@ -21,6 +22,7 @@ const Body = z.object({
   professional_identity: Identity.optional(), avatar_id: z.number().int().min(1).max(10).nullable().optional(),
   whatsapp_number: z.string().max(30).nullable().optional(), whatsapp_confirmed: z.boolean().optional(),
   whatsapp_share_enabled: z.boolean().optional(),
+  search_radius_km: z.number().int().min(0).max(200).optional(),
   mode: z.literal('networking'), batch_size: z.number().int().min(1).max(2),
   daily_contact_limit: z.number().int().min(1).max(10).optional(), frequency: z.literal('manual').optional(),
 });
@@ -39,10 +41,13 @@ export const POST = handle(async (req: Request) => {
   const { user } = await requireUser(req);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new ApiError(422, 'INVALID_INPUT', parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '));
-  await getOrSeedProfile(user.id);
+  const current = await getOrSeedProfile(user.id);
   const d = parsed.data;
   if (d.whatsapp_share_enabled && !d.whatsapp_confirmed) throw new ApiError(422, 'INVALID_INPUT', 'Confirm the WhatsApp number before enabling sharing');
-  const { data, error } = await admin().from('repme_profiles').update(d).eq('user_id', user.id).select('*').single();
+  // Resolve the search area once, at save time (cached 30 days). Any failure => no area => the engine searches the typed city only.
+  const radius = d.search_radius_km ?? (current as any).search_radius_km ?? 0;
+  const geo = radius > 0 ? await resolveArea(d.city, radius).catch(() => null) : null;
+  const { data, error } = await admin().from('repme_profiles').update({ ...d, search_radius_km: radius, geo }).eq('user_id', user.id).select('*').single();
   if (error) throw new ApiError(503, 'DB_ERROR', 'Could not save profile');
   return NextResponse.json({ profile: await view(data), capabilities: CAPS });
 });
