@@ -65,6 +65,15 @@ No tienen que trabajar en el tema central; sirven para que te presenten a gente 
 Exigí igualmente identidad pública, vínculo comprobable con la ciudad y un hecho específico (qué organizan, cuándo, dónde).`;
 }
 
+/** Engine B: ONE wide pass instead of two parallel rings. Core-topic people first, complementary people to fill up to eight. */
+export function researchPromptWide(area: Area | null = null, lang: Locale = 'es'): string {
+  const base = researchPromptRaw(1, area)
+    .replace('hasta TRES personas', 'hasta OCHO personas')
+    .replace('máximo 90 palabras', 'máximo 60 palabras');
+  return `${base}
+AMPLITUD: devolvé hasta OCHO personas distintas. Primero quienes trabajan EN el tema central (marcalas "núcleo"); si hay menos de ocho, completá con trabajo COMPLEMENTARIO o vecino (quienes lo usan, lo implementan para otros o lo enseñan; marcalas "complementaria"). Esto flexibiliza la regla de no alejarse del tema solo para las complementarias; igual exigí identidad pública, vínculo comprobable con la ciudad y un hecho profesional específico con URL. Variedad de organizaciones: no repitas la misma empresa más de dos veces.`.split('{{LANG_NAME}}').join(LANG_NAME[lang]);
+}
+
 export type Area = { name: string; label: string; radius_km: number; nearby: { name: string; admin1: string | null; km: number }[] };
 
 /** Extra research instructions when the user set a search radius. Distances come from our own list; the model must never state or invent them. */

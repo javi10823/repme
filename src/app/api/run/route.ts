@@ -14,6 +14,7 @@ export const maxDuration = 300;
 const Body = z.object({
   request_id: z.string().uuid(),
   provided_profiles: z.array(z.string().url().startsWith('https://')).max(3).optional(),
+  engine: z.enum(['A', 'B']).optional(), // honored for the owner only (A/B comparison of engines)
 });
 
 export const POST = handle(async (req: Request) => {
@@ -42,7 +43,7 @@ export const POST = handle(async (req: Request) => {
     if (error.code === '23505') throw new ApiError(409, 'RUN_ACTIVE', 'A run is already in progress');
     throw new ApiError(503, 'DB_ERROR', 'Could not create run');
   }
-  await executeRun({ runId: run.id, profile: { ...(profile as object), run_language: langFromReq(req) } as never, provided: parsed.data.provided_profiles ?? [] });
+  await executeRun({ runId: run.id, profile: { ...(profile as object), run_language: langFromReq(req) } as never, provided: parsed.data.provided_profiles ?? [], engine: user.id === process.env.DEMO_OWNER_USER_ID ? parsed.data.engine : undefined });
   const { data: done } = await db.from('repme_runs').select('status,error_code').eq('id', run.id).eq('user_id', user.id).single();
   if (done?.status === 'failed') await guard.refund(); // a search that failed costs the user nothing
   return NextResponse.json({ runId: run.id, status: done?.status, error_code: done?.error_code ?? null });

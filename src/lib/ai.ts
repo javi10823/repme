@@ -10,6 +10,8 @@ export const AI = {
   // web_search calls per pass: per ring, see maxWebCallsFor in run-plan.ts (docs/PLAN-COSTOS.md P1).
   maxResearchCandidates: 3, maxSelected: 2,
   researchMaxTokens: 2400, decisionMaxTokens: 3800,
+  // Engine B (one wide pass, up to 8 people, drafts written afterwards only for the selected ones).
+  wideCandidates: 8, wideResearchMaxTokens: 3800, wideDecisionMaxTokens: 9000, wideWebCalls: 5,
 } as const;
 
 let _c: OpenAI | null = null;

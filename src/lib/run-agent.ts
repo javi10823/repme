@@ -5,7 +5,8 @@ import { ApiError } from './env.server';
 import { AI, BatchSchema, withBody, type Cand } from './ai';
 import { callAI } from './usage';
 import { log as obsLog } from './log';
-import { evalPromptFor, researchPrompt, type Area } from './prompts';
+import { evalPromptFor, researchPrompt, researchPromptWide, type Area } from './prompts';
+import { draftForOpportunity } from './draft';
 import { decide, identityKey, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
@@ -23,6 +24,8 @@ import { isDevFixtures } from './dev-fixtures';
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
 const PAGE_MAX = 10;
+/** Engine B: the evaluation does not write drafts; this marker lets `decide` treat the person as having one until the real draft is written for the selected ones. */
+const DRAFT_PENDING = '__draft_pending__';
 /** A search must leave at least this many viable people (recommended + reserve + pending contact); below it the second wave runs. */
 const MIN_CANDIDATES = 5;
 /** Never start the reader when less than this is left before the run deadline (persisting the rows still needs time). */
@@ -59,8 +62,8 @@ const areaOf = (profile: Profile): Area | null => {
   return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby } : null;
 };
 
-async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set()): Promise<Pass> {
-  const label = `ring${ring}${enrich ? '+enrich' : ''}`;
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set(), wide = false): Promise<Pass> {
+  const label = wide ? 'wide' : `ring${ring}${enrich ? '+enrich' : ''}`;
   const pi = profile.professional_identity as Record<string, unknown>;
   const area = areaOf(profile);
   const nearbyBlock = area ? `<nearby_places radius_km="${area.radius_km}">\n${area.nearby.map(n => `${n.name}${n.admin1 ? ' (' + n.admin1 + ')' : ''}`).join('; ')}\n</nearby_places>\n` : '';
@@ -71,10 +74,10 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   let research; const tR0 = Date.now();
   try {
     research = await callAI({ kind: 'research', userId: profile.user_id, runId, label }, {
-      model: AI.model, instructions: researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es'), input,
+      model: AI.model, instructions: wide ? researchPromptWide(area, ((profile as any).run_language as Locale) ?? 'es') : researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es'), input,
       reasoning: { effort: 'low' }, tools: [webSearchTool(ring, enrich, provided.length > 0)], tool_choice: 'required',
-      max_tool_calls: maxWebCallsFor(ring, enrich), include: ['web_search_call.action.sources'], store: false,
-      max_output_tokens: AI.researchMaxTokens,
+      max_tool_calls: wide ? AI.wideWebCalls : maxWebCallsFor(ring, enrich), include: ['web_search_call.action.sources'], store: false,
+      max_output_tokens: wide ? AI.wideResearchMaxTokens : AI.researchMaxTokens,
     }, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
   } catch { throw new ApiError(502, 'RESEARCH_FAILED', 'Research call failed or timed out'); }
   const tResearchMs = Date.now() - tR0;
@@ -87,12 +90,13 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     `<source_catalog>\n${JSON.stringify(catalog.map(s => ({ id: s.id, title: s.title, url: s.url })))}\n</source_catalog>\n` +
     `<research untrusted="true">\n${research.output_text}\n</research>\n` +
-    `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo 3 candidatos.`;
+    `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo ${wide ? AI.wideCandidates : 3} candidatos.` +
+    (wide ? ' NO redactes correo: subject, greeting y paragraphs siempre null (el borrador se escribe después solo para los elegidos). Cada razón y cada campo de strategy, en UNA frase corta.' : '');
   let parsed; const tE0 = Date.now();
   try {
     parsed = await callAI({ kind: 'evaluation', userId: profile.user_id, runId, label }, {
       model: AI.model, instructions: evalPromptFor(area, ((profile as any).run_language as Locale) ?? 'es', msgStyleOf(profile)), input: evalInput, reasoning: { effort: 'none' }, store: false,
-      max_output_tokens: AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
+      max_output_tokens: wide ? AI.wideDecisionMaxTokens : AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
     }, { parse: true, signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
   } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
   const tEvalMs = Date.now() - tE0;
@@ -104,13 +108,14 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(normName)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const funnel = { sources: catalog.length, returned: batch.candidates.length, dropped_name: 0, dropped_identity: 0, kept: 0 };
-  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).map(c => (wide && !c.body ? { ...c, body: DRAFT_PENDING } : c)).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, wide ? AI.wideCandidates : AI.maxResearchCandidates);
   funnel.kept = cands.length;
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
 
-export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
+export async function executeRun(opts: { runId: string; profile: Profile; provided: string[]; engine?: 'A' | 'B' }) {
   const { runId, profile, provided } = opts;
+  const engineB = (opts.engine ?? (process.env.REPME_ENGINE === 'B' ? 'B' : 'A')) === 'B';
   const uid = profile.user_id;
   const runStart = Date.now();
   /** Development mode without OpenAI: recorded fictional answers; every row this run writes is marked (src/lib/dev-fixtures.ts). */
@@ -139,7 +144,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 120), ...seenRecent.slice(0, 30)])].slice(0, 140);
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
-    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; pagesOk?: boolean; photo?: string | null; signals?: Signal[] };
+    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; pagesOk?: boolean; photo?: string | null; signals?: Signal[]; draft?: { subject: string | null; body: string } };
     let items: Item[] = []; const catalogs: Source[] = []; let excerpt = '';
     const ingest = (p: Pass, viaProvided: boolean) => { for (const x of p.scored) items.push({ ...x, catMap: p.catMap, viaProvided, research: p.research }); catalogs.push(...p.catalog); inTok += p.inTok; outTok += p.outTok; };
     // Merge every pass: one row per person (best decision wins), then re-rank globally by affinity ring and score.
@@ -217,10 +222,12 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       excerpt = p1.research; take(p1, true); merge();
       await enrichFromPages();
     } else {
-      const wave1 = await Promise.allSettled([
-        analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId, seen),
-        analyze(profile, [], deadline, false, stage, blocked, prior, 2, runId, seen),
-      ]);
+      const wave1 = await Promise.allSettled(engineB
+        ? [analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId, seen, true)] // engine B: ONE wide pass, up to 8 people
+        : [
+          analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId, seen),
+          analyze(profile, [], deadline, false, stage, blocked, prior, 2, runId, seen),
+        ]);
       const ok = wave1.filter((r): r is PromiseFulfilledResult<Pass> => r.status === 'fulfilled');
       if (!ok.length) throw (wave1[0] as PromiseRejectedResult).reason;
       excerpt = ok[0].value.research; ok.forEach(r => take(r.value, false)); merge();
@@ -229,7 +236,14 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       await enrichFromPages();
 
       // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
-      if (nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
+      if (engineB && nViable() < MIN_CANDIDATES && elapsed() < 55_000 && !deadline.aborted) {
+        // Engine B completion pass: only when the wide pass left fewer than MIN_CANDIDATES viable people; another angle (adjacent circle), no connectors, no enrichment.
+        await stage('research');
+        const r = await Promise.allSettled([analyze(profile, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 2, runId, seen)]);
+        for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
+        merge();
+        await enrichFromPages();
+      } else if (!engineB && nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
         const names = [...prior, ...items.map(x => x.c.full_name)];
         // Contact enrichment only for close matches whose pages the reader could NOT read: for the rest it would search the same pages (P3).
@@ -258,6 +272,16 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         obsLog('warn', 'run', 'SIGNALS_FAILED', 'Public signals failed; search continues without them', { run_id: runId, user_id: uid });
       }
     }
+    // Drafts for the selected people: engine B writes none during evaluation (and engine A can miss one): written now from the facts already saved, never invented.
+    if (!fx && !deadline.aborted) {
+      const need = items.filter(x => x.decision === 'selected' && (!x.c.body || x.c.body === DRAFT_PENDING));
+      await Promise.all(need.map(async x => {
+        try {
+          const d = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: uid } as never, { full_name: x.c.full_name, organization: x.c.organization, role: x.c.role, strategy: x.c.strategy, evidence: x.c.evidence, run_id: runId }, x.channels[0]?.kind ?? null);
+          if (d) x.draft = d;
+        } catch { /* the panel offers "write the message" if it is still missing */ }
+      }));
+    }
     bestEffort();
     console.log(`[run ${runId.slice(0, 8)}] total=${elapsed()}ms people=${items.length} selected=${nSel()}`);
     if (elapsed() > 60_000) obsLog('warn', 'run', 'SLOW_SEARCH', 'Search took longer than 60 s', { run_id: runId, user_id: uid, elapsed_ms: elapsed(), passes: timings.length, people: items.length, selected: nSel() });
@@ -275,6 +299,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const email = s.channels.find(x => x.kind === 'email');
       const sigEv = (s.signals ?? []).map((g, i) => ({ id: `sig-${i + 1}`, source_id: `sig-src-${i + 1}`, claim: g.claim, date: g.date, relevance: 'public_signal', kind: g.kind, source: { id: `sig-src-${i + 1}`, title: g.source, url: g.url } }));
       const evidence = [...c.evidence.map(e => ({ ...e, source: catMap.get(e.source_id) ?? null })), ...sigEv];
+      const hasBody = !!(s.draft || (c.body && c.body !== DRAFT_PENDING));
       const openOk = !!c.strategy.opening_evidence_id && c.evidence.some(e => e.id === c.strategy.opening_evidence_id);
       return {
         user_id: uid, run_id: runId, identity_key: s.key, mode: 'networking',
@@ -287,14 +312,16 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         evidence, dimensions: c.dimensions, base_score: s.base, feedback_adjustment: 0, final_score: s.base,
         strategy: c.strategy, strategy_key: c.strategy.key, decision: s.decision, decision_reason: s.reason, reason_code: s.reason_code ?? null, reason_params: s.reason_params ?? null, refilled: false,
         ...((): { subject: string | null; body: string | null } => {
-          if (!selected || !c.body) return { subject: null, body: selected ? c.body : null };
+          if (s.draft) return { subject: rec === 'email' ? s.draft.subject : null, body: s.draft.body };
+          const cb = c.body === DRAFT_PENDING ? null : c.body;
+          if (!selected || !cb) return { subject: null, body: selected ? cb : null };
           const st = msgStyleOf(profile);
-          const p = polishDraft(c.subject, c.body, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')] });
+          const p = polishDraft(c.subject, cb, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')] });
           return { subject: rec === 'email' ? p.subject : null, body: p.body };
         })(),
         review_status: 'needs_review', draft_version: 1, approved_version: null, status: 'candidate',
-        draft_trace_valid: selected && openOk && !!c.body,
-        next_action: selected ? (c.body ? 'Review and approve the outreach' : 'Draft missing: review pending') : null,
+        draft_trace_valid: selected && openOk && hasBody,
+        next_action: selected ? (hasBody ? 'Review and approve the outreach' : 'Draft missing: review pending') : null,
       };
     });
     // Never lose a whole search because of one bad row: dedupe by identity, then fall back to row-by-row.
