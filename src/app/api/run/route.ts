@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
+import { admin, handle, requireUser } from '@/lib/supabase-server';
+import { guardCostly } from '@/lib/access';
 import { ApiError } from '@/lib/env.server';
-import { getOrSeedProfile } from '@/lib/profile';
+import { getOrCreateProfile } from '@/lib/profile';
 import { executeRun } from '@/lib/run-agent';
 import { langFromReq } from '@/lib/lang';
 
@@ -16,7 +17,6 @@ const Body = z.object({
 
 export const POST = handle(async (req: Request) => {
   const { user } = await requireUser(req);
-  requireOwner(user);
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) throw new ApiError(422, 'INVALID_INPUT', 'request_id (uuid) required; provided_profiles must be up to 3 https URLs');
   const db = admin();
@@ -29,16 +29,20 @@ export const POST = handle(async (req: Request) => {
   await db.from('repme_runs').update({ status: 'failed', error_code: 'TIMEOUT', finished_at: new Date().toISOString() })
     .eq('user_id', user.id).eq('status', 'running').lt('started_at', new Date(Date.now() - 200_000).toISOString());
 
-  const profile = await getOrSeedProfile(user.id);
+  const profile = await getOrCreateProfile(user);
+  if (!String(profile.city ?? '').trim() || !String(profile.goal ?? '').trim()) throw new ApiError(409, 'PROFILE_INCOMPLETE', 'Complete your city and goal before searching');
+  const guard = await guardCostly(user, 'run');
   const { data: run, error } = await db.from('repme_runs').insert({
     user_id: user.id, request_key: key, mode: 'networking', goal_snapshot: profile.goal,
     profile_snapshot: { display_name: profile.display_name, city: profile.city, goal: profile.goal }, stage: 'research',
   }).select('id').single();
   if (error) {
+    await guard.refund();
     if (error.code === '23505') throw new ApiError(409, 'RUN_ACTIVE', 'A run is already in progress');
     throw new ApiError(503, 'DB_ERROR', 'Could not create run');
   }
   await executeRun({ runId: run.id, profile: { ...(profile as object), run_language: langFromReq(req) } as never, provided: parsed.data.provided_profiles ?? [] });
   const { data: done } = await db.from('repme_runs').select('status,error_code').eq('id', run.id).eq('user_id', user.id).single();
+  if (done?.status === 'failed') await guard.refund(); // a search that failed costs the user nothing
   return NextResponse.json({ runId: run.id, status: done?.status, error_code: done?.error_code ?? null });
 });

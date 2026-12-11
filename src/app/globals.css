@@ -78,3 +78,52 @@ button { transition: transform .12s ease, background-color .16s ease, box-shadow
 .lp-row { transition: transform .3s, border-color .3s, background .3s; }
 .lp-row:hover { transform: translateX(6px); border-color: rgba(110,231,183,.45); background: rgba(255,255,255,.08); }
 @media (prefers-reduced-motion: reduce) { .lp-o1, .lp-o2, .lp-o3, .lp-dot, .lp-halo { animation: none !important; } .lp-row:hover { transform: none; } }
+
+/* SearchingPanel (sp-): radar scene shown while a search runs. Only transform/opacity are animated. */
+@keyframes spspin { to { transform: rotate(360deg); } }
+@keyframes spping { 0% { transform: scale(.9); opacity: .9; } 28% { transform: scale(2.1); opacity: 0; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes sppopin { from { transform: scale(0); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } to { transform: scale(1); opacity: 1; } }
+@keyframes spfadein { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sphalo { 0% { transform: scale(.85); opacity: .7; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes sphi { 0%,100% { transform: scale(.85); opacity: .9; } 50% { transform: scale(1.25); opacity: .35; } }
+@keyframes sptravel { 0% { transform: translate(0,0); opacity: 0; } 15%,80% { opacity: 1; } 100% { transform: translate(var(--tx),var(--ty)); opacity: 0; } }
+@keyframes spwrite { 0% { transform: scaleX(0); opacity: 1; } 28%,82% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes splook { 0%,14%,100% { transform: translate(0,0); } 22%,40% { transform: translate(-8px,1px); } 50%,68% { transform: translate(8px,-3px); } 76%,90% { transform: translate(0,-6px); } }
+@keyframes spcheeron { 0% { opacity: 0; } 8%,78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes spcheeroff { 0% { opacity: 1; } 8%,78% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes spshake { 0%,100% { transform: rotate(0); } 12% { transform: rotate(-5deg); } 24% { transform: rotate(5deg); } 36% { transform: rotate(-4deg); } 48% { transform: rotate(3deg); } 60% { transform: rotate(0); } }
+@keyframes spbeacon { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes sptip { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes spshine { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }
+@keyframes splive { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(2.6); opacity: 0; } }
+.sp-sweep-wrap { transition: opacity .9s ease; }
+.sp-sweep { background: conic-gradient(from 0deg, rgba(16,185,129,0) 0deg, rgba(16,185,129,0) 280deg, rgba(16,185,129,.07) 320deg, rgba(16,185,129,.26) 359deg, rgba(16,185,129,0) 360deg); animation: spspin 4.5s linear infinite; will-change: transform; }
+.sp-spin-slow { animation: spspin 140s linear infinite; }
+.sp-pos { transition: transform 1.3s cubic-bezier(.6,0,.2,1); }
+.sp-state { transition: opacity .6s ease, transform .6s cubic-bezier(.2,.9,.3,1.3); }
+.sp-dot-in { animation: sppopin .6s cubic-bezier(.2,.9,.3,1.3) backwards; }
+.sp-ping { opacity: 0; animation: spping 4.5s ease-out infinite backwards; }
+.sp-seg { animation: spfadein .3s ease-out backwards; }
+.sp-fade { animation: spfadein .8s ease-out backwards; }
+.sp-halo { opacity: 0; animation: sphalo 3.2s ease-out infinite; }
+.sp-hi { animation: sphi 2s ease-in-out infinite; }
+.sp-travel { opacity: 0; animation: sptravel 2.2s ease-in-out .8s infinite; }
+.sp-pop { animation: sppopin .5s cubic-bezier(.2,.9,.3,1.3) backwards; }
+.sp-write { transform-box: fill-box; transform-origin: 0 50%; animation: spwrite 3.6s ease-in-out infinite backwards; }
+.sp-eyes { transition: transform .6s ease; }
+.sp-look { animation: splook 6s ease-in-out infinite; }
+.sp-cheer-on { opacity: 0; animation: spcheeron 2s ease both; }
+.sp-cheer-off { animation: spcheeroff 2s ease both; }
+.sp-cheer-shake { transform-origin: 100px 130px; animation: spshake 1.2s ease-in-out; }
+.sp-beacon { animation: spbeacon 1.6s ease-in-out infinite; }
+.sp-tip { animation: sptip .45s ease-out both; }
+.sp-bar { transform-origin: 0 50%; transition: transform 1s linear; }
+.sp-shine { background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); animation: spshine 1.8s ease-in-out infinite; }
+.sp-live { animation: splive 1.6s ease-out infinite; }
+@keyframes spbadge { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.45); opacity: 0; } }
+.sp-ping-badge { opacity: 0; animation: spbadge 2s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sp-sweep-wrap, .sp-travel, .sp-ping, .sp-halo, .sp-shine, .sp-live, .sp-ping-badge, .sp-cheer-on { display: none; }
+  .sp-sweep, .sp-spin-slow, .sp-dot-in, .sp-seg, .sp-fade, .sp-hi, .sp-pop, .sp-write, .sp-look, .sp-cheer-off, .sp-cheer-shake, .sp-beacon, .sp-tip { animation: none !important; }
+  .sp-pos, .sp-state, .sp-eyes, .sp-bar { transition: none !important; }
+}

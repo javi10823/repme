@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { getOrSeedProfile, signedAvatar } from '@/lib/profile';
+import { getOrCreateProfile, signedAvatar } from '@/lib/profile';
 import { resolveArea } from '@/lib/geo';
 
 export const runtime = 'nodejs';
@@ -18,7 +18,7 @@ const Identity = z.object({
 });
 const Body = z.object({
   display_name: z.string().min(1).max(120), bio: z.string().min(1).max(4000), city: z.string().min(1).max(160),
-  goal: z.string().min(1).max(1000), website: url.nullable(), contact_url: url.nullable(),
+  goal: z.string().max(1000), website: url.nullable(), contact_url: url.nullable(),
   professional_identity: Identity.optional(), avatar_id: z.number().int().min(1).max(10).nullable().optional(),
   whatsapp_number: z.string().max(30).nullable().optional(), whatsapp_confirmed: z.boolean().optional(),
   whatsapp_share_enabled: z.boolean().optional(),
@@ -33,7 +33,7 @@ async function view(p: Record<string, any>) {
 
 export const GET = handle(async (req: Request) => {
   const { user } = await requireUser(req);
-  const p = await getOrSeedProfile(user.id);
+  const p = await getOrCreateProfile(user);
   return NextResponse.json({ profile: await view(p), capabilities: CAPS });
 });
 
@@ -41,7 +41,7 @@ export const POST = handle(async (req: Request) => {
   const { user } = await requireUser(req);
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new ApiError(422, 'INVALID_INPUT', parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '));
-  const current = await getOrSeedProfile(user.id);
+  const current = await getOrCreateProfile(user);
   const d = parsed.data;
   if (d.whatsapp_share_enabled && !d.whatsapp_confirmed) throw new ApiError(422, 'INVALID_INPUT', 'Confirm the WhatsApp number before enabling sharing');
   // Resolve the search area once, at save time (cached 30 days). Any failure => no area => the engine searches the typed city only.

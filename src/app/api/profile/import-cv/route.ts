@@ -2,7 +2,8 @@ import { langFromReq, LANG_NAME_EN } from '@/lib/lang';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { zodTextFormat } from 'openai/helpers/zod';
-import { handle, requireUser, requireOwner } from '@/lib/supabase-server';
+import { handle, requireUser } from '@/lib/supabase-server';
+import { guardCostly } from '@/lib/access';
 import { inflateSync } from 'node:zlib';
 import { ApiError } from '@/lib/env.server';
 import { AI, openai } from '@/lib/ai';
@@ -41,7 +42,6 @@ Links: only full https URLs that appear in the CV.`;
 
 export const POST = handle(async (req: Request) => {
   const { user } = await requireUser(req);
-  requireOwner(user);
   const form = await req.formData().catch(() => null);
   const file = form?.get('file');
   if (!(file instanceof File)) throw new ApiError(422, 'INVALID_INPUT', 'Attach a PDF file');
@@ -50,6 +50,7 @@ export const POST = handle(async (req: Request) => {
   if (file.type !== 'application/pdf' || buf.subarray(0, 4).toString('latin1') !== '%PDF') throw new ApiError(422, 'INVALID_INPUT', 'That file is not a PDF');
 
   const links = pdfLinks(buf);
+  const guard = await guardCostly(user, 'cv');
   let parsed;
   try {
     parsed = await openai().responses.parse({
@@ -60,9 +61,9 @@ export const POST = handle(async (req: Request) => {
       ] }],
       text: { format: zodTextFormat(Cv, 'cv') },
     } as any, { signal: AbortSignal.timeout(45_000) });
-  } catch { throw new ApiError(502, 'CV_FAILED', 'Could not read the CV. Try again or fill the profile by hand.'); }
+  } catch { await guard.refund(); throw new ApiError(502, 'CV_FAILED', 'Could not read the CV. Try again or fill the profile by hand.'); }
   const c = parsed.output_parsed as z.infer<typeof Cv> | null;
-  if (!c) throw new ApiError(502, 'CV_INVALID', 'Could not read the CV. Try again or fill the profile by hand.');
+  if (!c) { await guard.refund(); throw new ApiError(502, 'CV_INVALID', 'Could not read the CV. Try again or fill the profile by hand.'); }
 
   const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   const linkedin = https(c.linkedin_url) ?? links.find(u => host(u).endsWith('linkedin.com')) ?? null;

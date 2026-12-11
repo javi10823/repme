@@ -8,17 +8,22 @@ import { sb } from '@/lib/supabase-browser';
 import { liveApi } from '@/services/repme-api.live';
 import { mockApi } from '@/services/repme-api.mock';
 import { DEMO_PROFILE } from '@/fixtures/demo';
-import type { DashboardView, GoogleStatus, OpportunityView, ProfileView } from '@/types/ui';
+import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView } from '@/types/ui';
 import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Settings } from './Settings';
 import { Login } from './Login';
+import { Signup } from './Signup';
+import { ForgotPassword } from './ForgotPassword';
+import { ResetPassword } from './ResetPassword';
+import { InviteGate } from './InviteGate';
+import { Onboarding } from './Onboarding';
 import { LangSwitch } from './LangSwitch';
 import { Landing } from './Landing';
 import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
 
-type Screen = 'opps' | 'mission' | 'settings' | 'login';
+type Screen = 'opps' | 'mission' | 'settings' | 'login' | 'signup' | 'forgot';
 
 export default function App() {
   const t = useT();
@@ -29,17 +34,22 @@ export default function App() {
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [gNotice, setGNotice] = useState<'ok' | 'error' | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [me, setMe] = useState<MeView | null>(null);
+  const [meErr, setMeErr] = useState<string | null>(null);
+  const [recovery, setRecovery] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const live = !!session;
   const api = live ? liveApi : mockApi;
   const alive = useRef(true);
+  const meRef = useRef<MeView | null>(null);
 
   useEffect(() => {
     alive.current = true;
+    if (/type=recovery/.test(window.location.hash)) setRecovery(true);
     sb().auth.getSession().then(({ data }) => alive.current && setSession(data.session));
     // Supabase re-emits the session on tab focus / token refresh: keep the same object for the same user so nothing reloads.
-    const { data: sub } = sb().auth.onAuthStateChange((_e, s) => setSession(prev => (prev && s && prev.user.id === s.user.id ? prev : s)));
+    const { data: sub } = sb().auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRecovery(true); if (e === 'SIGNED_OUT') setRecovery(false); setSession(prev => (prev && s && prev.user.id === s.user.id ? prev : s)); });
     return () => { alive.current = false; sub.subscription.unsubscribe(); };
   }, []);
 
@@ -53,6 +63,14 @@ export default function App() {
     if (d.ok && d.data.run?.status === 'running') setRunning(true);
   }, [api, live]);
 
+  /** Plan, onboarding state and quota. A failed refresh never blocks a user who already has `me`; only the first load shows a retryable error. */
+  const refreshMe = useCallback(async () => {
+    const r = await liveApi.getMe();
+    if (!alive.current) return;
+    if (r.ok) { meRef.current = r.data; setMe(r.data); setMeErr(null); }
+    else if (!meRef.current) setMeErr(errText(t, r.code, r.message));
+  }, [t]);
+
   // The server redirects back from Google with ?screen=settings&google=ok|error: read it once, then clean the URL.
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -65,15 +83,15 @@ export default function App() {
   }, []);
 
   const uid = session === undefined ? undefined : session?.user.id ?? null;
-  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setGoogle(null); setRunError(null); load(); if (uid) setScreen(s => (s === 'login' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setGoogle(null); setRunError(null); meRef.current = null; setMe(null); setMeErr(null); load(); if (uid) refreshMe(); if (uid) setScreen(s => (s === 'login' || s === 'signup' || s === 'forgot' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
   // Poll the real run stage while a run is in flight (live only).
   useEffect(() => {
     if (!running || !live) return;
-    const t = setInterval(async () => { const d = await liveApi.getDashboard('networking'); if (d.ok && alive.current) { setDash(d.data); if (d.data.run?.status !== 'running') setRunning(false); } }, 3000);
+    const t = setInterval(async () => { const d = await liveApi.getDashboard('networking'); if (d.ok && alive.current) { setDash(d.data); if (d.data.run?.status !== 'running') { setRunning(false); refreshMe(); } } }, 3000);
     return () => clearInterval(t);
-  }, [running, live]);
+  }, [running, live, refreshMe]);
 
   const find = async (provided?: string[]) => {
     setRunning(true); setRunError(null);
@@ -83,25 +101,42 @@ export default function App() {
     if (d.ok) setDash(d.data);
     // If the request dropped or another run is active, keep following the real run instead of showing an empty result.
     setRunning(d.ok && d.data.run?.status === 'running');
+    refreshMe();
   };
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
 
   const nav = [['opps', t('shell.nav.opps'), Target], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon]] as const;
-  const me = profile; // never show the fictional demo profile while a real profile is loading
+  const prof = profile; // never show the fictional demo profile while a real profile is loading
   const content = session === undefined ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
-    : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} />
+    : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
-        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} />;
+        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} />;
 
-  // Signed out: landing (its button opens the login). No fictional preview data any more.
-  if (session === null) return screen === 'login'
-    ? <div className="mx-auto min-h-dvh max-w-md p-4 pt-10"><Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} /></div>
-    : <Landing onStart={() => setScreen('login')} />;
+  // Password recovery link: choose a new password first, then continue into the app.
+  if (recovery && session) return <div className="mx-auto min-h-dvh max-w-md p-4 pt-10"><ResetPassword onDone={() => { setRecovery(false); window.history.replaceState(null, '', window.location.pathname + window.location.search); }} /></div>;
+
+  // Signed out: landing (its buttons open sign-in / sign-up). No fictional preview data any more.
+  if (session === null) {
+    const wrap = (c: React.ReactNode) => <div className="mx-auto min-h-dvh max-w-md p-4 pt-4">{c}</div>;
+    if (screen === 'login') return wrap(<Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} onSignup={() => setScreen('signup')} onForgot={() => setScreen('forgot')} />);
+    if (screen === 'signup') return wrap(<Signup onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} onLogin={() => setScreen('login')} />);
+    if (screen === 'forgot') return wrap(<ForgotPassword onBack={() => setScreen('login')} />);
+    return <Landing onStart={() => setScreen('login')} onSignup={() => setScreen('signup')} />;
+  }
+
+  // Signed in: the private beta gates everything else.
+  if (session) {
+    if (!me) return <div className="mx-auto min-h-dvh max-w-md p-4 pt-10" aria-live="polite">{meErr
+      ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{meErr}<div className="mt-2"><Btn onClick={() => { setMeErr(null); refreshMe(); }}>{t('shell.retry')}</Btn></div></div>
+      : <p className="text-[14px] text-ink2">{t('shell.loading')}</p>}</div>;
+    if (me.plan === 'waitlist') return <InviteGate api={liveApi} email={me.email} onRedeemed={() => { refreshMe(); load(); }} />;
+    if (!me.onboarded) return <Onboarding api={liveApi} me={me} profile={profile} onDone={async opts => { await Promise.all([refreshMe(), load()]); setScreen('opps'); if (opts?.startSearch) find(); }} />;
+  }
 
   return (
     <div className="min-h-dvh lg:flex">
@@ -113,7 +148,7 @@ export default function App() {
         </nav>
         <LangSwitch className="mt-auto self-start" />
         <div className="mt-3 rounded-xl bg-white/10 p-3">
-          <div className="flex min-h-9 items-center gap-2">{me && <><Avatar name={me.display_name} url={youSrc(me)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">{t('shell.mode.networking', { city: me.city.split(',')[0] })}</div></div></>}</div>
+          <div className="flex min-h-9 items-center gap-2">{prof && <><Avatar name={prof.display_name} url={youSrc(prof)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{prof.display_name}</div><div className="text-[11px] opacity-80">{t('shell.mode.networking', { city: prof.city.split(',')[0] })}</div></div></>}</div>
           {live ? <button onClick={signOut} className="mt-2 flex min-h-9 items-center gap-1 text-[12px] font-semibold text-mint"><LogOut size={13} /> {t('shell.signOut')}</button>
             : <button onClick={() => setScreen('login')} className="mt-2 min-h-9 text-[12px] font-semibold text-mint">{t('shell.signIn')}</button>}
         </div>

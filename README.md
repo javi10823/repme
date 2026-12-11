@@ -102,3 +102,12 @@ Create a Google Cloud OAuth client (Web), enable the Gmail API, and set `GOOGLE_
 - The 10 avatars are illustrations from the design handoff, not real photos.
 - Not covered by automated tests (hackathon scope); verified manually and by API against production.
 - Clipboard copy needs a browser that allows it; otherwise the app shows the text to copy manually and does not log an export.
+
+## Beta access, sign-up and quotas
+
+- Sign-up is open (email + password, or Google once configured), but the beta is **invite-only**: an account without a code is on the waitlist and cannot search. The owner creates codes in Settings (`POST /api/admin/invites`); `POST /api/invite/redeem` upgrades an account to `beta`.
+- New accounts start with an **empty profile** and go through a 6-step onboarding (`POST /api/onboarding/complete` records the terms acceptance).
+- Beta quotas per account: 3 searches/day and 15/month, 3 CV imports/day and 3/month (UTC), enforced atomically by the `consume_quota` SQL function; failed searches are refunded. The UI shows them. The owner has no limits.
+- Kill-switch: `runs_enabled` in `repme_settings` (or `RUNS_ENABLED=false`) pauses all searches for non-owners. `GLOBAL_MONTHLY_RUN_CAP` (default 300) is a stand-in for a USD budget until the cost per search is measured.
+- `GET /api/me`, `GET /api/account/export` and `DELETE /api/account` (owner excluded) cover plan state, data export and account deletion.
+- Pending items are tracked in [docs/DEUDA-TECNICA.md](docs/DEUDA-TECNICA.md). Migration: `supabase/migrations/005_signup_access.sql`.

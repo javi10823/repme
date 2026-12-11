@@ -13,6 +13,9 @@ export const mockApi: RepmeApi = {
   importCv: async () => OFF, saveProfile: async () => OFF, uploadAvatar: async () => OFF, deleteAvatar: async () => OFF,
   getDashboard: async () => ({ ok: true, data: structuredClone(dash) }),
   getGoogle: async () => ({ ok: true, data: { configured: false, connected: false, email: null, needs_reconnect: false, allowed: false } }),
+  getMe: async () => ({ ok: true, data: { email: null, plan: 'owner', is_owner: true, onboarded: true, terms_accepted: true, terms_version: 'demo', quota: null, limits: { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 } } } }),
+  redeemInvite: async () => NOT_ENABLED, completeOnboarding: async () => NOT_ENABLED, exportAccount: async () => NOT_ENABLED, deleteAccount: async () => NOT_ENABLED,
+  listInvites: async () => NOT_ENABLED, createInvite: async () => NOT_ENABLED,
   connectGoogle: async () => NOT_ENABLED, disconnectGoogle: async () => NOT_ENABLED, sendOpportunity: async () => NOT_ENABLED,
   startRun: async () => OFF, analyzeReply: async () => OFF,
   updateOpportunity: async (i) => {

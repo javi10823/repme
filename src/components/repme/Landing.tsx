@@ -165,7 +165,7 @@ function Circles() {
   );
 }
 
-export function Landing({ onStart }: { onStart: () => void }) {
+export function Landing({ onStart, onSignup }: { onStart: () => void; onSignup?: () => void }) {
   const t = useT();
   return (
     <div className="relative min-h-dvh overflow-hidden bg-[#07130f] text-white">
@@ -176,12 +176,13 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <div className="flex items-center gap-2 text-[17px] font-bold"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-300 text-[#07130f]">R</span> RepMe</div>
         <div className="flex items-center gap-3"><LangSwitch /><button onClick={onStart} className="min-h-11 rounded-full border border-white/20 px-5 text-[14px] font-semibold hover:bg-white/10">{t('auth.landing.signIn')}</button>
-      </div>
+        </div>
       </header>
 
       <main className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-5 pb-16 pt-6 lg:grid-cols-2 lg:pt-14">
         <div>
           <span className="lp-up inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[12px] font-semibold text-emerald-200"><Sparkles size={13} /> {t('auth.landing.badge')}</span>
+          <span className="lp-up ml-2 mt-2 inline-flex items-center rounded-full border border-amber-200/40 bg-amber-200/10 px-3 py-1 text-[12px] font-semibold text-amber-200" style={delay(1)}>{t('auth.landing.betaChip')}</span>
           <h1 className="lp-up mt-5 text-[40px] font-extrabold leading-[1.05] tracking-tight sm:text-[58px]" style={delay(1)}>
             {t('auth.landing.hero.l1')}<br />{t('auth.landing.hero.l2')} <span className="lp-grad">{t('auth.landing.hero.grad')}</span>
           </h1>
@@ -190,6 +191,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </p>
           <div className="lp-up mt-8 flex flex-wrap items-center gap-4" style={delay(3)}>
             <button onClick={onStart} className="lp-cta inline-flex min-h-14 items-center gap-2 rounded-full px-8 text-[16px] font-bold text-[#07130f]">{t('auth.landing.cta')} <ArrowRight size={18} /></button>
+            {onSignup && <button onClick={onSignup} className="min-h-14 rounded-full border border-white/25 px-7 text-[15px] font-semibold hover:bg-white/10">{t('auth.landing.signup')}</button>}
             <span className="inline-flex items-center gap-2 text-[13px] text-white/60"><ShieldCheck size={16} className="text-emerald-300" /> {t('auth.landing.neverSends')}</span>
           </div>
         </div>

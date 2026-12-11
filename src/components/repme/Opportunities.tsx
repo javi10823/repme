@@ -1,22 +1,24 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { ChevronLeft, ChevronRight, RefreshCw, Search, Undo2 } from 'lucide-react';
-import type { DashboardView, GoogleStatus, OpportunityView, ProfileView, Scenario } from '@/types/ui';
+import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { AvatarCtx, Btn, Card, Chip, Spinner, assignAvatars } from './ui';
 import { Hero, Rejection } from './Hero';
 import { Research } from './Research';
 import { Editor } from './Editor';
 import { OppList } from './OppList';
+import { QuotaCard } from './QuotaCard';
+import { SearchingPanel } from './SearchingPanel';
 
-const STAGES = [['research', 'opps.stage.research'], ['evaluation', 'opps.stage.evaluation'], ['strategy', 'opps.stage.strategy']] as const;
 
-export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged }: {
+export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, me, onMeChange }: {
   dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean; google: GoogleStatus | null;
   running: boolean; runStage: string | null; runError: string | null;
   onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void;
+  me?: MeView | null; onMeChange?: () => void;
 }) {
   const { t, locale } = useI18n();
   const [selId, setSelId] = useState<string | null>(null);
@@ -37,6 +39,10 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   const topRej = items.filter(o => o.decision === 'rejected' && o.final_score >= 65).sort((a, b) => b.final_score - a.final_score)[0];
   const editing = items.find(o => o.id === reviewId) ?? null;
   const run = dash?.run ?? null;
+  const rq = me && !me.is_owner ? me.quota?.run ?? null : null;
+  const blockReason = rq && rq.day_used >= rq.day_limit ? t('quota.blocked.day', { limit: rq.day_limit }) : rq && rq.month_used >= rq.month_limit ? t('quota.blocked.month', { limit: rq.month_limit }) : null;
+  const wasRunning = useRef(running);
+  useEffect(() => { if (wasRunning.current && !running) onMeChange?.(); wasRunning.current = running; }, [running, onMeChange]);
   const pending = items.filter(o => o.decision === 'pending_contact').length;
 
   const skip = async (o: OpportunityView, action: 'skip' | 'undo_skip') => {
@@ -57,28 +63,20 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
         </div>
         <div className="flex flex-wrap gap-2">
           {live ? (
-            <Btn v="primary" onClick={() => onFind()} disabled={running}>{running ? <><Spinner /> {t('opps.searching')}</> : run ? <><RefreshCw size={15} /> {t('opps.searchAgain')}</> : <><Search size={15} /> {t('opps.find')}</>}</Btn>
+            <Btn v="primary" onClick={() => onFind()} disabled={running || !!blockReason}>{running ? <><Spinner /> {t('opps.searching')}</> : run ? <><RefreshCw size={15} /> {t('opps.searchAgain')}</> : <><Search size={15} /> {t('opps.find')}</>}</Btn>
           ) : (
             <Btn v="primary" onClick={onSignIn}>{t('opps.signInSearch')}</Btn>
           )}
         </div>
       </header>
+      {live && blockReason && <p role="status" className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{blockReason}</p>}
+      {live && <QuotaCard me={me} compact />}
 
       {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
       {runError && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{runError} {t('opps.keptResults')}</p>}
       {skipped && <div role="status" className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-side p-3 text-[14px] text-white">{t('opps.skipped')} <button onClick={() => skip(skipped, 'undo_skip')} className="inline-flex items-center gap-1 font-semibold text-mint"><Undo2 size={14} /> {t('opps.undo')}</button></div>}
 
-      {running && (
-        <Card className="mt-4">
-          <h2 className="text-[17px] font-bold">{t('opps.working')}</h2>
-          <p className="mt-1 text-[13px] text-ink2">{profile.goal}</p>
-          <ol className="mt-3 space-y-1.5 text-[14px]">
-            {STAGES.map(([k, lk]) => { const idx = STAGES.findIndex(s => s[0] === runStage); const me = STAGES.findIndex(s => s[0] === k); return <li key={k} className={me < idx ? 'text-primary' : me === idx ? 'font-semibold' : 'text-ink2'}>{me < idx ? '✓' : me === idx ? '●' : '○'} {t(lk)}</li>; })}
-          </ol>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral"><div className="rm-indeterminate h-full w-1/4 rounded-full bg-primary" /></div>
-          <p className="mt-3 text-[13px] italic text-ink2">{t('opps.quote')}</p>
-        </Card>
-      )}
+      {running && <SearchingPanel goal={profile.goal} city={profile.city} stage={runStage} />}
 
       {!dash && !running && <p className="mt-6 text-[14px] text-ink2">{t('opps.loading')}</p>}
       {dash && !run && !running && (
@@ -109,7 +107,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
                       <textarea rows={3} value={urls} onChange={e => setUrls(e.target.value)} placeholder={t('opps.urls.placeholder')} className="mt-1 w-full rounded-xl border border-input p-3 text-[14px] font-normal" />
                     </label>
                     {urls.trim() && !urlsOk && <p className="mt-1 text-[12px] text-err">{t('opps.urls.invalid')}</p>}
-                    {live ? <Btn className="mt-2" onClick={() => onFind(parsed)} disabled={!urlsOk || running}><Search size={15} /> {t('opps.urls.research')}</Btn> : <p className="mt-2 text-[12px] text-ink2">{t('opps.urls.signIn')}</p>}
+                    {live ? <Btn className="mt-2" onClick={() => onFind(parsed)} disabled={!urlsOk || running || !!blockReason}><Search size={15} /> {t('opps.urls.research')}</Btn> : <p className="mt-2 text-[12px] text-ink2">{t('opps.urls.signIn')}</p>}
                     <p className="mt-1 text-[12px] text-ink2">{t('opps.urls.note')}</p>
                   </div></Card>
               )}

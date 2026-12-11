@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { admin, bearer, handle, requireUser, userClient } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { getOrSeedProfile, signedAvatar } from '@/lib/profile';
+import { getOrCreateProfile, signedAvatar } from '@/lib/profile';
 
 export const runtime = 'nodejs';
 const MAX = 2 * 1024 * 1024;
@@ -22,7 +22,7 @@ export const POST = handle(async (req: Request) => {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniff(bytes);
   if (!kind) throw new ApiError(422, 'INVALID_TYPE', 'Photo must be a JPG, PNG or WebP image');
-  const profile = await getOrSeedProfile(user.id);
+  const profile = await getOrCreateProfile(user);
   const sb = userClient(bearer(req));
   const path = `${user.id}/avatar-${Date.now()}.${kind.ext}`;
   const up = await sb.storage.from('avatars').upload(path, bytes, { contentType: kind.mime, upsert: false });
@@ -35,13 +35,13 @@ export const POST = handle(async (req: Request) => {
 
 export const GET = handle(async (req: Request) => {
   const { user } = await requireUser(req);
-  const p = await getOrSeedProfile(user.id);
+  const p = await getOrCreateProfile(user);
   return NextResponse.json({ avatar_path: p.avatar_path, avatar_url: await signedAvatar(p.avatar_path as string | null) });
 });
 
 export const DELETE = handle(async (req: Request) => {
   const { user } = await requireUser(req);
-  const p = await getOrSeedProfile(user.id);
+  const p = await getOrCreateProfile(user);
   if (p.avatar_path) {
     const r = await userClient(bearer(req)).storage.from('avatars').remove([p.avatar_path as string]);
     if (r.error) throw new ApiError(503, 'STORAGE_ERROR', 'Could not delete the photo');

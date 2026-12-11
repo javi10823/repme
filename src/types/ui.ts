@@ -126,3 +126,13 @@ export type DashboardView = {
     meetings_confirmed: number | null; reply_rate: number | null;
   };
 };
+
+export type QuotaKind = { day_used: number; day_limit: number; month_used: number; month_limit: number };
+export type MeView = {
+  email: string | null; plan: 'owner' | 'beta' | 'waitlist'; is_owner: boolean;
+  onboarded: boolean; terms_accepted: boolean; terms_version: string;
+  /** null for the owner (no limits). */
+  quota: { run: QuotaKind; cv: QuotaKind } | null;
+  limits: { run: { day: number; month: number }; cv: { day: number; month: number } };
+};
+export type InviteView = { code: string; note: string | null; uses: number; max_uses: number; expires_at: string | null; created_at: string };

@@ -1,6 +1,6 @@
 import { sb } from '@/lib/supabase-browser';
 import type { CvSuggestion } from '@/types/ui';
-import type { ActionResult, GoogleStatus, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
+import type { ActionResult, GoogleStatus, MeView, InviteView, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
 import type { ProfileEditable, RepmeApi } from './repme-api';
 
 async function call<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<ActionResult<T>> {
@@ -51,5 +51,21 @@ export const liveApi: RepmeApi = {
   connectGoogle: () => call<{ authUrl: string }>('/api/google/connect', { method: 'POST' }),
   disconnectGoogle: () => call<{ ok: true }>('/api/google', { method: 'DELETE' }),
   sendOpportunity: (input) => call<OpportunityView>('/api/opportunity/send', { method: 'POST', json: input }),
+  getMe: () => call<MeView>('/api/me'),
+  redeemInvite: (code) => call<{ plan: 'owner' | 'beta' | 'waitlist' }>('/api/invite/redeem', { method: 'POST', json: { code } }),
+  completeOnboarding: (input) => call<{ ok: true }>('/api/onboarding/complete', { method: 'POST', json: input }),
+  exportAccount: async () => {
+    const { data } = await sb().auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return { ok: false as const, code: 'UNAUTHORIZED', message: 'Please sign in again.' };
+    try {
+      const res = await fetch('/api/account/export', { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); return { ok: false as const, code: j.code ?? `HTTP_${res.status}`, message: j.message ?? 'Something went wrong.' }; }
+      return { ok: true as const, data: await res.blob() };
+    } catch { return { ok: false as const, code: 'NETWORK', message: 'Could not reach the server.' }; }
+  },
+  deleteAccount: (confirm_email) => call<{ ok: true }>('/api/account', { method: 'DELETE', json: { confirm_email } }),
+  listInvites: () => call<{ invites: InviteView[] }>('/api/admin/invites'),
+  createInvite: (input) => call<{ code: string }>('/api/admin/invites', { method: 'POST', json: input }),
   analyzeReply: async () => NOT_ENABLED,
 };

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { getOrSeedProfile } from '@/lib/profile';
+import { getOrCreateProfile } from '@/lib/profile';
 
 export const runtime = 'nodejs';
 const Body = z.object({
@@ -36,7 +36,7 @@ export const PATCH = handle(async (req: Request) => {
   if (b.action === 'prepare_copy') {
     if (o.approved_version !== o.draft_version || o.review_status !== 'ready') throw new ApiError(409, 'NOT_APPROVED', 'Approve the current version before copying');
     if (o.skipped || !channelOk || !gatesOk) throw new ApiError(409, 'NOT_COPYABLE', 'This opportunity can no longer be copied');
-    await getOrSeedProfile(user.id);
+    await getOrCreateProfile(user);
     return NextResponse.json(strip(o));
   }
 

@@ -1,5 +1,5 @@
 import type {
-  GoogleStatus, ActionResult, ObjectiveMode, Scenario,
+  GoogleStatus, MeView, InviteView, ActionResult, ObjectiveMode, Scenario,
   ProfileView, OpportunityView, DashboardView, ReplyAnalysisView, ProfessionalIdentity, CvSuggestion, ContactChannel
 } from '@/types/ui';
 
@@ -54,6 +54,17 @@ export interface RepmeApi {
   connectGoogle(): Promise<ActionResult<{ authUrl: string }>>;
   disconnectGoogle(): Promise<ActionResult<{ ok: true }>>;
   sendOpportunity(input: { id: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
+  /** Plan (beta/waitlist/owner), onboarding state and remaining quota. */
+  getMe(): Promise<ActionResult<MeView>>;
+  /** Beta is invite-only: redeem a code to leave the waitlist. */
+  redeemInvite(code: string): Promise<ActionResult<{ plan: 'owner' | 'beta' | 'waitlist' }>>;
+  completeOnboarding(input: { accept_terms: true; locale?: 'es' | 'en' }): Promise<ActionResult<{ ok: true }>>;
+  /** Downloads everything stored about the user (JSON). */
+  exportAccount(): Promise<ActionResult<Blob>>;
+  deleteAccount(confirmEmail: string): Promise<ActionResult<{ ok: true }>>;
+  /** Owner only. */
+  listInvites(): Promise<ActionResult<{ invites: InviteView[] }>>;
+  createInvite(input: { note?: string; max_uses?: number; expires_days?: number }): Promise<ActionResult<{ code: string }>>;
   analyzeReply(input: {
     id: string;
     request_id: string;
