@@ -98,7 +98,7 @@ const hasDirect = (ps: ObservedPoint[]) => ps.some(p => p.kind === 'email' || p.
  * Reads pages for each target and returns the observed points per target key. Never throws; stops scheduling when the budget,
  * the page cap or the outer signal runs out (pages in flight are aborted at the budget).
  */
-export async function readPages(targets: ReadTarget[], fetcher: Fetcher, o: ReadOpts = {}): Promise<{ observed: Map<string, ObservedPoint[]>; photos: Map<string, string>; stats: ReadStats }> {
+export async function readPages(targets: ReadTarget[], fetcher: Fetcher, o: ReadOpts = {}): Promise<{ observed: Map<string, ObservedPoint[]>; photos: Map<string, string>; stats: ReadStats; okKeys: Set<string> }> {
   const now = o.now ?? Date.now;
   const t0 = now(); const budgetMs = o.budgetMs ?? 8_000; const maxPages = o.maxPages ?? 10; const perPerson = o.perPerson ?? 3;
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), Math.max(1, budgetMs));
@@ -106,6 +106,8 @@ export async function readPages(targets: ReadTarget[], fetcher: Fetcher, o: Read
   const stats: ReadStats = { people: 0, pages: 0, ok: 0, blocked: 0, failed: 0, found: 0, ms: 0, truncated_budget: false };
   const observed = new Map<string, ObservedPoint[]>();
   const photos = new Map<string, string>();
+  /** Targets with at least one page fetched successfully (a target never reached because the budget ran out is not here). */
+  const okKeys = new Set<string>();
   const left = () => !budget.aborted && now() - t0 < budgetMs;
   const take = () => { if (stats.pages >= maxPages || !left()) { if (!left()) stats.truncated_budget = true; return false; } stats.pages++; return true; };
 
@@ -121,7 +123,7 @@ export async function readPages(targets: ReadTarget[], fetcher: Fetcher, o: Read
       done.add(next.url); read++;
       const r = await fetcher(next.url, budget);
       if (!r.ok) { if (r.reason === 'blocked' || r.reason === 'robots') stats.blocked++; else stats.failed++; continue; }
-      stats.ok++;
+      stats.ok++; okKeys.add(t.key);
       // Photo: only from the person's own site (and only if a redirect did not leave it). JSON-LD Person.image beats og:image.
       if (next.own && photo?.via !== 'jsonld') {
         const fh = hostOf(r.url); const rh = hostOf(next.url);
@@ -153,5 +155,5 @@ export async function readPages(targets: ReadTarget[], fetcher: Fetcher, o: Read
   await Promise.all(Array.from({ length: n }, async () => { while (pool.length && left() && stats.pages < maxPages) { const t = pool.shift()!; try { await one(t); } catch { stats.failed++; } } }));
   clearTimeout(timer);
   stats.ms = now() - t0;
-  return { observed, photos, stats };
+  return { observed, photos, stats, okKeys };
 }

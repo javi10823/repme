@@ -156,6 +156,14 @@ async function main() {
     assert.ok(Date.now() - t0 < 1_000, `took ${Date.now() - t0}ms`);
     assert.equal(stats.ok, 0);
   });
+  await test('readPages: okKeys lists only people with a page actually read (blocked/failed/unreached are not "read")', async () => {
+    const { f } = fakeFetcher({ 'https://anasosa.example/': '<p>nada</p>', 'https://brunososa.example/': { ok: false, reason: 'blocked', status: 403 } });
+    const t = (n: string) => ({ key: n, name: `${n} Sosa`, profileUrl: `https://${n}sosa.example/`, urls: [] });
+    const { okKeys } = await readPages([t('ana'), t('bruno'), t('carla')], f, { maxPages: 10 });
+    assert.deepEqual([...okKeys], ['ana']);
+    const capped = await readPages([t('ana'), t('bruno')], f, { maxPages: 0 });
+    assert.equal(capped.okKeys.size, 0);
+  });
 
   // ---------- validation of observed points ----------
   const SOURCES: Source[] = [

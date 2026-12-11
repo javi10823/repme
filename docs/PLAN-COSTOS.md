@@ -26,12 +26,16 @@ Datos: `repme_usage_log` (78 filas), `repme_runs` (54) y `repme_opportunities` (
 
 ## 2. Palancas priorizadas (base: 0,19 USD por búsqueda)
 
-**P0. Modo de desarrollo sin OpenAI** (proceso; ahorra el 100 % del gasto de pruebas de interfaz)
+**Estado (11/12/2026): P0, P1, P2 (solo ola 1) y P3 hechas en código, con tests offline (`scripts/test-run-plan.ts`, `scripts/test-dev-fixtures.ts`, `scripts/test-page-reader.ts`). Falta la validación con búsquedas reales (sección 3) y la etapa 0. P4, P5 y P6 siguen pendientes.**
+
+**P0. Modo de desarrollo sin OpenAI** (proceso; ahorra el 100 % del gasto de pruebas de interfaz) — **HECHO**
+- Implementado: `REPME_DEV_FIXTURES=1 npm run dev`. `src/lib/dev-fixtures.ts` (guarda: solo el valor `1` y `NODE_ENV` distinto de `production`; con la variable puesta y `NODE_ENV` o `VERCEL_ENV` en `production` lanza error, y `next.config.mjs` no arranca ni compila). `callAI` responde desde `scripts/fixtures/ai-responses.ts` (research, evaluation, adapt, cv_import). Marcas: `profile_snapshot`/`strategy_snapshot.dev_fixture = true` en `repme_runs`, `source_mode = 'fixture'` y nombres «Ficticia/Ficticio (dev N)» con sitios `*.example` en `repme_opportunities`, y en `repme_usage_log` `context.dev_fixture = true`, 0 tokens, 0 llamadas web y costo 0. El lector de páginas no corre en este modo. Las respuestas grabadas pasan por las puertas y la validación de contacto reales.
 - Cambio: un flag de entorno solo para desarrollo (rechazado en producción) para que `callAI` (`src/lib/usage.ts:81`) devuelva respuestas grabadas de `scripts/fixtures`. `makeCallAI` ya acepta `responses` inyectable.
 - Ahorro: este mes hubo 57 búsquedas de prueba × 0,19 ≈ 10,8 USD (si se incluye la web que no se contó).
 - Riesgo para la efectividad: ninguno. Las pruebas reales del agente se siguen haciendo con aprobación.
 
-**P1. Menos llamadas web por pasada** (ahorro ≈0,045 USD, **24 %**)
+**P1. Menos llamadas web por pasada** (ahorro ≈0,045 USD, **24 %**) — **HECHO**
+- Implementado: `maxWebCallsFor` en `src/lib/run-plan.ts` (ring1 = 4, ring2 = 3, ring3 = 3, enrich = 3; se quitó `AI.maxWebToolCalls`). En `prompts.ts` se reemplazó la «búsqueda más» por pedir la URL exacta del sitio propio o de la organización como sitio web (la lee el lector). El resto de las reglas de verificación del prompt no cambió. La pasada con perfiles aportados por el usuario usa el valor de ring1 (4).
 - Cambios:
   - Pasar `maxWebToolCalls` por anillo en vez de 5 fijo (`ai.ts:10`, `run-agent.ts:69`): ring1 = 4, ring2 = 3, ring3 y enrich = 3.
   - En `prompts.ts:10`, quitar "usá una búsqueda más para su página de contacto" y pedir en su lugar la URL del sitio propio o de la organización. Esa página la lee gratis el lector (`page-reader.ts`).
@@ -39,14 +43,16 @@ Datos: `repme_usage_log` (78 filas), `repme_runs` (54) y `repme_opportunities` (
 - Riesgo: perder personas o canales que aparecían en la 4.ª o 5.ª búsqueda.
 - Métricas: % de seleccionadas con email/WhatsApp (base 91 %), seleccionadas por corrida, `pending_contact` por corrida y canales que encontró el lector (`timings.page_reader.found`).
 
-**P2. `search_context_size: 'low'`** (ahorro ≈0,015 USD, **8 %**)
+**P2. `search_context_size: 'low'`** (ahorro ≈0,015 USD, **8 %**) — **HECHO, solo ola 1**
+- Implementado: `webSearchTool` en `src/lib/run-plan.ts`: `'low'` solo en ring1 y ring2 de la ola 1. La ola 2 (ring3 y `ring1+enrich`) y la investigación de perfiles aportados mantienen el contexto por defecto, porque corren justo cuando falta un canal directo. El SDK (`openai` 7.72) tipa el parámetro para `web_search`; sigue pendiente confirmar en la etapa 0 que gpt-5.4-mini lo respeta y si cambia la facturación.
 - Cambio: `tools: [{ type: 'web_search', search_context_size: 'low' }]` en `run-agent.ts:68`.
 - Cuenta: los 20,4k tokens no cacheados por pasada bajarían entre 40 y 50 % (estimado): unos 9k × 0,75/1M × 2 pasadas ≈ 0,014.
 - Incertidumbre: hay que confirmar en la documentación de OpenAI que gpt-5.4-mini con `web_search` acepta el parámetro.
 - Riesgo: menos texto de las páginas, y por eso menos evidencia citada.
 - Métricas: tasa de rechazo por la puerta de evidencia o de identidad y evidencias por persona.
 
-**P3. No hacer `ring1+enrich` cuando el lector ya leyó a esas personas** (≈0,095 USD cada vez que se evita; en promedio, unos 0,02–0,03 por búsqueda)
+**P3. No hacer `ring1+enrich` cuando el lector ya leyó a esas personas** (≈0,095 USD cada vez que se evita; en promedio, unos 0,02–0,03 por búsqueda) — **HECHO**
+- Implementado: `enrichUrls` en `src/lib/run-plan.ts`. Se excluyen las personas cuyas páginas el lector **leyó con éxito** (`okKeys`, nuevo en `readPages`: al menos una página con respuesta OK), no solo las que estaban en la lista: si el presupuesto se agotó antes de llegar a alguien, o todas sus páginas fallaron o estaban bloqueadas, la ola 2 sí lo enriquece. Si no queda nadie, `ring1+enrich` no se lanza (ring3 sigue igual).
 - Cambio: en `run-agent.ts:218-221`, filtrar `urls` dejando solo las personas con `!x.pagesRead`. Si no queda ninguna, no se lanza la pasada. Esta pasada busca en la web lo mismo que el lector ya visitó.
 - Riesgo: bajo, porque el lector usa validación determinista.
 - Métrica: % de corridas con ola 2 que terminan con un canal directo.
@@ -87,9 +93,9 @@ Datos: `repme_usage_log` (78 filas), `repme_runs` (54) y `repme_opportunities` (
 | Etapa | Contenido | Esfuerzo | En paralelo |
 |---|---|---|---|
 | 0 | Confirmar precios en Admin → Controles: entrada, cacheada, salida y web_search de gpt-5.4-mini; si se facturan `open_page`/`find_in_page`; soporte de `search_context_size`. Contrastar con el panel de OpenAI el gasto que el backfill no contó. | 30 min | sí |
-| 1 | P0, modo sin OpenAI con fixtures | 2–3 h | sí |
-| 2 | P1 + P3 + P5 (constantes, prompt y filtro) + test en `scripts/` | 2 h | sí, con la etapa 1 |
-| 3 | P2 (parámetro y verificación) | 30 min | después de la etapa 0 |
+| 1 | P0, modo sin OpenAI con fixtures — **hecho** | 2–3 h | sí |
+| 2 | P1 + P3 + P5 (constantes, prompt y filtro) + test en `scripts/` — **P1 y P3 hechos; P5 pendiente** | 2 h | sí, con la etapa 1 |
+| 3 | P2 (parámetro y verificación) — **parámetro hecho en la ola 1; verificación pendiente de la etapa 0** | 30 min | después de la etapa 0 |
 | 4 | A/B (sección 3) | 1 h + aprobación | después de las etapas 2 y 3 |
 | 5 | P4 o P6 si el A/B no llega a la meta | 3 h | — |
 

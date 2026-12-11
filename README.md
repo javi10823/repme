@@ -83,6 +83,18 @@ npm run dev
 
 Environment variables (names only): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `DEMO_OWNER_USER_ID`, `OPENAI_API_KEY`, `ALLOW_FIXTURES=false`.
 
+### Development mode without OpenAI (recorded answers)
+
+```bash
+REPME_DEV_FIXTURES=1 npm run dev
+```
+
+Every AI call (search research and evaluation, draft adaptation, CV import) goes through `callAI` (`src/lib/usage.ts`), which in this mode answers with the recorded responses in `scripts/fixtures/ai-responses.ts` instead of calling OpenAI: no key is used and nothing is spent. It is for testing the UI and the flow, never the agent's quality. Nothing is simulated as a live result:
+
+- People are obviously fictional (`Ana Ficticia (dev 1)`…, `*.example` sites and emails) and still go through the real gates and contact validation; the page reader is skipped (no network).
+- Rows are marked: `repme_runs.profile_snapshot` and `strategy_snapshot` carry `dev_fixture: true`, opportunities are saved with `source_mode = 'fixture'` (the UI shows them as fictional), and `repme_usage_log` rows have `context.dev_fixture = true`, zero tokens, zero web calls and `cost_usd = 0`.
+- **It does not exist in production.** Only the exact value `1` turns it on, and only when `NODE_ENV` is not `production`. If the variable is set where `NODE_ENV=production` or `VERCEL_ENV=production`, `next.config.mjs` refuses to build or start and `src/lib/dev-fixtures.ts` throws, with a clear error. Never add it to Vercel.
+
 The migration creates the four tables with RLS, the `avatar_path` column, the private `avatars` bucket (2 MB, JPG/PNG/WebP) and its per-user Storage policies. Create the Auth user in the Supabase dashboard (public signup stays disabled).
 
 ## Tests and checks

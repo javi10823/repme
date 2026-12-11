@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile } from '@/lib/profile';
 import { executeRun } from '@/lib/run-agent';
 import { langFromReq } from '@/lib/lang';
+import { isDevFixtures } from '@/lib/dev-fixtures';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -34,7 +35,7 @@ export const POST = handle(async (req: Request) => {
   const guard = await guardCostly(user, 'run');
   const { data: run, error } = await db.from('repme_runs').insert({
     user_id: user.id, request_key: key, mode: 'networking', goal_snapshot: profile.goal,
-    profile_snapshot: { display_name: profile.display_name, city: profile.city, goal: profile.goal }, stage: 'research',
+    profile_snapshot: { display_name: profile.display_name, city: profile.city, goal: profile.goal, ...(isDevFixtures() ? { dev_fixture: true } : {}) }, stage: 'research',
   }).select('id').single();
   if (error) {
     await guard.refund();

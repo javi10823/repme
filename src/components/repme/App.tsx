@@ -130,7 +130,7 @@ export default function App() {
     : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />
     : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
-        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} />;
+        onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />;
 
   if (session === undefined) return <ShellSkeleton />;
 

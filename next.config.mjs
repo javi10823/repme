@@ -25,6 +25,13 @@ import path from 'node:path';
  *   5. Contact panel: mailto / WhatsApp / LinkedIn links open; copy to clipboard works.
  *   6. The app cannot be framed (frame-ancestors 'none' / X-Frame-Options DENY).
  */
+// Development mode without OpenAI (src/lib/dev-fixtures.ts): it does not exist in production. Refuse to build or start with it set.
+{
+  const v = (process.env.REPME_DEV_FIXTURES ?? '').trim();
+  if (v && v !== '0' && (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production')) {
+    throw new Error('REPME_DEV_FIXTURES is a development-only mode (recorded AI responses, no OpenAI) and is refused in production. Remove the variable from this environment.');
+  }
+}
 const isDev = process.env.NODE_ENV !== 'production';
 const isProd = process.env.VERCEL_ENV ? process.env.VERCEL_ENV === 'production' : process.env.NODE_ENV === 'production';
 const isPreview = process.env.VERCEL_ENV === 'preview';

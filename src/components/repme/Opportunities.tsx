@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardPaste, Search, Undo2, Users } from 'lucide-react';
+import { ClipboardPaste, Search, Undo2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import type { TKey } from '@/i18n/dict';
@@ -12,6 +12,7 @@ import { SearchingPanel } from './SearchingPanel';
 import { OthersList, Queue, isFollowDue, isTodo } from './Queue';
 import { PersonPanel } from './PersonPanel';
 import { isLocked } from './channelActions';
+import { EmptyHome, useHomeContacts } from './EmptyHome';
 
 const NOTICE_MS = 8000;
 const STAGES = ['research', 'evaluation', 'strategy'] as const;
@@ -42,11 +43,11 @@ function RunBand({ stage, startedAt }: { stage: string | null; startedAt: string
   );
 }
 
-export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, onRemoved, me, onMeChange, onOpenContacts }: {
+export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged, onRemoved, me, onMeChange, onOpenContacts, onOpenMission }: {
   dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean; google: GoogleStatus | null;
   running: boolean; runStage: string | null; runError: string | null;
   onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void; onRemoved?: (id: string) => void;
-  me?: MeView | null; onMeChange?: () => void; onOpenContacts?: () => void;
+  me?: MeView | null; onMeChange?: () => void; onOpenContacts?: () => void; onOpenMission?: () => void;
 }) {
   const { t, locale } = useI18n();
   const [selId, setSelId] = useState<string | null>(null);
@@ -176,15 +177,12 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
 
   // ---------- states ----------
   const contactedHere = items.filter(o => SENT.includes(o.status)).length;
+  // Nobody left to contact (and the search did not come back empty): follow-up board + ideas. Fetched once for both copies below.
+  const [homeData, reloadHome] = useHomeContacts(api, live, !!run && !inFlight && queue.length === 0 && !zeroState);
   const doneCard = (
-    <Card className="text-center">
-      <h2 className="text-[20px] font-bold">{t('opps.done.title')}</h2>
-      <p className="mt-1 text-[14px] text-ink2">{contactedHere > 0 ? t('opps.done.body', { count: contactedHere }) : t('opps.done.none')}</p>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        {live && <Btn onClick={() => onFind()} disabled={inFlight || !!blockReason}>{inFlight ? <Spinner /> : <Search size={15} aria-hidden />} {t('opps.searchMore')}</Btn>}
-        {onOpenContacts && <Btn v="ghost" onClick={onOpenContacts}><Users size={15} aria-hidden /> {t('opps.done.contacts')}</Btn>}
-      </div>
-    </Card>
+    <EmptyHome data={homeData} onRetry={reloadHome} live={live} city={profile.city} quota={rq} blocked={!!blockReason} inFlight={inFlight}
+      contactedToday={contactedHere} skippedCount={skippedList.length}
+      onFind={() => onFind()} onOpenContacts={onOpenContacts} onOpenMission={onOpenMission} onOpenSkipped={openOthers} />
   );
   const nOthers = others.length + skippedList.length;
   const zeroCard = zeroState && (

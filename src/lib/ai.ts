@@ -7,7 +7,8 @@ import { CONTACT_KINDS } from './contact-points';
 export const AI = {
   model: 'gpt-5.4-mini-2026-03-17',
   researchTimeoutMs: 50_000, decisionTimeoutMs: 30_000, runDeadlineMs: 90_000,
-  maxWebToolCalls: 5, maxResearchCandidates: 3, maxSelected: 2,
+  // web_search calls per pass: per ring, see maxWebCallsFor in run-plan.ts (docs/PLAN-COSTOS.md P1).
+  maxResearchCandidates: 3, maxSelected: 2,
   researchMaxTokens: 2400, decisionMaxTokens: 3800,
 } as const;
 

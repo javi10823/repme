@@ -16,6 +16,8 @@ import { isMissingColumn } from './contact-refresh';
 import type { ObservedPoint } from './contact-points';
 import type { Locale } from '@/i18n/core';
 import { normName } from './norm';
+import { enrichUrls, maxWebCallsFor, webSearchTool } from './run-plan';
+import { isDevFixtures } from './dev-fixtures';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -67,8 +69,8 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   try {
     research = await callAI({ kind: 'research', userId: profile.user_id, runId, label }, {
       model: AI.model, instructions: researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es'), input,
-      reasoning: { effort: 'low' }, tools: [{ type: 'web_search' }], tool_choice: 'required',
-      max_tool_calls: AI.maxWebToolCalls, include: ['web_search_call.action.sources'], store: false,
+      reasoning: { effort: 'low' }, tools: [webSearchTool(ring, enrich, provided.length > 0)], tool_choice: 'required',
+      max_tool_calls: maxWebCallsFor(ring, enrich), include: ['web_search_call.action.sources'], store: false,
       max_output_tokens: AI.researchMaxTokens,
     }, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
   } catch { throw new ApiError(502, 'RESEARCH_FAILED', 'Research call failed or timed out'); }
@@ -106,6 +108,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
   const { runId, profile, provided } = opts;
   const uid = profile.user_id;
   const runStart = Date.now();
+  /** Development mode without OpenAI: recorded fictional answers; every row this run writes is marked (src/lib/dev-fixtures.ts). */
+  const fx = isDevFixtures();
   const deadline = AbortSignal.timeout(AI.runDeadlineMs);
   let inTok = 0, outTok = 0;
   const fail = async (code: string, status: 'failed' | 'partial' = 'failed') => {
@@ -128,7 +132,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 30), ...seenRecent.slice(0, 20)])].slice(0, 45);
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
-    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; photo?: string | null };
+    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; pagesOk?: boolean; photo?: string | null };
     let items: Item[] = []; const catalogs: Source[] = []; let excerpt = '';
     const ingest = (p: Pass, viaProvided: boolean) => { for (const x of p.scored) items.push({ ...x, catMap: p.catMap, viaProvided, research: p.research }); catalogs.push(...p.catalog); inTok += p.inTok; outTok += p.outTok; };
     // Merge every pass: one row per person (best decision wins), then re-rank globally by affinity ring and score.
@@ -168,6 +172,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       ...x.channels.filter(ch => ch.kind === 'website' || ch.kind === 'contact_form' || ch.kind === 'other' || ch.kind === 'profile').flatMap(ch => [ch.url, ch.source_url]),
     ].filter((u): u is string => !!u);
     const enrichFromPages = async () => {
+      if (fx) return; // fictional *.example sites: nothing to read, and no network in the development mode
       const budget = Math.min(PAGE_BUDGET_MS - pageMsUsed, AI.runDeadlineMs - elapsed() - PAGE_DEADLINE_MARGIN_MS);
       if (budget < 1_000 || pagesUsed >= PAGE_MAX || deadline.aborted) return;
       const prio: Record<string, number> = { selected: 0, pending_contact: 1, reserve: 2 };
@@ -176,7 +181,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (!cands.length) return;
       const targets: ReadTarget[] = cands.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x) }));
       try {
-        const { observed, photos, stats } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
+        const { observed, photos, stats, okKeys } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
         pageMsUsed += stats.ms; pagesUsed += stats.pages;
         const readKeys = new Set(targets.map(t => t.key));
         items = items.map(x => {
@@ -184,9 +189,10 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           if (!readKeys.has(k)) return x;
           const obs = observed.get(k);
           const photo = safePhotoUrl(photos.get(k)) ?? x.photo ?? null; // link only, from the person's own page; revalidated here
-          if (!obs?.length) return { ...x, pagesRead: true, photo };
+          const pagesOk = !!x.pagesOk || okKeys.has(k);
+          if (!obs?.length) return { ...x, pagesRead: true, pagesOk, photo };
           const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs });
-          return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, photo } as Item;
+          return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, pagesOk, photo } as Item;
         });
         merge();
         timings.push({ label: 'page_reader', research_ms: 0, eval_ms: 0, read_ms: stats.ms, pages: stats.pages, pages_ok: stats.ok, blocked: stats.blocked, found: stats.found, people: stats.people, at_ms: elapsed() });
@@ -218,8 +224,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
         const names = [...prior, ...items.map(x => x.c.full_name)];
-        const urls = items.filter(x => (x.decision === 'pending_contact' || (x.decision !== 'rejected' && !x.direct)) && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
-          .map(x => x.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
+        // Contact enrichment only for close matches whose pages the reader could NOT read: for the rest it would search the same pages (P3).
+        const urls = enrichUrls(items.map(x => ({ decision: x.decision, direct: !!x.direct, pagesOk: !!x.pagesOk, identityPassed: !!x.gates.find(g => g.key === 'identity')?.passed,
+          profileUrl: x.c.profile_source_id ? x.catMap.get(x.c.profile_source_id)?.url ?? null : null })), 3);
         const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3, runId).then(p => [p, false] as [Pass, boolean])];
         if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1, runId).then(p => [p, true] as [Pass, boolean]));
         for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
@@ -232,7 +239,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     if (elapsed() > 60_000) obsLog('warn', 'run', 'SLOW_SEARCH', 'Search took longer than 60 s', { run_id: runId, user_id: uid, elapsed_ms: elapsed(), passes: timings.length, people: items.length, selected: nSel() });
 
     const uniqCat = [...new Map(catalogs.map(c => [c.url ?? c.id, c])).values()];
-    await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings } }).eq('id', runId).eq('user_id', uid);
+    await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings, ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid);
     // Keep the list focused: best decisions first, then affinity ring, then score; at most 6 people per search.
     const dOrder: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
     items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base).slice(0, 6);
@@ -251,7 +258,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         ...(safePhotoUrl(s.photo) ? { photo_url: safePhotoUrl(s.photo) } : {}), // only when found: rows insert fine before migration 012 if nobody has one
         email: email?.value ?? null, email_status: email ? 'published' : 'unavailable',
         contact_channels: s.channels, contact_status: s.channels.length ? 'available' : 'pending',
-        recommended_channel: rec, gates: s.gates, source_mode: s.viaProvided ? 'provided' : 'web',
+        recommended_channel: rec, gates: s.gates, source_mode: fx ? 'fixture' : s.viaProvided ? 'provided' : 'web',
         evidence, dimensions: c.dimensions, base_score: s.base, feedback_adjustment: 0, final_score: s.base,
         strategy: c.strategy, strategy_key: c.strategy.key, decision: s.decision, decision_reason: s.reason, reason_code: s.reason_code ?? null, reason_params: s.reason_params ?? null, refilled: false,
         ...((): { subject: string | null; body: string | null } => {
@@ -283,7 +290,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const one = await admin().from('repme_opportunities').insert(r);
           if (one.error) { lastErr = one.error.message; obsLog('error', 'db', 'PERSIST_ROW_FAILED', 'Opportunity row insert failed', { run_id: runId, user_id: uid, pg_code: one.error.code }); } else ok++;
         }
-        if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
+        if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr, ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
       }
     }
     await admin().from('repme_runs').update({ status: 'completed', stage: 'done', finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid).eq('status', 'running');

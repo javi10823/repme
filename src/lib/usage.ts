@@ -5,6 +5,8 @@ import { openai } from './ai';
 import { track } from './log';
 import { classifyError, costUsd, extractUsage, num, priceFor, safeCode, type Price } from './obs-pure';
 import type { CallStatus, UsageKind } from '@/types/admin';
+import { isDevFixtures } from './dev-fixtures';
+import { fixtureResponses } from '../../scripts/fixtures/ai-responses';
 
 /**
  * Single entry point for OpenAI calls. Every call (ok or failed) writes one repme_usage_log row with tokens,
@@ -26,7 +28,9 @@ type ResponsesLike = {
   parse(body: any, opts?: any): Promise<any>;
 };
 export interface UsageDeps {
-  responses: () => ResponsesLike;
+  responses: (meta: AIMeta) => ResponsesLike;
+  /** Development mode without OpenAI (src/lib/dev-fixtures.ts): rows are marked dev_fixture, with zero tokens, zero web calls and cost 0. */
+  fixture?: boolean;
   insert: (row: UsageRow) => Promise<void>;
   prices: () => Promise<Price[]>;
   now?: () => number;
@@ -40,18 +44,19 @@ export function makeCallAI(deps: UsageDeps) {
     const record = (resp: unknown, status: CallStatus, error_code: string | null) => {
       // Never let accounting break the call: price lookup and insert run detached and are tracked for flushObs().
       track((async () => {
-        const u = extractUsage(resp);
-        let cost: number | null = null;
-        try { cost = costUsd(u, priceFor(model, await deps.prices(), new Date(t0))); } catch { cost = null; }
+        // A recorded answer is never counted as spend: zero usage and cost 0, whatever the fixture contains.
+        const u = deps.fixture ? { input_tokens: 0, cached_tokens: 0, output_tokens: 0, reasoning_tokens: 0, web_search_calls: 0 } : extractUsage(resp);
+        let cost: number | null = 0;
+        if (!deps.fixture) { try { cost = costUsd(u, priceFor(model, await deps.prices(), new Date(t0))); } catch { cost = null; } }
         await deps.insert({
           user_id: meta.userId ?? null, run_id: meta.runId ?? null, kind: meta.kind, pass_label: meta.label?.slice(0, 60) ?? null, model,
-          ...u, duration_ms: Math.max(0, Math.round(now() - t0)), status, error_code, cost_usd: cost, context: null,
+          ...u, duration_ms: Math.max(0, Math.round(now() - t0)), status, error_code, cost_usd: cost, context: deps.fixture ? { dev_fixture: true } : null,
         });
       })());
     };
     let resp: AIResponse;
     try {
-      const r = deps.responses();
+      const r = deps.responses(meta);
       resp = (opts.parse ? await r.parse(params, { signal: opts.signal }) : await r.create(params, { signal: opts.signal })) as AIResponse;
     } catch (e) {
       const c = classifyError(e);
@@ -78,8 +83,11 @@ export async function loadPrices(force = false): Promise<Price[]> {
 }
 export const clearPriceCache = () => { priceCache = null; };
 
+// REPME_DEV_FIXTURES=1 (development only; throws here, at module load, if set in production): recorded answers, no OpenAI call.
+const DEV_FIXTURES = isDevFixtures();
 export const callAI = makeCallAI({
-  responses: () => openai().responses,
+  responses: DEV_FIXTURES ? meta => fixtureResponses(meta) : () => openai().responses,
+  fixture: DEV_FIXTURES,
   prices: () => loadPrices(),
   insert: async row => {
     const { error } = await admin().from('repme_usage_log').insert(row);

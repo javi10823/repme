@@ -15,6 +15,7 @@ import { onboarding as esOnboarding } from './es/onboarding';
 import { contactpanel as esContactpanel } from './es/contactpanel';
 import { queue as esQueue } from './es/queue';
 import { admin as esAdmin } from './es/admin';
+import { home as esHome } from './es/home';
 import { auth as enAuth } from './en/auth';
 import { common as enCommon } from './en/common';
 import { editor as enEditor } from './en/editor';
@@ -32,11 +33,12 @@ import { onboarding as enOnboarding } from './en/onboarding';
 import { contactpanel as enContactpanel } from './en/contactpanel';
 import { queue as enQueue } from './en/queue';
 import { admin as enAdmin } from './en/admin';
+import { home as enHome } from './en/home';
 import type { Locale } from './core';
 
-export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts, ...esContactpanel, ...esQueue, ...esAdmin } as const;
+export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts, ...esContactpanel, ...esQueue, ...esAdmin, ...esHome } as const;
 type EsKey = keyof typeof es;
-export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts, ...enContactpanel, ...enQueue, ...enAdmin };
+export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts, ...enContactpanel, ...enQueue, ...enAdmin, ...enHome };
 export const DICTS: Record<Locale, Record<string, string>> = { es, en };
 
 /** Plural keys are written `name_one` / `name_other`; callers use the base name. */
