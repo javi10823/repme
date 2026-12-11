@@ -38,7 +38,7 @@ export function Settings({ google, api, live, notice, onGoogle }: {
     <div>
       <h1 className="text-[22px] font-bold sm:text-[28px]">{t('settings.title')}</h1>
       <div role="status" aria-live="polite">
-        {notice && <p className={`mt-3 rounded-xl p-3 text-[14px] ${notice === 'ok' ? 'bg-tint text-primary' : 'bg-errbg text-err'}`}>{t(notice === 'ok' ? 'settings.notice.ok' : 'settings.notice.error')}</p>}
+        {notice && !msg && <p className={`mt-3 rounded-xl p-3 text-[14px] ${notice === 'ok' ? 'bg-tint text-primary' : 'bg-errbg text-err'}`}>{t(notice === 'ok' ? 'settings.notice.ok' : 'settings.notice.error')}</p>}
         {msg && <p className={`mt-3 rounded-xl p-3 text-[14px] ${msg.ok ? 'bg-tint text-primary' : 'bg-errbg text-err'}`}>{msg.text}</p>}
       </div>
 
