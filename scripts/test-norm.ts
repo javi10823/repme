@@ -33,3 +33,13 @@ test('null/undefined/non-string are safe', () => {
 
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
 console.log(`OK ${passed} tests`);
+
+// cleanName: merged names from two sources keep the fullest one
+{
+  const { cleanName } = require('../src/lib/norm');
+  const eq = (a: string, b: string) => { if (a !== b) { console.error(`FAIL cleanName: "${a}" != "${b}"`); process.exit(1); } };
+  eq(cleanName('Alejandro D. / Alejandro De Castro'), 'Alejandro De Castro');
+  eq(cleanName('Ana Pérez'), 'Ana Pérez');
+  eq(cleanName('María López | M. López'), 'María López');
+  console.log('OK cleanName');
+}

@@ -35,7 +35,8 @@ export const youSrc = (p: { avatar_url: string | null; avatar_id: number | null 
  */
 export function Avatar({ name, url, size = 40, ring = false, oid }: { name: string; url?: string | null; size?: number; ring?: boolean; oid?: string }) {
   const ctx = useContext(AvatarCtx);
-  const srcs = [url, oid && ctx[oid] ? avatarSrc(ctx[oid]) : null].filter((x): x is string => !!x);
+  // People found by RepMe never get an invented illustrated face (it could contradict who they are): their own site photo, else initials.
+  const srcs = [url].filter((x): x is string => !!x);
   const key = srcs.join('|');
   const [failed, setFailed] = useState<{ key: string; n: number }>({ key, n: 0 });
   const n = failed.key === key ? failed.n : 0;

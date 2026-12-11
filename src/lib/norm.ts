@@ -12,3 +12,10 @@ export function normName(n: unknown): string {
     .replace(/[^\p{L}\p{N}\p{M} ]/gu, '')
     .trim();
 }
+
+/** "Alejandro D. / Alejandro De Castro" (two sources merged by the model) -> the fullest single name. */
+export function cleanName(raw: string): string {
+  const parts = String(raw ?? '').split(/\s+[\/|]\s+|\s+\(.*\)$/).map(x => x.trim()).filter(Boolean);
+  if (parts.length < 2) return String(raw ?? '').trim();
+  return parts.reduce((a, b) => (b.replace(/[^\p{L}]/gu, '').length > a.replace(/[^\p{L}]/gu, '').length ? b : a));
+}
