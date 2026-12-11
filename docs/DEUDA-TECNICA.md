@@ -12,6 +12,7 @@ Hecho: `repme_usage_log` (una fila por llamada a OpenAI, también las fallidas),
 - **UI del panel admin:** el contrato está en `src/types/admin.ts`.
 
 ## 2. Registro sin SMTP propio ni captcha
+- **Decisión del dueño:** esto se hace AL FINAL, justo antes de abrir el ingreso a más usuarios (pasar de ~5 invitados a ~20). Mientras se invite de a pocos con aprobación manual, no hace falta. Requiere dominio propio (ítem 5).
 - La confirmación de email usa el SMTP por defecto de Supabase (límite bajo de correos por hora). Antes de abrir más allá de unas pocas invitaciones: SMTP propio (Resend/Postmark) y Cloudflare Turnstile en registro, login y recuperación.
 
 ## 3. Google Sign-In
