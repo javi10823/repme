@@ -88,7 +88,7 @@ export default function App() {
   const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
 
   const nav = [['opps', t('shell.nav.opps'), Target], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon]] as const;
-  const me = profile ?? DEMO_PROFILE;
+  const me = profile; // never show the fictional demo profile while a real profile is loading
   const content = session === undefined ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
@@ -113,7 +113,7 @@ export default function App() {
         </nav>
         <LangSwitch className="mt-auto self-start" />
         <div className="mt-3 rounded-xl bg-white/10 p-3">
-          <div className="flex items-center gap-2"><Avatar name={me.display_name} url={youSrc(me)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">{t('shell.mode.networking', { city: me.city.split(',')[0] })}</div></div></div>
+          <div className="flex min-h-9 items-center gap-2">{me && <><Avatar name={me.display_name} url={youSrc(me)} size={36} /><div className="min-w-0"><div className="truncate text-[13px] font-semibold text-white">{me.display_name}</div><div className="text-[11px] opacity-80">{t('shell.mode.networking', { city: me.city.split(',')[0] })}</div></div></>}</div>
           {live ? <button onClick={signOut} className="mt-2 flex min-h-9 items-center gap-1 text-[12px] font-semibold text-mint"><LogOut size={13} /> {t('shell.signOut')}</button>
             : <button onClick={() => setScreen('login')} className="mt-2 min-h-9 text-[12px] font-semibold text-mint">{t('shell.signIn')}</button>}
         </div>
