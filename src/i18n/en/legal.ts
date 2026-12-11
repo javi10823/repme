@@ -36,6 +36,7 @@ export const legal: Record<keyof typeof es, string> = {
   "legal.privacy.s2.h": "2. People RepMe researches",
   "legal.privacy.s2.p1": "RepMe researches third parties from public web sources. For each person it stores name, role, organization, public contact details and the evidence (links and excerpts) that justify why it recommends them. It does this to help you contact them.",
   "legal.privacy.s2.p2": "No invented contacts or private sources are used. That information belongs to your account and is not shared with other users.",
+  "legal.privacy.s2.p3": "To find the channel a person published to be contacted, RepMe only reads that person's own public pages, or their organization's, cited in the research (for example, their website or contact page), respecting robots.txt. It stores only the channel found and the address of the page where it appears, never the page content. More at /bot.",
   "legal.privacy.s3.h": "3. RepMe sends nothing without your confirmation",
   "legal.privacy.s3.p1": "No message leaves without your explicit confirmation. If you connect Gmail, RepMe can only send the draft you approve.",
   "legal.privacy.s4.h": "4. Providers that process data",
@@ -50,5 +51,18 @@ export const legal: Record<keyof typeof es, string> = {
   "legal.privacy.s6.p1": "From Settings you can export all your data and delete your account. Deleting it removes your profile, your searches and the saved people.",
   "legal.privacy.s7.h": "7. If you appear as a third party",
   "legal.privacy.s7.p1": "If RepMe stored public information about you and you prefer not to be contacted or want that data removed, you can ask and we will act on it.",
-  "legal.privacy.s7.contact": "Write to {email}."
+  "legal.privacy.s7.contact": "Write to {email}.",
+  "legal.bot.title": "RepMeBot",
+  "legal.bot.intro": "RepMeBot is RepMe's page reader. It identifies itself with the User-Agent \"RepMeBot/1.0\" and a link to this page.",
+  "legal.bot.s1.h": "1. What it does",
+  "legal.bot.s1.p1": "When a RepMe user wants to contact a person, RepMeBot reads a few public pages of that person or their organization that were already cited as sources (their website, their contact or team page) to find the channel they published to be contacted, such as an email, a WhatsApp link or a professional profile.",
+  "legal.bot.s2.h": "2. What it reads and what it does not",
+  "legal.bot.s2.l1": "Only public HTML pages over https, at most 3 per person, without signing in or running JavaScript.",
+  "legal.bot.s2.l2": "Never social networks, search engines, data aggregators or documents.",
+  "legal.bot.s2.l3": "It does not store page content: only the channel found and the address of the page where it appears.",
+  "legal.bot.s2.l4": "It does not retry or change identity if the site blocks it or asks for verification.",
+  "legal.bot.s3.h": "3. How to block it",
+  "legal.bot.s3.p1": "RepMeBot respects robots.txt. To stop it from reading your site, add these lines to your robots.txt: \"User-agent: RepMeBot\" and \"Disallow: /\".",
+  "legal.bot.s4.h": "4. Contact",
+  "legal.bot.s4.p1": "If you want RepMe not to keep your contact details, or not to be contacted, write to {email}."
 };

@@ -9,7 +9,7 @@ import type { BudgetView } from '@/types/admin';
 export type Plan = 'owner' | 'beta' | 'waitlist';
 export type Kind = 'run' | 'cv';
 /** Beta quotas, shown to the user in the UI. UTC days/months. */
-export const LIMITS = { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 }, invite: { day: 10, month: 50 } } as const;
+export const LIMITS = { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 }, invite: { day: 10, month: 50 }, page_read: { day: 20, month: 300 } } as const;
 export const TERMS_VERSION = process.env.TERMS_VERSION || '2026-12';
 
 export async function accessOf(user: User): Promise<{ plan: Plan; monthlyUsdCap: number | null }> {
@@ -123,4 +123,15 @@ export async function guardCostly(user: User, kind: Kind): Promise<{ refund: () 
 export async function throttleInvite(userId: string) {
   const { data } = await admin().rpc('consume_quota', { p_user: userId, p_kind: 'invite', p_day_limit: LIMITS.invite.day, p_month_limit: LIMITS.invite.month });
   if (data !== 'ok') throw new ApiError(429, 'TOO_MANY_ATTEMPTS', 'Too many attempts. Try again tomorrow.');
+}
+
+/**
+ * On-demand page reads ("Search for contact again", promote): 20 per user per day (docs/PLAN-SCRAPING-CONTACTO.md §2). Owner: no limit.
+ * 'error' when the quota cannot be checked (e.g. migration 010 not applied yet): callers must then NOT read.
+ */
+export async function pageReadQuota(user: User): Promise<'ok' | 'limit' | 'error'> {
+  if ((await planOf(user)) === 'owner') return 'ok';
+  const { data, error } = await admin().rpc('consume_quota', { p_user: user.id, p_kind: 'page_read', p_day_limit: LIMITS.page_read.day, p_month_limit: LIMITS.page_read.month });
+  if (error) return 'error';
+  return data === 'ok' ? 'ok' : 'limit';
 }

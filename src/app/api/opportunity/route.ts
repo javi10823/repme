@@ -3,20 +3,52 @@ import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile } from '@/lib/profile';
-import { planOf } from '@/lib/access';
+import { pageReadQuota, planOf } from '@/lib/access';
 import { draftForOpportunity } from '@/lib/draft';
-import { recommendedOf } from '@/lib/contact-points';
+import { hasDirect, recommendedOf, type ContactPoint } from '@/lib/contact-points';
+import { rereadContacts, withChannelGate } from '@/lib/contact-refresh';
+import { createFetcher } from '@/lib/safe-fetch';
+import { log } from '@/lib/log';
+import { messageStyle, msgChannelOf, polishDraft, signatureFor } from '@/lib/style';
+import type { User } from '@supabase/supabase-js';
 
 export const runtime = 'nodejs';
 const Body = z.object({
   id: z.string().uuid(),
-  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote']),
+  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts']),
   status: z.enum(['contacted', 'replied', 'meeting_confirmed', 'closed']).optional(), note: z.string().max(1000).optional(),
   expected_version: z.number().int().min(1),
   subject: z.string().max(120).nullable().optional(), body: z.string().max(2000).optional(),
 });
 const PLACEHOLDER = /\[[^\]]{1,40}\]|\{\{.*?\}\}|<[A-Za-z ]{2,30}>|\bXXX\b|lorem ipsum/i;
 const strip = ({ user_id: _u, ...o }: Record<string, any>) => ({ ...o, strategy: o.strategy && Object.keys(o.strategy).length ? o.strategy : null });
+const LOCKED = new Set(['contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed', 'do_not_contact']);
+
+/**
+ * Re-reads the person's public pages (page reader, no OpenAI) and saves the merged channels. Returns the updated row, or null when
+ * nothing was read (quota, nothing new). Existing channels are kept. `strict`: quota problems are errors (explicit button) instead of
+ * a silent skip (promote). Logs only counts, never URLs or values.
+ */
+async function refreshChannels(user: User, o: Record<string, any>, strict: boolean): Promise<{ row: Record<string, any>; added: number } | null> {
+  const q = await pageReadQuota(user);
+  if (q !== 'ok') {
+    log('warn', 'api', q === 'limit' ? 'PAGE_READ_LIMIT' : 'PAGE_READ_QUOTA_ERROR', 'On-demand page read not done', { user_id: user.id, reason: q });
+    if (!strict) return null;
+    if (q === 'limit') throw new ApiError(429, 'PAGE_READ_LIMIT', 'You reached today\'s limit of contact searches');
+    throw new ApiError(503, 'PAGE_READ_UNAVAILABLE', 'Contact search is not available right now');
+  }
+  const r = await rereadContacts(o as never, createFetcher(), { budgetMs: 8_000 });
+  log('info', 'api', 'PAGE_READER', 'On-demand page read finished', { user_id: user.id, count: r.stats.pages, ok: r.stats.ok, failed: r.stats.failed + r.stats.blocked, rows: r.added.length, duration_ms: r.stats.ms });
+  if (!r.added.length) return null;
+  const email = r.channels.find(c => c.kind === 'email');
+  const patch: Record<string, unknown> = {
+    contact_channels: r.channels, contact_status: 'available', gates: withChannelGate(o.gates, r.channels),
+    email: email?.value ?? o.email ?? null, email_status: email ? 'published' : (o.email_status ?? 'unavailable'),
+  };
+  if (o.decision !== 'selected') patch.recommended_channel = r.recommended;
+  const { data: upd } = await admin().from('repme_opportunities').update(patch).eq('id', o.id).eq('user_id', user.id).select('*');
+  return upd?.[0] ? { row: upd[0], added: r.added.length } : null;
+}
 
 export const PATCH = handle(async (req: Request) => {
   const { user } = await requireUser(req);
@@ -38,12 +70,18 @@ export const PATCH = handle(async (req: Request) => {
     if (o.status === 'do_not_contact') throw new ApiError(409, 'DO_NOT_CONTACT', 'This person is on your do-not-contact list');
     if (o.decision === 'selected') return NextResponse.json(strip(o));
     if (o.decision !== 'reserve' && o.decision !== 'pending_contact') throw new ApiError(409, 'NOT_PROMOTABLE', 'Only people in reserve can be promoted');
-    const points = ((o.contact_channels ?? []) as any[]).filter(c => c && c.kind);
-    if (!points.length) throw new ApiError(409, 'NO_CHANNEL', 'No published contact channel for this person');
     if ((await planOf(user)) === 'waitlist') throw new ApiError(403, 'NOT_ENTITLED', 'Not available on your plan');
+    let cur: Record<string, any> = o;
+    // No channel, or no email/WhatsApp yet: read the person's own public pages first (their published channel may be there).
+    if (!hasDirect(((o.contact_channels ?? []) as ContactPoint[]).filter(c => c && c.kind))) {
+      const fresh = await refreshChannels(user, o, false).catch(() => null);
+      if (fresh) cur = fresh.row;
+    }
+    const points = ((cur.contact_channels ?? []) as any[]).filter(c => c && c.kind);
+    if (!points.length) throw new ApiError(409, 'NO_CHANNEL', 'No published contact channel for this person');
     const profile = await getOrCreateProfile(user);
-    const rec = (o.recommended_channel as string | null) ?? recommendedOf(points as never);
-    const draft = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: user.id }, o, rec).catch(() => null);
+    const rec = (cur.recommended_channel as string | null) ?? recommendedOf(points as never);
+    const draft = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: user.id }, cur, rec).catch(() => null);
     if (!draft) throw new ApiError(502, 'DRAFT_FAILED', 'Could not write the draft. Try again.');
     const { data: upd } = await db.from('repme_opportunities').update({
       decision: 'selected', reason_code: 'user_selected', reason_params: {}, skipped: false, status: 'candidate', contact_status: 'available', recommended_channel: rec,
@@ -51,6 +89,29 @@ export const PATCH = handle(async (req: Request) => {
       next_action: 'Review and approve the outreach',
     }).eq('id', b.id).eq('user_id', user.id).select('*');
     return NextResponse.json(strip(upd![0]));
+  }
+  if (b.action === 'refresh_contacts') {
+    // "Search for contact again": re-read the person's public pages (no OpenAI). Never for sent/closed/do-not-contact rows.
+    if (LOCKED.has(o.status)) throw new ApiError(409, 'NOT_REFRESHABLE', 'This person was already contacted or is on your do-not-contact list');
+    if (o.decision === 'rejected') throw new ApiError(409, 'NOT_REFRESHABLE', 'Only people in your list can be refreshed');
+    if ((await planOf(user)) === 'waitlist') throw new ApiError(403, 'NOT_ENTITLED', 'Not available on your plan');
+    const fresh = await refreshChannels(user, o, true);
+    if (!fresh) return NextResponse.json(strip(o));
+    let row = fresh.row;
+    // A recommended person whose draft is not sent yet: switch to the better channel and re-shape the SAME draft for it (no LLM).
+    // An email draft without a subject stays incomplete until the user writes one (approval requires it).
+    const better = recommendedOf(row.contact_channels as never);
+    if (row.decision === 'selected' && better && better !== row.recommended_channel && (row.status === 'candidate' || row.status === 'approved') && row.body) {
+      const profile = await getOrCreateProfile(user) as Record<string, any>;
+      const st = messageStyle(`${profile.city ?? ''} ${(profile.geo as { label?: string } | null)?.label ?? ''}`, (profile.run_language === 'en' ? 'en' : 'es'));
+      const p = polishDraft(better === 'email' ? row.subject : null, row.body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? '')] });
+      const { data: upd } = await db.from('repme_opportunities').update({
+        recommended_channel: better, subject: better === 'email' ? p.subject : null, body: p.body,
+        draft_version: row.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate',
+      }).eq('id', b.id).eq('user_id', user.id).eq('draft_version', row.draft_version).select('*');
+      if (upd?.[0]) row = upd[0];
+    }
+    return NextResponse.json(strip(row));
   }
   if (b.action === 'do_not_contact') {
     // Permanent: the search engine reads this (identity_key) and never proposes the person again; copy/send/approve are blocked.

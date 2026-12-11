@@ -10,6 +10,8 @@ import type { RepmeApi } from '@/services/repme-api';
 import { Avatar, Btn, Chip, Spinner } from './ui';
 import { firstName, placeLabel, ringLabel } from './util';
 import { ContactPanel } from './ContactPanel';
+import { RefreshContacts } from './RefreshContacts';
+import { isManualOnly } from '@/lib/contact-points';
 import { Research } from './Research';
 import { isFollowDue } from './Queue';
 
@@ -262,6 +264,10 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
           </div>
           {promoteErr && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{promoteErr}</p>}
         </div>
+      )}
+      {/* Reserva sin canal o solo con sitio/perfil: volver a leer sus páginas públicas */}
+      {!selected && !locked && o.decision === 'reserve' && (!(o.contact_channels ?? []).length || isManualOnly((o.contact_channels ?? []) as never)) && (
+        <RefreshContacts o={o} api={api} onUpdated={onUpdated} className="mt-3" />
       )}
 
       {/* Contactar por · mensaje · acción */}

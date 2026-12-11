@@ -104,4 +104,10 @@ export const contactpanel: Record<keyof typeof es, string> = {
   "cp.st.closed": "Closed",
   "cp.st.do_not_contact": "Do not contact",
   "cp.neverSends": "RepMe never sends anything without your click.",
+  "cp.retry": "Search for contact again",
+  "cp.retry.busy": "Searching for contact…",
+  "cp.retry.hint": "We only read their public pages cited in the research (their site, their organization's contact page) to find the channel they published.",
+  "cp.retry.found_one": "We found 1 new channel on their page.",
+  "cp.retry.found_other": "We found {count} new channels on their page.",
+  "cp.retry.none": "We found no new channels on their public pages.",
 };

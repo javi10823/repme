@@ -70,4 +70,7 @@ export const contacts = {
   "errors.NOT_PROMOTABLE": "Solo se puede elegir a personas que están en reserva.",
   "errors.DRAFT_FAILED": "No pudimos redactar el mensaje. Inténtalo de nuevo.",
   "errors.NO_CHANNEL": "No hay un canal de contacto publicado para esta persona.",
+  "errors.PAGE_READ_LIMIT": "Llegaste al límite de búsquedas de contacto de hoy. Vuelve a intentarlo mañana.",
+  "errors.PAGE_READ_UNAVAILABLE": "La búsqueda de contacto no está disponible ahora. Inténtalo más tarde.",
+  "errors.NOT_REFRESHABLE": "No se puede buscar contacto para esta persona.",
 } as const;

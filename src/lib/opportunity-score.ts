@@ -2,7 +2,7 @@ import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
 import { normPlace } from './geo';
 import type { Area } from './prompts';
-import { hasDirect, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ValidateOpts } from './contact-points';
+import { hasDirect, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ObservedPoint, type ValidateOpts } from './contact-points';
 
 export const WEIGHTS = { goal: 30, mutual: 25, evidence: 20, timing: 15, feasibility: 10 } as const;
 export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
@@ -82,8 +82,11 @@ export type Scored = {
   decision: Decision; manual?: boolean; direct?: boolean; near_miss?: boolean; reason: string; reason_code?: string; reason_params?: GParams; place?: string | null; place_km?: number | null;
 };
 
-/** `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run). */
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { researchText?: string } = {}): Scored[] {
+/**
+ * `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run).
+ * `opts.observed`: contact points the server's page reader saw in the person's own/cited pages (provenance 'page'; see validateObserved).
+ */
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined } = {}): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
@@ -100,7 +103,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)`, code: 'v', params: { v: c.dimensions.mutual.value, min: 60 } },
     ];
     const why: string[] = [];
-    let channels = validChannels(c, catalog, why, { researchText: opts.researchText });
+    let channels = validChannels(c, catalog, why, { researchText: opts.researchText, observed: opts.observed?.(c) });
     const failedPro = gates.find(g => !g.passed);
     const failedThrs = thr.filter(g => !g.passed);
     const failedThr = failedThrs[0];

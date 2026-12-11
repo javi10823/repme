@@ -8,6 +8,7 @@ import type { TKey } from '@/i18n/dict';
 import type { GoogleStatus, OpportunityView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { Btn, Chip, Spinner } from './ui';
+import { RefreshContacts } from './RefreshContacts';
 import { PLACEHOLDER, confetti, firstName, uuid, words } from './util';
 import {
   actionFor, buildMailto, buildWaLink, deriveChannels, followUpDate, hasUrl, isLocked, limitFor, shortUrl, styleChannel, trimNote,
@@ -22,6 +23,8 @@ const ICON: Record<ChannelKind, typeof Mail> = {
   github: Link2, x: Link2, instagram: Link2, calendar: CalendarDays, other: Link2,
 };
 const keyOf = (c: DerivedChannel) => `${c.kind}:${c.value}`;
+/** Channels that only allow contacting by hand from a page: offer to search again for an email/WhatsApp. */
+const MANUAL_RAW = new Set(['website', 'profile', 'github', 'other']);
 const TOAST_MS = 8000;
 const linkCls = 'rounded font-semibold text-prov underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus';
 const textBtnCls = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[14px] font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50';
@@ -269,6 +272,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
             <p className="mt-1 text-[14px] font-semibold text-ink3">{t('cp.empty.body')}</p>
             <p className="mt-1 text-[13px] text-ink2">{t('cp.empty.hint')}</p>
             {onNext && <Btn v="primary" className="mt-3" onClick={onNext}>{t('cp.act.next')}</Btn>}
+            <RefreshContacts o={o} api={api} onUpdated={onUpdated} className="mt-2 -ml-2" />
           </div>
         </div>
       </section>
@@ -374,6 +378,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
         <button type="button" onClick={skip} disabled={!!busy} className={`${textBtnCls} text-ink2`}>{busy === 'skip' ? <Spinner /> : null} {t('cp.act.skip')}</button>
       </div>
       <p className="text-[12px] text-ink2">{t('cp.neverSends')}</p>
+      {channels.every(x => MANUAL_RAW.has(x.raw)) && <RefreshContacts o={o} api={api} onUpdated={onUpdated} className="-ml-2" />}
 
       {dlg === 'gmail' && (
         <Dialog title={t('cp.send.title')} labelId={`cp-send-${o.id}`} onClose={closeDlg} initial={cancelBtn} canClose={busy !== 'send'}>

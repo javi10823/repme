@@ -6,7 +6,7 @@ import { translate } from '@/i18n/translate';
 type Section = { n: number; p?: number; l?: number };
 
 /** Server-rendered legal page: one scrollable screen, real h1/h2, text from the i18n dictionaries. */
-export async function LegalDoc({ doc, sections }: { doc: 'terms' | 'privacy'; sections: Section[] }) {
+export async function LegalDoc({ doc, sections }: { doc: 'terms' | 'privacy' | 'bot'; sections: Section[] }) {
   const locale = pickLocale((await cookies()).get(LANG_COOKIE)?.value, (await headers()).get('accept-language'));
   const t = (k: string, params?: Record<string, string>) => translate(locale, k, params);
   const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
@@ -20,7 +20,7 @@ export async function LegalDoc({ doc, sections }: { doc: 'terms' | 'privacy'; se
         <p className="mt-5 text-[16px] leading-relaxed text-ink3">{t(`${base}.intro`)}</p>
         {sections.map(({ n, p = 0, l = 0 }) => {
           const s = `${base}.s${n}`;
-          const isContact = doc === 'terms' && n === 9;
+          const isContact = (doc === 'terms' && n === 9) || (doc === 'bot' && n === 4);
           if (isContact && !email) return null;
           return (
             <section key={n} className="mt-8">

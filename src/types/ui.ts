@@ -19,7 +19,7 @@ export type ContactConfidence = 'high' | 'medium' | 'low';
 export type ContactChannel = {
   kind: ContactKind | 'profile'; value: string; url?: string | null; label?: string;
   source_url: string | null; source_id: string | null; attribution: string;
-  confidence?: ContactConfidence; sendable?: boolean; provenance: 'web' | 'user' | 'apollo' | 'fixture';
+  confidence?: ContactConfidence; sendable?: boolean; provenance: 'web' | 'user' | 'apollo' | 'fixture' | 'page';
 };
 export type ProfessionalIdentity = {
   signature?: string | null; headline: string | null; years_experience: number | null; specialties: string[];

@@ -9,7 +9,8 @@ export type ContactKind = typeof CONTACT_KINDS[number];
 /** 'profile' = legacy manual channel (a public URL that is not a known social profile). Kept for old rows and as a last fallback. */
 export type StoredKind = ContactKind | 'profile';
 export type Confidence = 'high' | 'medium' | 'low';
-export type Provenance = 'web' | 'user' | 'apollo' | 'fixture';
+/** 'page' = observed by the server's page reader (src/lib/page-reader.ts) in the HTML of a public page, never proposed by the model. */
+export type Provenance = 'web' | 'user' | 'apollo' | 'fixture' | 'page';
 export type ContactPoint = {
   kind: StoredKind; value: string; url: string | null; label: string;
   source_id: string | null; source_url: string | null; attribution: string;
@@ -18,6 +19,16 @@ export type ContactPoint = {
 /** What the model returns (BatchSchema.contact_channels). */
 export type RawPoint = { kind: string; value: string; url: string | null; source_id: string; attribution: string; confidence: string };
 type Src = { id: string; url: string | null };
+/**
+ * A contact point the server itself observed in a page it downloaded (src/lib/page-extract.ts). `source_url` is the page where it
+ * was seen. `via` says how (decoded Cloudflare, JSON-LD, mailto…). `own` = the page belongs to the person's own site (decided by the
+ * reader from the identity source and the person's name). `confidence` is the extractor's hint; validation can only lower it.
+ */
+export type ObservedPoint = {
+  kind: ContactKind; value: string; url: string | null; label: string; source_url: string;
+  via: 'mailto' | 'jsonld' | 'cfemail' | 'text' | 'at_pattern' | 'link' | 'form';
+  own: boolean; confidence: Confidence;
+};
 
 export const MAX_POINTS = 6;
 
@@ -79,12 +90,22 @@ export const hasDirect = (points: ContactPoint[]) => points.some(p => p.kind ===
 const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/;
 const OBFUSCATED = /\[\s*at\s*\]|\(\s*at\s*\)|\{\s*at\s*\}|\sat\s|\[\s*dot\s*\]|\(\s*dot\s*\)|\sdot\s|\[\s*arroba\s*\]|\(\s*arroba\s*\)|email[-_ ]?protect|cdn-cgi|\.(png|jpe?g|gif|svg|webp)$/i;
 const GENERIC_LOCAL = /^(info|informes|informacion|hola|hello|hi|hey|contacto|contact|contactenos|contactanos|contactus|ventas|sales|admin|administracion|office|oficina|team|equipo|prensa|press|media|support|soporte|ayuda|help|consultas|mail|email|correo|comercial|rrhh|hr|jobs|careers|empleo|empleos|marketing|general|recepcion|reservas|booking|bookings|secretaria|staff|webmaster|newsletter|partners|business|negocios)([._+-].*)?$/i;
+/** Shared mailbox names (info@, hola@, contacto@…): never a person's own address. */
+export const GENERIC_MAILBOX = GENERIC_LOCAL;
 const NOREPLY = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?)([._+-].*)?$/i;
 const DISPOSABLE = new Set(['mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'sharklasers.com', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com', 'trashmail.com', 'getnada.com', 'dispostable.com', 'maildrop.cc', 'throwawaymail.com', 'fakeinbox.com', 'mintemail.com', 'emailondeck.com', 'mohmal.com']);
 /** Hosts that are never the person's own page: an email found there is at most "medium". */
 const THIRD_PARTY = ['facebook.com', 'x.com', 'twitter.com', 'instagram.com', 'medium.com', 'eventbrite.com', 'meetup.com', 'youtube.com', 'github.com', 'sessionize.com', 'crunchbase.com', 'wikipedia.org'];
 
 const isHost = (h: string, d: string) => h === d || h.endsWith(`.${d}`);
+export const isEmail = (v: string) => EMAIL_RE.test(v) && v.length <= 254 && !v.includes('..');
+/** Template/placeholder/tracking addresses that sites ship by accident (never a person's channel). */
+const PLACEHOLDER_DOMAINS = /^(example\.(com|org|net)|domain\.(com|tld)|yourdomain\.com|your-domain\.com|tudominio\.com|midominio\.com|dominio\.com|test\.com|company\.com|empresa\.com|website\.com|sitio\.com|localhost|sentry\.io|.*\.sentry\.io|wixpress\.com|.*\.wixpress\.com|sentry-next\.wixpress\.com|godaddy\.com|squarespace\.com|.*\.png|.*\.jpe?g|.*\.gif|.*\.svg|.*\.webp)$/i;
+const PLACEHOLDER_LOCAL = /^(tu|tuemail|tucorreo|tunombre|tu\.?nombre|tu\.?email|your|youremail|yourname|your\.?name|your\.?email|name|nombre|email|correo|user|usuario|username|john\.?doe|jane\.?doe|juan\.?perez|someone|somebody|test|prueba|xxx+|abc|ejemplo|example)$/i;
+export const isPlaceholderEmail = (email: string) => {
+  const [local, domain] = email.toLowerCase().split('@');
+  return !domain || PLACEHOLDER_DOMAINS.test(domain) || PLACEHOLDER_LOCAL.test(local) || /\.(png|jpe?g|gif|svg|webp|css|js)$/i.test(email);
+};
 const bareHost = (u: URL) => u.hostname.toLowerCase().replace(/^(www|m|mobile)\./, '');
 
 function httpsUrl(v: string | null | undefined): URL | null {
@@ -100,11 +121,18 @@ export function urlKey(v: string | null | undefined): string | null {
   return `${h}${path.replace(/\/+$/, '')}`.toLowerCase();
 }
 /** "example.com" from "a.b.example.com"; keeps 3 labels for "estudio.com.ar"-style second-level domains. */
-function registrable(host: string): string {
+export function registrable(host: string): string {
   const p = host.toLowerCase().replace(/^www\./, '').split('.');
   if (p.length <= 2) return p.join('.');
   const sld = p[p.length - 2];
   return (p[p.length - 1].length === 2 && /^(com|org|net|gob|gov|edu|co|ac|nom|mil|int)$/.test(sld) ? p.slice(-3) : p.slice(-2)).join('.');
+}
+/** Hosts where each subdomain is a different owner (ana.github.io ≠ bruno.github.io). */
+const MULTI_TENANT = ['github.io', 'gitlab.io', 'wixsite.com', 'blogspot.com', 'wordpress.com', 'netlify.app', 'vercel.app', 'pages.dev', 'carrd.co', 'notion.site', 'webflow.io', 'substack.com', 'medium.com', 'weebly.com', 'square.site', 'framer.website', 'super.site', 'herokuapp.com', 'glitch.me', 'neocities.org'];
+/** Who owns a host: the registrable domain, or the full subdomain on multi-tenant hosting. */
+export function siteKey(host: string): string {
+  const h = host.toLowerCase().replace(/^(www|m)\./, '').replace(/\.$/, '');
+  return MULTI_TENANT.some(d => h.endsWith(`.${d}`)) ? h : registrable(h);
 }
 const shortLabel = (u: URL) => { const s = `${bareHost(u)}${u.pathname === '/' ? '' : u.pathname.replace(/\/$/, '')}`; return s.length > 48 ? `${s.slice(0, 47)}…` : s; };
 const minConf = (a: Confidence, b: Confidence): Confidence => (CONF_ORDER[a] >= CONF_ORDER[b] ? a : b);
@@ -150,6 +178,7 @@ const X_RESERVED = new Set(['home', 'search', 'explore', 'i', 'intent', 'share',
 const IG_RESERVED = new Set(['p', 'reel', 'reels', 'explore', 'stories', 'accounts', 'tv', 'direct', 'about', 'developer', 'legal']);
 const SOCIAL_HOSTS = ['linkedin.com', 'lnkd.in', 'github.com', 'x.com', 'twitter.com', 'instagram.com', 'facebook.com', 'wa.me', 'whatsapp.com', 'tiktok.com', 'youtube.com'];
 const CALENDAR_HOSTS = ['calendly.com', 'cal.com', 'zcal.co', 'savvycal.com', 'tidycal.com', 'calendar.app.google', 'meetings.hubspot.com', 'koalendar.com', 'youcanbook.me'];
+export const isCalendarLink = (v: string | null | undefined) => { const u = httpsUrl(v); return !!u && isCalendarUrl(u); };
 const isCalendarUrl = (u: URL) => {
   const h = bareHost(u);
   if (CALENDAR_HOSTS.some(d => isHost(h, d))) return seg(u).length >= 1 || h === 'calendar.app.google';
@@ -171,6 +200,12 @@ export type ValidateOpts = {
   researchText?: string;
   /** URL of the person's identity source (profile_source_id): an email published there counts as their own page. */
   profileUrl?: string | null;
+  /**
+   * Points the server's page reader observed in HTML it downloaded itself. For these ONLY, the literal-in-research rule and the
+   * exact-catalog-URL rule are replaced by "the page is a catalog URL or a page of the same site", and the obfuscation regex does
+   * not apply (the reader already decoded Cloudflare/entities exactly). Every other rule stays.
+   */
+  observed?: ObservedPoint[];
 };
 
 /**
@@ -244,7 +279,75 @@ export function validatePoints(raw: RawPoint[], catalog: Map<string, Src>, opts:
     const url = u.toString();
     out.push({ ...base, kind, value: url, url, label: shortLabel(u), confidence: modelConf, sendable: false });
   }
+  if (opts.observed?.length) out.push(...validateObserved(opts.observed, catalog, opts.profileUrl ?? null, why));
   return sortPoints(out);
+}
+
+/**
+ * Validation of points observed by the page reader (provenance 'page'). The evidence is the HTML the server downloaded, so the page
+ * must be a catalog URL or a page of the same site as one (siteKey). Kept: email format, no-reply, disposable, placeholders, never
+ * from LinkedIn, international numbers, exact profile paths per network, scheduling hosts, no social host as website/form.
+ * Email confidence: high only when the email's domain is the page's site, or the page is the person's own site (`own`) and the same
+ * site as the identity source (a personal site publishing a gmail); generic mailboxes, third-party pages and "[at]" patterns → medium.
+ */
+export function validateObserved(observed: ObservedPoint[], catalog: Map<string, Src>, profileUrl: string | null, why?: string[]): ContactPoint[] {
+  const out: ContactPoint[] = [];
+  const bySite = new Map<string, Src>(); const byKey = new Map<string, Src>();
+  for (const s of catalog.values()) {
+    const u = httpsUrl(s.url); if (!u) continue;
+    byKey.set(urlKey(s.url)!, s);
+    if (!bySite.has(siteKey(u.hostname))) bySite.set(siteKey(u.hostname), s);
+  }
+  const profileU = httpsUrl(profileUrl);
+  const drop = (p: ObservedPoint, msg: string) => { why?.push(`page ${p.kind}: ${msg}`); };
+  for (const p of observed ?? []) {
+    if (!(CONTACT_KINDS as readonly string[]).includes(p.kind)) { drop(p, 'unknown kind'); continue; }
+    const page = httpsUrl(p.source_url);
+    if (!page) { drop(p, 'page is not https'); continue; }
+    const pageHost = bareHost(page);
+    if (SOCIAL_HOSTS.some(d => isHost(pageHost, d))) { drop(p, 'pages of social networks are not read'); continue; }
+    const src = byKey.get(urlKey(page.toString())!) ?? bySite.get(siteKey(page.hostname));
+    if (!src) { drop(p, 'page is not on a site of the real source catalog'); continue; }
+    page.hash = '';
+    const hint = asConf(p.confidence) ?? 'medium';
+    const base = { source_id: src.id, source_url: page.toString(), attribution: p.own ? 'Published on their own website (read by RepMe)' : 'Published on a public page cited in the research (read by RepMe)', provenance: 'page' as const };
+
+    if (p.kind === 'email') {
+      const email = String(p.value ?? '').trim().replace(/^mailto:/i, '').toLowerCase();
+      if (!isEmail(email)) { drop(p, 'invalid email format'); continue; }
+      const [local, domain] = email.split('@');
+      if (NOREPLY.test(local)) { drop(p, 'no-reply mailbox'); continue; }
+      if (DISPOSABLE.has(domain)) { drop(p, 'disposable domain'); continue; }
+      if (isPlaceholderEmail(email)) { drop(p, 'placeholder email'); continue; }
+      if (isHost(pageHost, 'linkedin.com')) { drop(p, 'emails sourced from LinkedIn are not accepted'); continue; }
+      if (p.via === 'at_pattern' && !p.own) { drop(p, '"[at]" pattern outside the person\'s own site'); continue; }
+      const domainIsSite = siteKey(domain) === siteKey(page.hostname);
+      const ownSite = p.own && !!profileU && siteKey(profileU.hostname) === siteKey(page.hostname);
+      const thirdParty = THIRD_PARTY.some(d => isHost(pageHost, d));
+      const cap: Confidence = GENERIC_LOCAL.test(local) || thirdParty || p.via === 'at_pattern' || !(domainIsSite || ownSite) ? 'medium' : 'high';
+      out.push({ ...base, kind: 'email', value: email, url: null, label: email, confidence: minConf(hint, cap), sendable: true });
+      continue;
+    }
+    if (p.kind === 'whatsapp' || p.kind === 'phone') {
+      const d = intlDigits(p.value) ?? (p.kind === 'whatsapp' ? intlDigits(p.url) : null);
+      if (!d) { drop(p, 'invalid or non-international number'); continue; }
+      out.push({ ...base, kind: p.kind, value: `+${d}`, url: p.kind === 'whatsapp' ? `https://wa.me/${d}` : null, label: `+${d}`, confidence: hint, sendable: false });
+      continue;
+    }
+    const u = httpsUrl(p.url) ?? httpsUrl(p.value);
+    if (!u) { drop(p, 'not an https URL'); continue; }
+    const h = bareHost(u);
+    if (p.kind === 'linkedin' || p.kind === 'github' || p.kind === 'x' || p.kind === 'instagram') {
+      if (socialProfileKind(u.toString()) !== p.kind) { drop(p, `not a ${p.kind} profile URL`); continue; }
+    } else if (p.kind === 'calendar') {
+      if (!isCalendarUrl(u)) { drop(p, 'not a scheduling page'); continue; }
+    } else if (SOCIAL_HOSTS.some(d => isHost(h, d))) { drop(p, `${p.kind} cannot be a social/messaging host`); continue; }
+    else if (siteKey(u.hostname) !== siteKey(page.hostname)) { drop(p, `${p.kind} must be on the same site as the page`); continue; }
+    u.hash = '';
+    const url = u.toString();
+    out.push({ ...base, kind: p.kind, value: url, url, label: shortLabel(u), confidence: hint, sendable: false });
+  }
+  return out;
 }
 
 /**

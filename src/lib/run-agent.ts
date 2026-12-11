@@ -9,7 +9,16 @@ import { evalPromptFor, researchPrompt, type Area } from './prompts';
 import { decide, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
+import { createFetcher } from './safe-fetch';
+import { readPages, type ReadTarget } from './page-reader';
+import type { ObservedPoint } from './contact-points';
 import type { Locale } from '@/i18n/core';
+
+/** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
+const PAGE_BUDGET_MS = 8_000;
+const PAGE_MAX = 10;
+/** Never start the reader when less than this is left before the run deadline (persisting the rows still needs time). */
+const PAGE_DEADLINE_MARGIN_MS = 20_000;
 
 type Profile = Record<string, unknown> & { user_id: string; display_name: string; bio: string; city: string; goal: string; website: string | null; contact_url: string | null; professional_identity: Record<string, unknown>; batch_size: number };
 
@@ -118,9 +127,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const normN = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
-    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean };
+    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean };
     let items: Item[] = []; const catalogs: Source[] = []; let excerpt = '';
-    const ingest = (p: Pass, viaProvided: boolean) => { for (const x of p.scored) items.push({ ...x, catMap: p.catMap, viaProvided }); catalogs.push(...p.catalog); inTok += p.inTok; outTok += p.outTok; };
+    const ingest = (p: Pass, viaProvided: boolean) => { for (const x of p.scored) items.push({ ...x, catMap: p.catMap, viaProvided, research: p.research }); catalogs.push(...p.catalog); inTok += p.inTok; outTok += p.outTok; };
     // Merge every pass: one row per person (best decision wins), then re-rank globally by affinity ring and score.
     const order: Record<string, number> = { reserve: 0, pending_contact: 1, rejected: 2 };
     const merge = () => {
@@ -144,14 +153,53 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (nm) { nm.decision = 'selected'; nm.reason = `Medium affinity (best effort): ${nm.reason}`; nm.reason_code = 'best_effort'; nm.reason_params = { ...(nm.reason_params ?? {}), base: nm.base }; }
     };
 
-    const timings: { label: string; research_ms: number; eval_ms: number; at_ms: number }[] = [];
+    const timings: ({ label: string; research_ms: number; eval_ms: number; at_ms: number } & Partial<Record<'read_ms' | 'pages' | 'pages_ok' | 'found' | 'people' | 'blocked', number>>)[] = [];
     const log = (p: Pass) => { timings.push({ label: p.label, research_ms: p.tResearchMs, eval_ms: p.tEvalMs, at_ms: elapsed() }); console.log(`[run ${runId.slice(0, 8)}] ${p.label} research=${p.tResearchMs}ms eval=${p.tEvalMs}ms done@${elapsed()}ms`); };
     const take = (p: Pass, viaProvided: boolean) => { log(p); ingest(p, viaProvided); };
+
+    // Page reader: reads the public pages of each person (own site, org contact/team page) to find the channel THEY published.
+    // Deterministic, no tokens; observed points go through validateObserved and the person is re-decided. Never fails the search.
+    const area = areaOf(profile);
+    const fetcher = createFetcher();
+    let pageMsUsed = 0, pagesUsed = 0;
+    const urlsOf = (x: Item) => [
+      ...x.c.evidence.map(e => x.catMap.get(e.source_id)?.url),
+      ...x.channels.filter(ch => ch.kind === 'website' || ch.kind === 'contact_form' || ch.kind === 'other' || ch.kind === 'profile').flatMap(ch => [ch.url, ch.source_url]),
+    ].filter((u): u is string => !!u);
+    const enrichFromPages = async () => {
+      const budget = Math.min(PAGE_BUDGET_MS - pageMsUsed, AI.runDeadlineMs - elapsed() - PAGE_DEADLINE_MARGIN_MS);
+      if (budget < 1_000 || pagesUsed >= PAGE_MAX || deadline.aborted) return;
+      const prio: Record<string, number> = { selected: 0, pending_contact: 1, reserve: 2 };
+      const cands = items.filter(x => x.decision !== 'rejected' && !x.direct && !x.pagesRead && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
+        .sort((a, b) => prio[a.decision] - prio[b.decision] || b.base - a.base);
+      if (!cands.length) return;
+      const targets: ReadTarget[] = cands.map(x => ({ key: normN(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x) }));
+      try {
+        const { observed, stats } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
+        pageMsUsed += stats.ms; pagesUsed += stats.pages;
+        const readKeys = new Set(targets.map(t => t.key));
+        items = items.map(x => {
+          const k = normN(x.c.full_name);
+          if (!readKeys.has(k)) return x;
+          const obs = observed.get(k);
+          if (!obs?.length) return { ...x, pagesRead: true };
+          const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs });
+          return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true } as Item;
+        });
+        merge();
+        timings.push({ label: 'page_reader', research_ms: 0, eval_ms: 0, read_ms: stats.ms, pages: stats.pages, pages_ok: stats.ok, blocked: stats.blocked, found: stats.found, people: stats.people, at_ms: elapsed() });
+        console.log(`[run ${runId.slice(0, 8)}] page_reader people=${stats.people} pages=${stats.pages} ok=${stats.ok} blocked=${stats.blocked} found=${stats.found} ${stats.ms}ms done@${elapsed()}ms`);
+        obsLog('info', 'run', 'PAGE_READER', 'Page reader finished', { run_id: runId, user_id: uid, people: stats.people, count: stats.pages, ok: stats.ok, failed: stats.failed + stats.blocked, duration_ms: stats.ms, truncated: stats.truncated_budget });
+      } catch {
+        obsLog('warn', 'run', 'PAGE_READER_FAILED', 'Page reader failed; search continues without it', { run_id: runId, user_id: uid });
+      }
+    };
 
     // Wave 1, concurrent from t=0: circle 1 (core topic) and circle 2 (adjacent people). Merged afterwards; one row per person.
     if (provided.length > 0) {
       const p1 = await analyze(profile, provided, deadline, false, stage, blocked, [], 1, runId);
       excerpt = p1.research; take(p1, true); merge();
+      await enrichFromPages();
     } else {
       const wave1 = await Promise.allSettled([
         analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId),
@@ -160,6 +208,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const ok = wave1.filter((r): r is PromiseFulfilledResult<Pass> => r.status === 'fulfilled');
       if (!ok.length) throw (wave1[0] as PromiseRejectedResult).reason;
       excerpt = ok[0].value.research; ok.forEach(r => take(r.value, false)); merge();
+      // Before deciding wave 2: a channel found on the person's own page can make the (token-costly) wave 2 unnecessary.
+      // Runs even when wave 1 ended past the 45 s wave-2 cut: it is cheap and bounded by its own budget and the run deadline.
+      await enrichFromPages();
 
       // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
       if (nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
@@ -171,6 +222,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1, runId).then(p => [p, true] as [Pass, boolean]));
         for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
         merge();
+        await enrichFromPages(); // new people from wave 2, with what is left of the page budget
       }
     }
     bestEffort();

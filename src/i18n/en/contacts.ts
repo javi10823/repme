@@ -71,4 +71,7 @@ export const contacts: Record<keyof typeof es, string> = {
   "errors.NOT_PROMOTABLE": "Only people in reserve can be picked.",
   "errors.DRAFT_FAILED": "We could not write the message. Try again.",
   "errors.NO_CHANNEL": "There is no published contact channel for this person.",
+  "errors.PAGE_READ_LIMIT": "You reached today's limit of contact searches. Try again tomorrow.",
+  "errors.PAGE_READ_UNAVAILABLE": "Contact search is not available right now. Try again later.",
+  "errors.NOT_REFRESHABLE": "Contact search is not available for this person.",
 };

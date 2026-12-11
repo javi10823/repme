@@ -47,7 +47,7 @@ export interface RepmeApi {
   }): Promise<ActionResult<{ runId: string }>>;
   updateOpportunity(input: {
     id: string;
-    action: 'edit' | 'approve' | 'skip' | 'undo_skip' | 'add_contact' | 'prepare_copy' | 'promote';
+    action: 'edit' | 'approve' | 'skip' | 'undo_skip' | 'add_contact' | 'prepare_copy' | 'promote' | 'refresh_contacts';
     expected_version: number;
     subject?: string | null;
     body?: string;

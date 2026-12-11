@@ -104,4 +104,10 @@ export const contactpanel = {
   "cp.st.closed": "Cerrado",
   "cp.st.do_not_contact": "No contactar",
   "cp.neverSends": "RepMe nunca envía nada sin tu clic.",
+  "cp.retry": "Buscar contacto otra vez",
+  "cp.retry.busy": "Buscando contacto…",
+  "cp.retry.hint": "Leemos solo sus páginas públicas citadas (su sitio, la página de contacto de su organización) para encontrar el canal que publicó.",
+  "cp.retry.found_one": "Encontramos 1 canal nuevo en su página.",
+  "cp.retry.found_other": "Encontramos {count} canales nuevos en su página.",
+  "cp.retry.none": "No encontramos canales nuevos en sus páginas públicas.",
 } as const;
