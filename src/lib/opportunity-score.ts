@@ -75,6 +75,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run' });
     const base = baseScore(c.dimensions);
     const thr: Gate[] = [
+      { key: 'threshold_goal', passed: c.dimensions.goal.value >= 80, reason: `Topic fit with your goal ${c.dimensions.goal.value} (min 80)` },
       { key: 'threshold_base', passed: base >= 70, reason: `Overall score ${base} (min 70)` },
       { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)` },
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)` },

@@ -21,8 +21,9 @@ export const GET = handle(async (req: Request) => {
     if (opps.length === 0 && run.status !== 'running') {
       const { data: old } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).order('final_score', { ascending: false }).limit(60);
       const rk: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
+      const fit = (o: any) => ((o.dimensions?.goal?.value ?? 0) >= 80 ? 0 : 1);
       const seen = new Set<string>();
-      opps = (old ?? []).sort((a: any, b: any) => (rk[a.decision] - rk[b.decision]) || (b.final_score - a.final_score))
+      opps = (old ?? []).sort((a: any, b: any) => (fit(a) - fit(b)) || (rk[a.decision] - rk[b.decision]) || (b.final_score - a.final_score))
         .filter((o: any) => { const k = String(o.full_name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 3);
     }
   }

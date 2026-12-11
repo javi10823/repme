@@ -34,7 +34,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
-    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Priorizá personas con sitio personal o página de contacto con email/WhatsApp publicado.' : 'ninguna.'}`;
+    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
   let research;
   try {
     research = await openai().responses.create({
@@ -88,7 +88,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const blocked = new Set((dnc ?? []).map(r => r.identity_key as string));
 
     // Every search should surface NEW people: exclude everyone already evaluated in earlier runs.
-    const { data: prev } = await admin().from('repme_opportunities').select('full_name').eq('user_id', uid).order('created_at', { ascending: false }).limit(40);
+    const { data: prev } = await admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(40);
     const prior = [...new Set((prev ?? []).map(r => String(r.full_name)))].slice(0, 30);
     let pass = await analyze(profile, provided, deadline, false, stage, blocked, provided.length ? [] : prior);
     inTok += pass.inTok; outTok += pass.outTok;
@@ -164,8 +164,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     if (missing > 0) {
       const { data: old } = await admin().from('repme_opportunities').select('*').eq('user_id', uid).neq('run_id', runId).order('final_score', { ascending: false }).limit(60);
       const rank: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
+      const fit = (o: any) => ((o.dimensions?.goal?.value ?? 0) >= 80 ? 0 : 1); // prefer on-topic people
       const pick = new Map<string, any>();
-      for (const o of (old ?? []).sort((a: any, b: any) => (rank[a.decision] - rank[b.decision]) || (b.final_score - a.final_score))) {
+      for (const o of (old ?? []).sort((a: any, b: any) => (fit(a) - fit(b)) || (rank[a.decision] - rank[b.decision]) || (b.final_score - a.final_score))) {
         const nn = normN(String(o.full_name));
         if (!have.has(o.identity_key) && !haveN.has(nn)) { haveN.add(nn); pick.set(o.identity_key, o); }
       }
