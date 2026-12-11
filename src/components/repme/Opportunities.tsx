@@ -207,6 +207,8 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
     </Card>
   );
   const emptyQueueCard = zeroCard || doneCard;
+  /** Nobody left to contact and no search running: the board takes the whole page (no title, no side column). */
+  const homeMode = !!run && !inFlight && queue.length === 0 && view !== 'others';
 
   const panel = view === 'others'
     ? <OthersList others={others} skipped={skippedList} focusKey={focusKey} onBack={back}
@@ -221,6 +223,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   return (
     <AvatarCtx.Provider value={avatarMap}>
     <div>
+      {homeMode ? <h1 id="opps-title" tabIndex={-1} className="sr-only outline-none">{t('opps.title')}</h1> : (
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 id="opps-title" tabIndex={-1} className="text-[22px] font-bold outline-none sm:text-[28px]">{t('opps.title')}</h1>
@@ -229,6 +232,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
         </div>
         <div className="flex flex-wrap gap-2">{findBtn}</div>
       </header>
+      )}
 
       {live && blockReason && <p role="status" className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{blockReason}</p>}
       {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
@@ -253,6 +257,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
       {run && (
         <>
           {run.status !== 'completed' && run.status !== 'running' && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('opps.run.incomplete', { code: run.error_code ? `: ${errText(t, run.error_code, run.error_code)}` : '' })}</p>}
+          {homeMode ? <div className="mt-2">{emptyQueueCard}</div> : (
           <div className="mt-4 grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
             <div className={`min-w-0 space-y-4 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-1 ${mobileOpen ? 'hidden' : ''}`}>
               {(queue.length > 0 || nOthers > 0) && (
@@ -267,6 +272,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
               {panel}
             </div>
           </div>
+          )}
         </>
       )}
     </div>

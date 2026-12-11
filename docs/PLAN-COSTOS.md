@@ -100,3 +100,8 @@ Datos: `repme_usage_log` (78 filas), `repme_runs` (54) y `repme_opportunities` (
 | 5 | P4 o P6 si el A/B no llega a la meta | 3 h | — |
 
 Los precios de `repme_pricing` son provisorios: todas las cifras escalan con ellos, sobre todo los 10 USD por 1000 llamadas web, que explican el 59 % del costo.
+
+## Validación real (2026-12-11, cuenta beta desechable, mismas 3 ciudades que la medición anterior)
+- Costo por búsqueda: 0,155 USD (antes 0,183): -15 %, no el -30 % proyectado. 27 llamadas web_search en 3 búsquedas. Precios aún provisorios.
+- Efectividad: 2 seleccionadas por búsqueda en las 3 (igual que antes); 0 errores ni advertencias. Bogotá quedó con email de confianza media en las dos seleccionadas (antes una tenía WhatsApp alta): muestra de 3, dentro del ruido, a vigilar en la próxima revisión.
+- Decisión: mantener las palancas. Siguiente palanca (segunda pasada solo si hace falta) suma ~35 s de espera: no aplicada.
