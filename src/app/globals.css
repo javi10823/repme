@@ -30,3 +30,21 @@ button:not(:disabled):active { transform: scale(.97); }
 button { transition: transform .12s ease, background-color .16s ease, box-shadow .16s ease; }
 .rm-wiggle:hover { animation: rmwiggle .5s ease; }
 @media (prefers-reduced-motion: reduce) { .rm-float, .rm-float-b, .rm-pop, .rm-pulse { animation: none !important; } }
+
+/* Landing */
+@keyframes lpdrift { 0% { transform: translate3d(0,0,0) scale(1); } 50% { transform: translate3d(30px,-24px,0) scale(1.12); } 100% { transform: translate3d(0,0,0) scale(1); } }
+@keyframes lpup { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes lporbit { from { transform: rotate(0) translateX(var(--r)) rotate(0); } to { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg); } }
+@keyframes lpring { 0% { transform: scale(.6); opacity: .55; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes lpshine { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+@keyframes lptype { from { width: 0; } to { width: 100%; } }
+.lp-blob { animation: lpdrift 14s ease-in-out infinite; }
+.lp-up { opacity: 0; animation: lpup .8s cubic-bezier(.2,.7,.2,1) forwards; }
+.lp-orbit { animation: lporbit var(--d,26s) linear infinite; }
+.lp-ring { animation: lpring 3.4s ease-out infinite; }
+.lp-grad { background: linear-gradient(90deg,#6ee7b7,#a7f3d0,#67e8f9,#6ee7b7); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: lpshine 6s linear infinite; }
+.lp-cta { background: linear-gradient(90deg,#34d399,#6ee7b7,#34d399); background-size: 200% 100%; animation: lpshine 4s linear infinite; transition: transform .2s, box-shadow .2s; }
+.lp-cta:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 10px 40px -8px rgba(52,211,153,.7); }
+.lp-card { transition: transform .3s, border-color .3s, background .3s; }
+.lp-card:hover { transform: translateY(-6px); border-color: rgba(110,231,183,.5); background: rgba(255,255,255,.08); }
+@media (prefers-reduced-motion: reduce) { .lp-blob, .lp-up, .lp-orbit, .lp-ring, .lp-grad, .lp-cta { animation: none !important; opacity: 1 !important; } }

@@ -21,7 +21,7 @@ export function Login({ onDone, onCancel }: { onDone: () => void; onCancel: () =
         <label className="block text-[13px] font-semibold">Password<input type="password" required autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-input px-3 text-[15px] font-normal" /></label>
         {err && <p role="alert" className="rounded-xl bg-errbg p-2 text-[13px] text-err">{err}</p>}
         <Btn v="primary" type="submit" disabled={busy} className="w-full">{busy ? <Spinner /> : null} Sign in</Btn>
-        <Btn v="ghost" onClick={onCancel} className="w-full">Back to the preview</Btn>
+        <Btn v="ghost" onClick={onCancel} className="w-full">Back</Btn>
       </form>
     </div>
   );

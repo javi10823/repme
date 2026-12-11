@@ -10,6 +10,7 @@ import type { DashboardView, OpportunityView, ProfileView } from '@/types/ui';
 import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Login } from './Login';
+import { Landing } from './Landing';
 import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
 
@@ -73,6 +74,11 @@ export default function App() {
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
         onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} />;
+
+  // Signed out: landing (its button opens the login). No fictional preview data any more.
+  if (session === null) return screen === 'login'
+    ? <div className="mx-auto min-h-dvh max-w-md p-4 pt-10"><Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} /></div>
+    : <Landing onStart={() => setScreen('login')} />;
 
   return (
     <div className="min-h-dvh lg:flex">
