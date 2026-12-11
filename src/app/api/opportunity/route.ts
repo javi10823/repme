@@ -3,11 +3,14 @@ import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile } from '@/lib/profile';
+import { planOf } from '@/lib/access';
+import { draftForOpportunity } from '@/lib/draft';
+import { recommendedOf } from '@/lib/contact-points';
 
 export const runtime = 'nodejs';
 const Body = z.object({
   id: z.string().uuid(),
-  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact']),
+  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote']),
   status: z.enum(['contacted', 'replied', 'meeting_confirmed', 'closed']).optional(), note: z.string().max(1000).optional(),
   expected_version: z.number().int().min(1),
   subject: z.string().max(120).nullable().optional(), body: z.string().max(2000).optional(),
@@ -28,6 +31,25 @@ export const PATCH = handle(async (req: Request) => {
   const isPipeline = o.status === 'contacted' || o.status === 'replied' || o.status === 'meeting_confirmed';
   if (b.action === 'set_note') {
     const { data: upd } = await db.from('repme_opportunities').update({ note: (b.note ?? '').trim() || null }).eq('id', b.id).eq('user_id', user.id).select('*');
+    return NextResponse.json(strip(upd![0]));
+  }
+  if (b.action === 'promote') {
+    // "I do want to contact this person": reserve (over the 2-per-search cap) or pending-contact people with at least one valid channel become recommendations, with a draft written from the facts already saved.
+    if (o.status === 'do_not_contact') throw new ApiError(409, 'DO_NOT_CONTACT', 'This person is on your do-not-contact list');
+    if (o.decision === 'selected') return NextResponse.json(strip(o));
+    if (o.decision !== 'reserve' && o.decision !== 'pending_contact') throw new ApiError(409, 'NOT_PROMOTABLE', 'Only people in reserve can be promoted');
+    const points = ((o.contact_channels ?? []) as any[]).filter(c => c && c.kind);
+    if (!points.length) throw new ApiError(409, 'NO_CHANNEL', 'No published contact channel for this person');
+    if ((await planOf(user)) === 'waitlist') throw new ApiError(403, 'NOT_ENTITLED', 'Not available on your plan');
+    const profile = await getOrCreateProfile(user);
+    const rec = (o.recommended_channel as string | null) ?? recommendedOf(points as never);
+    const draft = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: user.id }, o, rec).catch(() => null);
+    if (!draft) throw new ApiError(502, 'DRAFT_FAILED', 'Could not write the draft. Try again.');
+    const { data: upd } = await db.from('repme_opportunities').update({
+      decision: 'selected', reason_code: 'user_selected', reason_params: {}, skipped: false, status: 'candidate', contact_status: 'available', recommended_channel: rec,
+      subject: draft.subject, body: draft.body, draft_version: 1, approved_version: null, review_status: 'needs_review', draft_trace_valid: true,
+      next_action: 'Review and approve the outreach',
+    }).eq('id', b.id).eq('user_id', user.id).select('*');
     return NextResponse.json(strip(upd![0]));
   }
   if (b.action === 'do_not_contact') {

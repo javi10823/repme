@@ -27,6 +27,7 @@ export const reasons: Record<keyof typeof es, string> = {
   "decision.reason.pending": "Passes all professional gates but no direct professional channel with a source was found",
   "decision.reason.valid": "Valid candidate; awaiting ranking",
   "decision.reason.selected": "Selected #{n}: {ring} (topic fit {goal}), score {base}, direct channel with source",
+  "decision.reason.user_selected": "Picked by you from the reserve list",
   "decision.reason.selected_manual": "Selected #{n}: {ring} (topic fit {goal}), score {base}. No public email: contact by hand through their profile",
   "decision.reason.best_effort": "Medium affinity (best effort): nobody met every bar; this one is very close to the threshold (score {base})",
   "decision.reason.near_miss": "Very close to the threshold (score {base}); not recommended unless nobody better exists",

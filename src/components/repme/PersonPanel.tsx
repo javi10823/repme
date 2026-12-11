@@ -42,6 +42,15 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
 }) {
   const { t, locale } = useI18n();
   const name = firstName(o.full_name);
+  const [promoting, setPromoting] = useState(false);
+  const [promoteErr, setPromoteErr] = useState<string | null>(null);
+  const promote = async () => {
+    setPromoting(true); setPromoteErr(null);
+    const r = await api.updateOpportunity({ id: o.id, action: 'promote', expected_version: o.draft_version });
+    setPromoting(false);
+    if (!r.ok) { setPromoteErr(errText(t, r.code, r.message)); return; }
+    onUpdated(r.data);
+  };
   const head = useRef<HTMLHeadingElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const menuBox = useRef<HTMLDivElement>(null);
@@ -242,6 +251,18 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
           </section>
         )}
       </div>
+
+      {/* Reserva / sin recomendar con canal publicado: el usuario decide contactarla */}
+      {!selected && !locked && (o.decision === 'reserve' || o.decision === 'pending_contact') && (o.contact_channels ?? []).length > 0 && (
+        <div className="mt-4 rounded-3xl border border-primary/40 bg-tint p-4 shadow-soft sm:p-6">
+          <h3 className="text-[16px] font-bold text-ink">{t('opps.promote.title', { name })}</h3>
+          <p className="mt-1 text-[14px] text-ink2">{t('opps.promote.hint')}</p>
+          <div className="mt-3">
+            <Btn onClick={promote} disabled={promoting} aria-busy={promoting}>{promoting ? <Spinner /> : null} {promoting ? t('opps.promote.busy') : t('opps.promote.cta', { name })}</Btn>
+          </div>
+          {promoteErr && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{promoteErr}</p>}
+        </div>
+      )}
 
       {/* Contactar por · mensaje · acción */}
       {(selected || o.decision === 'pending_contact' || locked) && !(selected && o.skipped && !locked) && (

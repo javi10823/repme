@@ -3,7 +3,7 @@ import { useT } from '@/i18n';
 import type { MeView, QuotaKind } from '@/types/ui';
 import { Chip } from './ui';
 
-function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
+export function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const t = useT();
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
   return (

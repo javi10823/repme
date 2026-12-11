@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Briefcase, LogOut, Settings as SettingsIcon, Target, UserRound, Users } from 'lucide-react';
+import { Briefcase, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
@@ -14,6 +14,7 @@ import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Settings } from './Settings';
 import { Contacts } from './Contacts';
+import { Admin } from './Admin';
 import { Login } from './Login';
 import { Signup } from './Signup';
 import { ForgotPassword } from './ForgotPassword';
@@ -25,7 +26,7 @@ import { Landing } from './Landing';
 import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
 
-type Screen = 'opps' | 'contacts' | 'mission' | 'settings' | 'login' | 'signup' | 'forgot';
+type Screen = 'opps' | 'contacts' | 'mission' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
 
 export default function App() {
   const t = useT();
@@ -96,6 +97,9 @@ export default function App() {
     return () => clearInterval(t);
   }, [running, live, refreshMe]);
 
+  // The Admin entry only exists for the owner: leave the screen if the signed-in user is not one.
+  useEffect(() => { if (screen === 'admin' && me && !me.is_owner) setScreen('opps'); }, [screen, me]);
+
   const find = async (provided?: string[]) => {
     setRunning(true); setRunError(null);
     const r = await liveApi.startRun({ request_id: uuid(), ...(provided?.length ? { provided_profiles: provided } : {}) });
@@ -109,7 +113,9 @@ export default function App() {
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
 
-  const nav = [['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon]] as const;
+  const nav = [['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon],
+    // Owner only: the API refuses everyone else (FORBIDDEN); hiding the entry is just UI.
+    ...(live && me?.is_owner ? [['admin', t('admin.nav'), ShieldCheck]] as const : [])] as const;
   const prof = profile; // never show the fictional demo profile while a real profile is loading
   const content = session === undefined ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
@@ -117,6 +123,7 @@ export default function App() {
     : !profile ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
+    : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />
     : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
         onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} />;

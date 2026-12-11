@@ -68,4 +68,7 @@ export const contacts: Record<keyof typeof es, string> = {
   "errors.DO_NOT_CONTACT": "This person is on your do-not-contact list.",
   "errors.INVALID_TRANSITION": "Mark it as sent first.",
   "errors.KEEP_BLOCK": "Kept only so it is never suggested again. It cannot be deleted.",
+  "errors.NOT_PROMOTABLE": "Only people in reserve can be picked.",
+  "errors.DRAFT_FAILED": "We could not write the message. Try again.",
+  "errors.NO_CHANNEL": "There is no published contact channel for this person.",
 };

@@ -17,4 +17,6 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public run_id?: string) {
     super(message);
   }
+  /** Optional extra context for repme_logs (sanitized by handle(); allow-listed keys only, never bodies or names). */
+  logCtx?: Record<string, unknown>;
 }

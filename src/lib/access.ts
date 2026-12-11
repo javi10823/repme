@@ -2,20 +2,24 @@ import 'server-only';
 import type { User } from '@supabase/supabase-js';
 import { admin } from './supabase-server';
 import { ApiError, env } from './env.server';
+import { log, track } from './log';
+import { alertLevel, alertsToSend, budgetCheck, DEFAULT_BUDGET_USD, monthKey, monthStartUtc, num } from './obs-pure';
+import type { BudgetView } from '@/types/admin';
 
 export type Plan = 'owner' | 'beta' | 'waitlist';
 export type Kind = 'run' | 'cv';
 /** Beta quotas, shown to the user in the UI. UTC days/months. */
 export const LIMITS = { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 }, invite: { day: 10, month: 50 } } as const;
-/** Global monthly cap on searches (all users). Stand-in for a USD budget until the real cost per search is measured (see docs/DEUDA-TECNICA.md). */
-const globalRunCap = () => Number(process.env.GLOBAL_MONTHLY_RUN_CAP) || 300;
 export const TERMS_VERSION = process.env.TERMS_VERSION || '2026-12';
 
-export async function planOf(user: User): Promise<Plan> {
-  if (user.id === env.ownerId) return 'owner';
-  const { data } = await admin().from('repme_access').select('plan').eq('user_id', user.id).maybeSingle();
-  return data?.plan === 'beta' || data?.plan === 'owner' ? (data.plan as Plan) : 'waitlist';
+export async function accessOf(user: User): Promise<{ plan: Plan; monthlyUsdCap: number | null }> {
+  if (user.id === env.ownerId) return { plan: 'owner', monthlyUsdCap: null };
+  let { data, error } = await admin().from('repme_access').select('plan,monthly_usd_cap').eq('user_id', user.id).maybeSingle();
+  if (error) ({ data } = await admin().from('repme_access').select('plan').eq('user_id', user.id).maybeSingle() as { data: any }); // before migration 009
+  const plan: Plan = data?.plan === 'beta' || data?.plan === 'owner' ? (data.plan as Plan) : 'waitlist';
+  const cap = data?.monthly_usd_cap; return { plan, monthlyUsdCap: cap === null || cap === undefined ? null : num(cap) };
 }
+export async function planOf(user: User): Promise<Plan> { return (await accessOf(user)).plan; }
 
 const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString().slice(0, 10); };
 
@@ -31,6 +35,58 @@ export async function quotaOf(userId: string) {
   return out;
 }
 
+// ---------------------------------------------------------------- USD budget
+/**
+ * Monthly budget in USD (UTC month). Spend = sum(cost_usd) of repme_usage_log for ALL users, owner included:
+ * the owner is never blocked and has no per-user quota, but his calls cost real money and count toward the total.
+ * Cached 60 s per server instance. If repme_usage_log is empty or unreachable (migration not applied), spend is 0: nothing is blocked.
+ */
+export async function budgetSetting(): Promise<number> {
+  const { data } = await admin().from('repme_settings').select('value').eq('key', 'monthly_budget_usd').maybeSingle();
+  const v = num(data?.value ?? process.env.MONTHLY_BUDGET_USD);
+  return v > 0 ? v : DEFAULT_BUDGET_USD;
+}
+type BudgetCache = { at: number; month: string; spend: number; budget: number; avgRunCost: number | null };
+let budgetCache: BudgetCache | null = null;
+const alerted = new Set<string>();
+export const clearBudgetCache = () => { budgetCache = null; };
+
+async function loadBudget(force = false): Promise<BudgetCache> {
+  const month = monthKey();
+  if (!force && budgetCache && budgetCache.month === month && Date.now() - budgetCache.at < 60_000) return budgetCache;
+  const from = monthStartUtc().toISOString();
+  const [spendR, avgR, budget] = await Promise.all([
+    admin().rpc('repme_usage_spend', { p_from: from }),
+    admin().rpc('repme_avg_run_cost', { p_from: new Date(Date.now() - 30 * 86400_000).toISOString() }),
+    budgetSetting(),
+  ]);
+  const spend = spendR.error ? 0 : num(spendR.data);
+  const avgRunCost = avgR.error || avgR.data === null || avgR.data === undefined ? null : num(avgR.data);
+  budgetCache = { at: Date.now(), month, spend, budget, avgRunCost };
+  // Alerts at 50/80/100 %: one warn row per month and threshold (claimed atomically in SQL; `alerted` avoids repeated RPCs).
+  const pct = budgetCheck({ spend, budget, avgRunCost, kind: 'run' }).percent;
+  for (const t of alertsToSend(pct, { month, sent: [...alerted].filter(k => k.startsWith(month + ':')).map(k => Number(k.split(':')[1])) }, month)) {
+    alerted.add(`${month}:${t}`);
+    track((async () => {
+      const { data } = await admin().rpc('repme_claim_budget_alert', { p_month: month, p_threshold: t });
+      if (data === true) log('warn', 'admin', 'BUDGET_ALERT', `Monthly spend reached ${t}% of the budget`, { threshold: t, percent: pct, spend_usd: Math.round(spend * 100) / 100, budget_usd: budget, month });
+    })());
+  }
+  return budgetCache;
+}
+
+export async function budgetView(force = false): Promise<BudgetView> {
+  const b = await loadBudget(force);
+  const c = budgetCheck({ spend: b.spend, budget: b.budget, avgRunCost: b.avgRunCost, kind: 'run' });
+  return { month: b.month, spend_usd: Math.round(b.spend * 1e6) / 1e6, budget_usd: b.budget, percent: c.percent, alert: alertLevel(c.percent), margin_usd: Math.round(c.margin * 1e6) / 1e6, blocked: c.blocked };
+}
+
+/** Current-month spend of one user (for the optional per-user cap). */
+export async function userMonthSpend(userId: string): Promise<number> {
+  const { data, error } = await admin().rpc('repme_usage_spend', { p_from: monthStartUtc().toISOString(), p_user: userId });
+  return error ? 0 : num(data);
+}
+
 async function runsEnabled(): Promise<boolean> {
   if (process.env.RUNS_ENABLED === 'false') return false;
   const { data } = await admin().from('repme_settings').select('value').eq('key', 'runs_enabled').maybeSingle();
@@ -38,17 +94,22 @@ async function runsEnabled(): Promise<boolean> {
 }
 
 /**
- * Gate for every operation that spends OpenAI money. Owner: no limits (still subject to the kill-switch only if disabled by env).
- * Others: need beta access, the kill-switch on, the global cap not reached and quota left. Returns a refund() for failures that cost nothing.
+ * Gate for every operation that spends OpenAI money. Owner: no limits, never blocked by the budget (his spend still counts in the total).
+ * Others: need beta access, the kill-switch on, the monthly USD budget not reached (with a one-search margin), their optional
+ * per-user USD cap not reached and quota left. Returns a refund() for failures that cost nothing.
  */
 export async function guardCostly(user: User, kind: Kind): Promise<{ refund: () => Promise<void> }> {
-  const plan = await planOf(user);
+  const [{ plan, monthlyUsdCap }, budget] = await Promise.all([accessOf(user), loadBudget().catch(() => null)]);
   if (plan === 'owner') return { refund: async () => {} };
   if (!(await runsEnabled())) throw new ApiError(503, 'RUNS_DISABLED', 'Searches are temporarily paused');
   if (plan !== 'beta') throw new ApiError(403, 'NOT_ENTITLED', 'This account is not in the beta yet');
-  if (kind === 'run') {
-    const { count } = await admin().from('repme_runs').select('id', { count: 'exact', head: true }).gte('started_at', monthStart());
-    if ((count ?? 0) >= globalRunCap()) throw new ApiError(503, 'BUDGET_EXCEEDED', 'The beta reached its monthly capacity');
+  if (budget) {
+    const c = budgetCheck({ spend: budget.spend, budget: budget.budget, avgRunCost: budget.avgRunCost, kind });
+    if (c.blocked) throw Object.assign(new ApiError(503, 'BUDGET_EXCEEDED', 'The beta reached its monthly capacity'), { logCtx: { kind, percent: c.percent, margin_usd: c.margin } });
+  }
+  if (monthlyUsdCap !== null) {
+    const spent = await userMonthSpend(user.id);
+    if (spent >= monthlyUsdCap) throw Object.assign(new ApiError(429, 'QUOTA_EXCEEDED_MONTH', 'You reached this month\'s usage budget'), { logCtx: { kind, cap_usd: monthlyUsdCap } });
   }
   const { data, error } = await admin().rpc('consume_quota', { p_user: user.id, p_kind: kind, p_day_limit: LIMITS[kind].day, p_month_limit: LIMITS[kind].month });
   if (error) throw new ApiError(503, 'DB_ERROR', 'Could not check your quota');

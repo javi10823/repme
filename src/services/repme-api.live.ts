@@ -1,7 +1,8 @@
 import { sb } from '@/lib/supabase-browser';
 import type { CvSuggestion } from '@/types/ui';
 import type { ActionResult, GoogleStatus, MeView, InviteView, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
-import type { ProfileEditable, RepmeApi } from './repme-api';
+import type { AdminSettings, DailyView, LogsPage, LogsSummaryView, SummaryView, UserDetailView, UsersView } from '@/types/admin';
+import type { AdminExportFile, ProfileEditable, RepmeApi } from './repme-api';
 
 async function call<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<ActionResult<T>> {
   const { data } = await sb().auth.getSession();
@@ -19,6 +20,26 @@ async function call<T>(path: string, init: RequestInit & { json?: unknown } = {}
     return { ok: false, code: 'NETWORK', message: 'Could not reach the server. Your data is unchanged.' };
   }
 }
+
+/** Authenticated file download: the body becomes a Blob; errors keep the { code, message } shape. */
+async function download(path: string): Promise<ActionResult<AdminExportFile>> {
+  const { data } = await sb().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return { ok: false, code: 'UNAUTHORIZED', message: 'Please sign in again.' };
+  try {
+    const res = await fetch(path, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); return { ok: false, code: j.code ?? `HTTP_${res.status}`, message: j.message ?? 'Something went wrong.' }; }
+    const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'repme-export';
+    return { ok: true, data: { blob: await res.blob(), filename: name, truncated: res.headers.get('x-export-truncated') === 'true' } };
+  } catch {
+    return { ok: false, code: 'NETWORK', message: 'Could not reach the server.' };
+  }
+}
+const qs = (o: Record<string, string | number | undefined>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== '') p.set(k, String(v));
+  const s = p.toString(); return s ? `?${s}` : '';
+};
 
 const unwrap = <T,>(r: ActionResult<{ profile: T }>): ActionResult<T> => (r.ok ? { ok: true, data: r.data.profile } : r);
 const NOT_ENABLED = { ok: false as const, code: 'FEATURE_NOT_ENABLED', message: 'This feature is not available yet.' };
@@ -67,6 +88,18 @@ export const liveApi: RepmeApi = {
   deleteAccount: (confirm_email) => call<{ ok: true }>('/api/account', { method: 'DELETE', json: { confirm_email } }),
   listInvites: () => call<{ invites: InviteView[] }>('/api/admin/invites'),
   createInvite: (input) => call<{ code: string }>('/api/admin/invites', { method: 'POST', json: input }),
+  getAdminSummary: (range) => call<SummaryView>(`/api/admin/usage/summary${qs({ range })}`),
+  getAdminDaily: (from, to) => call<DailyView>(`/api/admin/usage/daily${qs({ from, to })}`),
+  getAdminUsers: (range) => call<UsersView>(`/api/admin/usage/users${qs({ range })}`),
+  getAdminUserDetail: (id, range) => call<UserDetailView>(`/api/admin/usage/users/${encodeURIComponent(id)}${qs({ range })}`),
+  getAdminLogs: (p) => call<LogsPage>(`/api/admin/logs${qs({
+    level: p.level?.join(','), source: p.source?.join(','), code: p.code, user: p.user, from: p.from, to: p.to, q: p.q, cursor: p.cursor, limit: p.limit,
+  })}`),
+  getAdminLogsSummary: () => call<LogsSummaryView>('/api/admin/logs/summary'),
+  getAdminSettings: () => call<AdminSettings>('/api/admin/settings'),
+  saveAdminSettings: (input) => call<AdminSettings>('/api/admin/settings', { method: 'POST', json: input }),
+  savePricing: (input) => call<AdminSettings>('/api/admin/pricing', { method: 'POST', json: input }),
+  exportAdmin: (q) => download(`/api/admin/export${qs(q)}`),
   getContacts: () => call<{ contacts: OpportunityView[]; due_count: number }>('/api/contacts'),
   setStatus: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'set_status', status: i.status, expected_version: i.expected_version } }),
   setNote: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'set_note', note: i.note, expected_version: i.expected_version } }),

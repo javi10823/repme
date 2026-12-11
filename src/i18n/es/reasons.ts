@@ -27,6 +27,7 @@ export const reasons = {
   "decision.reason.pending": "Cumple todas las condiciones profesionales, pero no se encontró un canal profesional directo con fuente",
   "decision.reason.valid": "Candidata válida; pendiente de ranking",
   "decision.reason.selected": "Elegida n.º {n}: {ring} (afinidad {goal}), puntaje {base}, canal directo con fuente",
+  "decision.reason.user_selected": "Elegida por ti desde las reservas",
   "decision.reason.selected_manual": "Elegida n.º {n}: {ring} (afinidad {goal}), puntaje {base}. Sin email público: contacto manual por su perfil",
   "decision.reason.best_effort": "Afinidad media (mejor esfuerzo): no hubo candidatas que cumplieran todo; esta quedó muy cerca del umbral (puntaje {base})",
   "decision.reason.near_miss": "Quedó muy cerca del umbral (puntaje {base}); no se recomienda salvo que no haya nadie mejor",

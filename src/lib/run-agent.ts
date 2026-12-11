@@ -2,7 +2,9 @@ import 'server-only';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { admin } from './supabase-server';
 import { ApiError } from './env.server';
-import { AI, BatchSchema, openai, withBody, type Cand } from './ai';
+import { AI, BatchSchema, withBody, type Cand } from './ai';
+import { callAI } from './usage';
+import { log as obsLog } from './log';
 import { evalPromptFor, researchPrompt, type Area } from './prompts';
 import { decide, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
@@ -40,7 +42,8 @@ const areaOf = (profile: Profile): Area | null => {
   return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby } : null;
 };
 
-async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1): Promise<Pass> {
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null): Promise<Pass> {
+  const label = `ring${ring}${enrich ? '+enrich' : ''}`;
   const pi = profile.professional_identity as Record<string, unknown>;
   const area = areaOf(profile);
   const nearbyBlock = area ? `<nearby_places radius_km="${area.radius_km}">\n${area.nearby.map(n => `${n.name}${n.admin1 ? ' (' + n.admin1 + ')' : ''}`).join('; ')}\n</nearby_places>\n` : '';
@@ -50,12 +53,12 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
     `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
   let research; const tR0 = Date.now();
   try {
-    research = await openai().responses.create({
+    research = await callAI({ kind: 'research', userId: profile.user_id, runId, label }, {
       model: AI.model, instructions: researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es'), input,
       reasoning: { effort: 'low' }, tools: [{ type: 'web_search' }], tool_choice: 'required',
       max_tool_calls: AI.maxWebToolCalls, include: ['web_search_call.action.sources'], store: false,
       max_output_tokens: AI.researchMaxTokens,
-    } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
+    }, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
   } catch { throw new ApiError(502, 'RESEARCH_FAILED', 'Research call failed or timed out'); }
   const tResearchMs = Date.now() - tR0;
   const catalog = buildCatalog(research);
@@ -70,10 +73,10 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
     `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo 3 candidatos.`;
   let parsed; const tE0 = Date.now();
   try {
-    parsed = await openai().responses.parse({
+    parsed = await callAI({ kind: 'evaluation', userId: profile.user_id, runId, label }, {
       model: AI.model, instructions: evalPromptFor(area, ((profile as any).run_language as Locale) ?? 'es', msgStyleOf(profile)), input: evalInput, reasoning: { effort: 'none' }, store: false,
       max_output_tokens: AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
-    } as any, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
+    }, { parse: true, signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
   } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
   const tEvalMs = Date.now() - tE0;
   inTok += parsed.usage?.input_tokens ?? 0; outTok += parsed.usage?.output_tokens ?? 0;
@@ -85,7 +88,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(norm)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label: `ring${ring}${enrich ? '+enrich' : ''}` };
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label };
 }
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
@@ -96,6 +99,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
   let inTok = 0, outTok = 0;
   const fail = async (code: string, status: 'failed' | 'partial' = 'failed') => {
     await admin().from('repme_runs').update({ status, error_code: code, finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid);
+    obsLog(status === 'failed' ? 'error' : 'warn', 'run', status === 'failed' ? 'RUN_FAILED' : 'RUN_PARTIAL', `Search ended ${status}`, { run_id: runId, user_id: uid, error_code: code, status, elapsed_ms: Date.now() - runStart });
   };
   const stage = async (st: string) => { await setStage(runId, uid, st); };
   try {
@@ -146,12 +150,12 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
 
     // Wave 1, concurrent from t=0: circle 1 (core topic) and circle 2 (adjacent people). Merged afterwards; one row per person.
     if (provided.length > 0) {
-      const p1 = await analyze(profile, provided, deadline, false, stage, blocked, [], 1);
+      const p1 = await analyze(profile, provided, deadline, false, stage, blocked, [], 1, runId);
       excerpt = p1.research; take(p1, true); merge();
     } else {
       const wave1 = await Promise.allSettled([
-        analyze(profile, [], deadline, false, stage, blocked, prior, 1),
-        analyze(profile, [], deadline, false, stage, blocked, prior, 2),
+        analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId),
+        analyze(profile, [], deadline, false, stage, blocked, prior, 2, runId),
       ]);
       const ok = wave1.filter((r): r is PromiseFulfilledResult<Pass> => r.status === 'fulfilled');
       if (!ok.length) throw (wave1[0] as PromiseRejectedResult).reason;
@@ -163,14 +167,15 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         const names = [...prior, ...items.map(x => x.c.full_name)];
         const urls = items.filter(x => (x.decision === 'pending_contact' || (x.decision !== 'rejected' && !x.direct)) && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
           .map(x => x.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
-        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3).then(p => [p, false] as [Pass, boolean])];
-        if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1).then(p => [p, true] as [Pass, boolean]));
+        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3, runId).then(p => [p, false] as [Pass, boolean])];
+        if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1, runId).then(p => [p, true] as [Pass, boolean]));
         for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
         merge();
       }
     }
     bestEffort();
     console.log(`[run ${runId.slice(0, 8)}] total=${elapsed()}ms people=${items.length} selected=${nSel()}`);
+    if (elapsed() > 60_000) obsLog('warn', 'run', 'SLOW_SEARCH', 'Search took longer than 60 s', { run_id: runId, user_id: uid, elapsed_ms: elapsed(), passes: timings.length, people: items.length, selected: nSel() });
 
     const uniqCat = [...new Map(catalogs.map(c => [c.url ?? c.id, c])).values()];
     await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings } }).eq('id', runId).eq('user_id', uid);
@@ -210,11 +215,12 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     if (uniq.length) {
       const { error } = await admin().from('repme_opportunities').insert(uniq);
       if (error) {
-        console.error('persist batch failed:', error.message, error.details);
+        // Postgres messages can quote row values (names): log only the error code.
+        obsLog('error', 'db', 'PERSIST_BATCH_FAILED', 'Batch insert of opportunities failed; retrying row by row', { run_id: runId, user_id: uid, pg_code: error.code, rows: uniq.length });
         let ok = 0; let lastErr = error.message;
         for (const r of uniq) {
           const one = await admin().from('repme_opportunities').insert(r);
-          if (one.error) { lastErr = one.error.message; console.error('persist row failed:', r.full_name, one.error.message); } else ok++;
+          if (one.error) { lastErr = one.error.message; obsLog('error', 'db', 'PERSIST_ROW_FAILED', 'Opportunity row insert failed', { run_id: runId, user_id: uid, pg_code: one.error.code }); } else ok++;
         }
         if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
       }

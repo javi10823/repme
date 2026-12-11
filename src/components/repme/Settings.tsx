@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Copy, Download, Mail, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, Download, Mail, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { sb } from '@/lib/supabase-browser';
 import { errText } from '@/i18n/errors';
-import type { GoogleStatus, InviteView, MeView } from '@/types/ui';
+import type { GoogleStatus, MeView } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { Btn, Card, Chip, Spinner } from './ui';
 import { QuotaCard } from './QuotaCard';
@@ -14,7 +14,7 @@ const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3
 export function Settings({ google, api, live, notice, onGoogle, me }: {
   google: GoogleStatus | null; api: RepmeApi; live: boolean; notice: 'ok' | 'error' | null; onGoogle: (g: GoogleStatus) => void; me?: MeView | null;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [busy, setBusy] = useState<'connect' | 'disconnect' | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -91,12 +91,11 @@ export function Settings({ google, api, live, notice, onGoogle, me }: {
       {live && me && (
         <>
           {me.is_owner || !me.quota ? (
-            me.is_owner && <Card className="mt-4 max-w-2xl"><h2 className="text-[18px] font-bold">{t('account.plan.title')}</h2><p className="mt-1 text-[14px] text-ink2">{t('account.plan.owner')}</p></Card>
+            me.is_owner && <Card className="mt-4 max-w-2xl"><h2 className="text-[18px] font-bold">{t('account.plan.title')}</h2><p className="mt-1 text-[14px] text-ink2">{t('account.plan.owner')}</p><p className="mt-2 text-[13px] text-ink2">{t('admin.invitesMoved')}</p></Card>
           ) : (
             <Card className="mt-4 max-w-2xl"><h2 className="text-[18px] font-bold">{t('account.plan.title')}</h2><div className="mt-3"><QuotaCard me={me} /></div></Card>
           )}
           <AccountCard api={api} me={me} />
-          {me.is_owner && <InvitesCard api={api} locale={locale} />}
         </>
       )}
     </div>
@@ -147,73 +146,6 @@ function AccountCard({ api, me }: { api: RepmeApi; me: MeView }) {
           <Btn className="mt-3 !border-err !text-err" onClick={del} disabled={!match || busy !== null}>{busy === 'delete' ? <><Spinner /> {t('account.delete.busy')}</> : t('account.delete.button')}</Btn>
         </div>
       )}
-    </Card>
-  );
-}
-
-function InvitesCard({ api, locale }: { api: RepmeApi; locale: string }) {
-  const { t } = useI18n();
-  const [list, setList] = useState<InviteView[] | null>(null);
-  const [note, setNote] = useState('');
-  const [max, setMax] = useState('1');
-  const [days, setDays] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [code, setCode] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  const load = useCallback(async () => {
-    const r = await api.listInvites();
-    if (r.ok) setList(r.data.invites); else { setList([]); setMsg({ ok: false, text: errText(t, r.code, r.message) }); }
-  }, [api, t]);
-  useEffect(() => { void load(); }, [load]);
-
-  const maxN = Math.max(1, Math.min(100, parseInt(max, 10) || 1));
-  const create = async () => {
-    setBusy(true); setMsg(null); setCode(null); setCopied(false);
-    const d = parseInt(days, 10);
-    const r = await api.createInvite({ ...(note.trim() ? { note: note.trim() } : {}), max_uses: maxN, ...(d > 0 ? { expires_days: d } : {}) });
-    setBusy(false);
-    if (!r.ok) return setMsg({ ok: false, text: errText(t, r.code, r.message) });
-    setCode(r.data.code); setNote(''); setMax('1'); setDays(''); setMsg({ ok: true, text: t('account.invites.created') });
-    void load();
-  };
-  const copy = async () => {
-    if (!code) return;
-    try { await navigator.clipboard.writeText(code); setCopied(true); } catch { setMsg({ ok: false, text: t('account.invites.copyFail') }); }
-  };
-
-  return (
-    <Card className="mt-4 max-w-2xl">
-      <h2 className="text-[18px] font-bold">{t('account.invites.title')}</h2>
-      <p className="mt-1 text-[14px] text-ink2">{t('account.invites.intro')}</p>
-      <div role="status" aria-live="polite">{msg && <p className={`mt-3 rounded-xl p-3 text-[14px] ${msg.ok ? 'bg-tint text-primary' : 'bg-errbg text-err'}`}>{msg.text}</p>}</div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <label className="block text-[13px] font-semibold sm:col-span-3">{t('account.invites.note.label')}<input className={inp} maxLength={120} value={note} onChange={e => setNote(e.target.value)} /><span className="mt-0.5 block text-[12px] font-normal text-ink2">{t('account.invites.note.hint')}</span></label>
-        <label className="block text-[13px] font-semibold">{t('account.invites.max.label')}<input className={inp} inputMode="numeric" value={max} onChange={e => setMax(e.target.value.replace(/\D/g, '').slice(0, 3))} /></label>
-        <label className="block text-[13px] font-semibold">{t('account.invites.days.label')}<input className={inp} inputMode="numeric" value={days} onChange={e => setDays(e.target.value.replace(/\D/g, '').slice(0, 3))} /></label>
-      </div>
-      <Btn v="primary" className="mt-3" onClick={create} disabled={busy}>{busy ? <><Spinner /> {t('account.invites.creating')}</> : t('account.invites.create')}</Btn>
-      {code && (
-        <div className="mt-3 rounded-2xl border border-tintline bg-tint p-3">
-          <p className="text-[13px] font-semibold">{t('account.invites.new')}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-            <code className="break-all rounded-lg bg-surface2 px-3 py-2 text-[16px] font-bold tracking-wider">{code}</code>
-            <Btn onClick={copy}><Copy size={15} aria-hidden /> {copied ? t('account.invites.copied') : t('account.invites.copy')}</Btn>
-          </div>
-          <p className="mt-2 text-[12px] text-ink2">{t('account.invites.redeemHint')}</p>
-        </div>
-      )}
-      <div className="mt-4 border-t border-line pt-3">
-        {list === null ? <p className="text-[14px] text-ink2">{t('account.invites.loading')}</p>
-          : list.length === 0 ? <p className="text-[14px] text-ink2">{t('account.invites.empty')}</p>
-          : <ul className="space-y-2">{list.map(i => (
-            <li key={i.code} className="rounded-xl border border-line p-3 text-[13px]">
-              <code className="break-all text-[14px] font-bold">{i.code}</code>
-              {i.note && <p className="mt-0.5 break-words text-ink2">{i.note}</p>}
-              <p className="mt-0.5 text-ink2">{t('account.invites.uses', { used: i.uses, max: i.max_uses })} · {i.expires_at ? t('account.invites.expires', { date: new Date(i.expires_at).toLocaleDateString(locale === 'es' ? 'es' : 'en-US', { dateStyle: 'medium' }) }) : t('account.invites.noExpiry')}</p>
-            </li>))}</ul>}
-      </div>
     </Card>
   );
 }

@@ -67,4 +67,7 @@ export const contacts = {
   "errors.DO_NOT_CONTACT": "Esta persona está en tu lista de no contactar.",
   "errors.INVALID_TRANSITION": "Primero márcalo como enviado.",
   "errors.KEEP_BLOCK": "Se conserva solo para no volver a proponerla. No se puede borrar.",
+  "errors.NOT_PROMOTABLE": "Solo se puede elegir a personas que están en reserva.",
+  "errors.DRAFT_FAILED": "No pudimos redactar el mensaje. Inténtalo de nuevo.",
+  "errors.NO_CHANNEL": "No hay un canal de contacto publicado para esta persona.",
 } as const;

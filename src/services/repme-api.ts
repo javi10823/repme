@@ -2,6 +2,10 @@ import type {
   GoogleStatus, MeView, InviteView, PipelineStatus, ActionResult, ObjectiveMode, Scenario,
   ProfileView, OpportunityView, DashboardView, ReplyAnalysisView, ProfessionalIdentity, CvSuggestion, ContactChannel
 } from '@/types/ui';
+import type {
+  AdminSettings, DailyView, ExportFormat, ExportType, LogLevel, LogSource, LogsPage, LogsSummaryView, PricingInput,
+  RangeKey, SettingsUpdate, SummaryView, UserDetailView, UsersView
+} from '@/types/admin';
 
 export type ProfileEditable = {
   display_name: string;
@@ -23,6 +27,15 @@ export type UserEventKind =
   | 'exported' | 'contacted' | 'meeting_confirmed' | 'closed'
   | 'do_not_contact' | 'no_reply_eligible' | 'followup_confirmed';
 
+/** GET /api/admin/logs filters. Dates: 'YYYY-MM-DD' (a date-only `to` is inclusive) or full ISO. */
+export type AdminLogsQuery = {
+  level?: LogLevel[]; source?: LogSource[]; code?: string; user?: string;
+  from?: string; to?: string; q?: string; cursor?: string; limit?: number;
+};
+/** GET /api/admin/export: from/to required, window <= 90 days. */
+export type AdminExportQuery = { type: ExportType; format: ExportFormat; from: string; to: string };
+export type AdminExportFile = { blob: Blob; filename: string; truncated: boolean };
+
 export interface RepmeApi {
   getProfile(): Promise<ActionResult<ProfileView>>;
   importCv(file: File): Promise<ActionResult<CvSuggestion>>;
@@ -34,7 +47,7 @@ export interface RepmeApi {
   }): Promise<ActionResult<{ runId: string }>>;
   updateOpportunity(input: {
     id: string;
-    action: 'edit' | 'approve' | 'skip' | 'undo_skip' | 'add_contact' | 'prepare_copy';
+    action: 'edit' | 'approve' | 'skip' | 'undo_skip' | 'add_contact' | 'prepare_copy' | 'promote';
     expected_version: number;
     subject?: string | null;
     body?: string;
@@ -65,6 +78,20 @@ export interface RepmeApi {
   /** Owner only. */
   listInvites(): Promise<ActionResult<{ invites: InviteView[] }>>;
   createInvite(input: { note?: string; max_uses?: number; expires_days?: number }): Promise<ActionResult<{ code: string }>>;
+  /** Owner-only admin API (src/types/admin.ts). Others get FORBIDDEN. */
+  getAdminSummary(range: RangeKey): Promise<ActionResult<SummaryView>>;
+  /** from/to 'YYYY-MM-DD' (to inclusive); both optional (default last 30 days). */
+  getAdminDaily(from?: string, to?: string): Promise<ActionResult<DailyView>>;
+  getAdminUsers(range: RangeKey): Promise<ActionResult<UsersView>>;
+  getAdminUserDetail(id: string, range: RangeKey): Promise<ActionResult<UserDetailView>>;
+  getAdminLogs(params: AdminLogsQuery): Promise<ActionResult<LogsPage>>;
+  getAdminLogsSummary(): Promise<ActionResult<LogsSummaryView>>;
+  getAdminSettings(): Promise<ActionResult<AdminSettings>>;
+  saveAdminSettings(input: SettingsUpdate): Promise<ActionResult<AdminSettings>>;
+  /** Inserts a new confirmed price row effective now. */
+  savePricing(input: PricingInput): Promise<ActionResult<AdminSettings>>;
+  /** File download (CSV or JSON) of logs or usage. */
+  exportAdmin(q: AdminExportQuery): Promise<ActionResult<AdminExportFile>>;
   /** All people the user moved forward in any search (approved, sent, replied, meeting, closed, do-not-contact) or annotated. */
   getContacts(): Promise<ActionResult<{ contacts: OpportunityView[]; due_count: number }>>;
   /** Pipeline: 'contacted' needs an approved current draft (sets a follow-up date in 7 days); the rest need 'contacted' first. */

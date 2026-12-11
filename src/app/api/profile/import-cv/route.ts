@@ -6,7 +6,8 @@ import { handle, requireUser } from '@/lib/supabase-server';
 import { guardCostly } from '@/lib/access';
 import { inflateSync } from 'node:zlib';
 import { ApiError } from '@/lib/env.server';
-import { AI, openai } from '@/lib/ai';
+import { AI } from '@/lib/ai';
+import { callAI } from '@/lib/usage';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -53,14 +54,14 @@ export const POST = handle(async (req: Request) => {
   const guard = await guardCostly(user, 'cv');
   let parsed;
   try {
-    parsed = await openai().responses.parse({
+    parsed = await callAI({ kind: 'cv_import', userId: user.id, label: 'cv' }, {
       model: AI.model, instructions: PROMPT(LANG_NAME_EN[langFromReq(req)]), reasoning: { effort: 'none' }, store: false, max_output_tokens: 3000,
       input: [{ role: 'user', content: [
         { type: 'input_file', filename: 'cv.pdf', file_data: `data:application/pdf;base64,${buf.toString('base64')}` },
         { type: 'input_text', text: 'Extract the profile.' + (links.length ? ` Hyperlinks embedded in the PDF: ${links.join(' ')}` : '') },
       ] }],
       text: { format: zodTextFormat(Cv, 'cv') },
-    } as any, { signal: AbortSignal.timeout(45_000) });
+    }, { parse: true, signal: AbortSignal.timeout(45_000) });
   } catch { await guard.refund(); throw new ApiError(502, 'CV_FAILED', 'Could not read the CV. Try again or fill the profile by hand.'); }
   const c = parsed.output_parsed as z.infer<typeof Cv> | null;
   if (!c) { await guard.refund(); throw new ApiError(502, 'CV_INVALID', 'Could not read the CV. Try again or fill the profile by hand.'); }

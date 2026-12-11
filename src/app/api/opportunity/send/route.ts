@@ -57,13 +57,13 @@ export const POST = handle(async (req: Request) => {
     msg = await r.json().catch(() => ({}));
     if (!r.ok || !msg.id) {
       await db.from('repme_events').delete().eq('user_id', user.id).eq('request_key', lockKey);
-      if (r.status === 401 || r.status === 403) { await db.from('repme_google_accounts').update({ needs_reconnect: true, last_error: `gmail_${r.status}` }).eq('user_id', user.id); throw new ApiError(409, 'GOOGLE_REAUTH', 'Gmail needs to be reconnected'); }
-      throw new ApiError(502, 'SEND_FAILED', 'Gmail did not accept the message');
+      if (r.status === 401 || r.status === 403) { await db.from('repme_google_accounts').update({ needs_reconnect: true, last_error: `gmail_${r.status}` }).eq('user_id', user.id); throw Object.assign(new ApiError(409, 'GOOGLE_REAUTH', 'Gmail needs to be reconnected'), { logCtx: { status: r.status } }); }
+      throw Object.assign(new ApiError(502, 'SEND_FAILED', 'Gmail did not accept the message'), { logCtx: { status: r.status } });
     }
   } catch (e) {
     if (e instanceof ApiError) throw e;
     await db.from('repme_events').delete().eq('user_id', user.id).eq('request_key', lockKey);
-    throw new ApiError(502, 'SEND_FAILED', 'Could not send the message');
+    throw Object.assign(new ApiError(502, 'SEND_FAILED', 'Could not send the message'), { logCtx: { reason: e instanceof Error ? e.name : 'error' } });
   }
 
   const sentAt = new Date().toISOString();
