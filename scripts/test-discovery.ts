@@ -1,7 +1,7 @@
 // Run: NODE_OPTIONS="--conditions=react-server" npx tsx scripts/test-discovery.ts
 // Discovery: topics, GitHub lead rules, prefilter, seeds. Fake fetcher: no network, no token. Fictional people.
 import assert from 'node:assert/strict';
-import { githubSource, toLead, topicsOf } from '../src/lib/discovery/github';
+import { cityIs, githubSource, toLead, topicsOf } from '../src/lib/discovery/github';
 import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
 import type { JsonFetcher } from '../src/lib/discovery/types';
 
@@ -15,7 +15,8 @@ const repos = [{ name: 'agent-kit', html_url: 'https://github.com/anaperez/agent
 
 await test('topicsOf: specialties and skills first, no stop words, no places', () => {
   const t = topicsOf({ specialties: ['agentes de IA'], skills: ['Python', 'RAG'], goal: 'Meet AI agent professionals and suggest a coffee' });
-  assert.deepEqual(t.slice(0, 3), ['agentes', 'python', 'rag']); assert.ok(!t.includes('coffee') && !t.includes('meet'));
+  assert.deepEqual(t.slice(0, 3), ['agent', 'agentes', 'python']); assert.ok(!t.includes('coffee') && !t.includes('meet') && !t.includes('professionals'));
+  assert.ok(!topicsOf({ specialties: ['Software engineering', 'systems'] }).length);
 });
 await test('toLead: good profile becomes a lead with dated evidence and an own site, and never carries an email', () => {
   const l = toLead(user(), repos, q)!;
@@ -29,6 +30,11 @@ await test('toLead: rejects a handle-only name, another country, no location, ot
   assert.equal(toLead(user({ location: null }), repos, q), null);
   assert.equal(toLead(user({ type: 'Organization' }), repos, q), null);
   assert.equal(toLead(user({ updated_at: '2022-01-01T00:00:00Z' }), [], q), null);
+});
+await test('toLead: a profile with nothing about the topic is not a lead', () => assert.equal(toLead(user({ bio: 'I like cooking' }), [{ ...repos[0], name: 'recipes', description: 'cooking', language: 'Go' }], q), null));
+await test('cityIs: exact city only', () => {
+  for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);
+  for (const no of ['Villa del Rosario, Córdoba, Argentina', 'Rosario / Albuquerque, NM', 'Rosarito', 'Buenos Aires', 'Rosario, Colombia', '', 'Gran Rosario']) assert.ok(!cityIs(no, 'Rosario'), no);
 });
 await test('toLead: social links are never an own site; "Rosario" inside another word does not match', () => {
   assert.equal(toLead(user({ blog: 'https://linkedin.com/in/ana' }), repos, q)!.homepage, null);
