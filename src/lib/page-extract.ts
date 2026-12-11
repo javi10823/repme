@@ -190,3 +190,100 @@ export function contactLinks(html: string, pageUrl: string, max = 3): string[] {
     return scored.sort((a, b) => a.s - b.s).slice(0, max).map(x => x.url);
   } catch { return []; }
 }
+
+// ---------------------------------------------------------------- photo (link only, never downloaded)
+
+/**
+ * Photo of the person, taken ONLY from their own page (the reader passes `ownSite`; organization pages, social networks, search
+ * engines and third-party pages never give a photo). RepMe stores just the https URL; the user's browser loads it directly
+ * (referrerPolicy no-referrer, lazy) and falls back to initials when it fails. The image is never downloaded or copied by RepMe.
+ *
+ * Sources, best first: JSON-LD `Person.image` (string, ImageObject.url/contentUrl, or an array of those) whose `name` (if any)
+ * carries the person's name; then `og:image` / `twitter:image`, but only on the HOME of the person's own site (og images on inner
+ * pages are usually article banners). No other heuristic (arbitrary <img> tags are never used).
+ */
+export type PhotoOpts = {
+  /** The page belongs to the person's own site (domain carries their name: same rule the reader uses for high confidence). */
+  ownSite?: boolean;
+  /** Does a JSON-LD Person `name` refer to this person? (the reader passes its name matcher). Without it, any Person counts. */
+  nameOk?: (name: string) => boolean;
+};
+export type PhotoCandidate = { url: string; via: 'jsonld' | 'og' };
+
+const PHOTO_MAX = 500;
+/** File names that are obviously not a portrait. */
+const NOT_A_PORTRAIT = /logo|favicon|placeholder|default|banner|cover|og-default|sprite|touch-icon/i;
+const IMG_EXT = /\.(jpe?g|png|webp|gif|avif|svg)$/i;
+/** Image CDNs of social networks: a photo hot-linked from them is a network photo, not one the person hosts. Never shown. */
+const SOCIAL_IMG = /(^|\.)(licdn\.com|linkedin\.com|fbcdn\.net|facebook\.com|fb\.com|instagram\.com|cdninstagram\.com|twimg\.com|twitter\.com|x\.com|tiktok\.com|tiktokcdn\.com|pinimg\.com|pinterest\.com|threads\.net|gravatar\.com|githubusercontent\.com|github\.com)$/i;
+const LOCAL_HOST = /(^|\.)(localhost|local|internal|lan|intranet|home\.arpa|invalid)$/i;
+
+/**
+ * Pure validation of a stored/extracted photo URL (also used by the server right before saving and when serving). Accepts only
+ * absolute https URLs, ≤ 500 chars, without credentials or a non-default port, on a public DNS name (no IP literal, no localhost or
+ * local TLDs, no social-network image CDN), whose file name is not a logo/favicon/placeholder/banner/cover. Returns the normalized
+ * URL or null. `base` resolves a relative URL (the final URL of the page it came from).
+ */
+export function safePhotoUrl(raw: unknown, base?: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s || s.length > PHOTO_MAX * 2 || /[\s<>"'`\\]/.test(s) || /^(data|blob|javascript|file):/i.test(s)) return null;
+  let u: URL; try { u = base ? new URL(s, base) : new URL(s); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port !== '') return null;
+  const host = u.hostname.toLowerCase();
+  if (!host.includes('.') || host.startsWith('[') || /^[\d.]+$/.test(host) || /^0x/i.test(host) || LOCAL_HOST.test(host) || SOCIAL_IMG.test(host)) return null;
+  u.hash = '';
+  const last = u.pathname.split('/').pop() ?? '';
+  let file: string; try { file = decodeURIComponent(last).toLowerCase(); } catch { file = last.toLowerCase(); }
+  if (NOT_A_PORTRAIT.test(file)) return null;
+  if (/\.[a-z0-9]{2,5}$/i.test(file) && !IMG_EXT.test(file)) return null; // .ico, .html, .pdf… are not portraits
+  const out = u.toString();
+  return out.length <= PHOTO_MAX ? out : null;
+}
+
+const isPersonType = (t: unknown) => (Array.isArray(t) ? t : [t]).some(x => typeof x === 'string' && /^(https?:\/\/schema\.org\/)?Person$/i.test(x));
+/** Home of a site: "/", "/es/", "/en-us", "/index.html". */
+const isHome = (pathname: string) => /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/?)?(?:index\.html?)?$/i.test(pathname);
+
+/** Best photo candidate of one page (see PhotoOpts), or null. Never throws. */
+export function extractPhoto(html: string, pageUrl: string, opts: PhotoOpts = {}): PhotoCandidate | null {
+  try {
+    if (!opts.ownSite) return null;
+    const page = new URL(pageUrl); page.hash = '';
+    const base = page.toString();
+    const clean = html.replace(/<!--[\s\S]*?-->/g, ' ');
+    // 1) JSON-LD Person.image.
+    for (const m of clean.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+      let data: unknown; try { data = JSON.parse(m[1].trim()); } catch { continue; }
+      let nodes = 0; let found: string | null = null;
+      const imageOf = (img: unknown): string | null => {
+        for (const x of Array.isArray(img) ? img : [img]) {
+          const raw = typeof x === 'string' ? x : x && typeof x === 'object' ? ((x as Record<string, unknown>).url ?? (x as Record<string, unknown>).contentUrl) : null;
+          const ok = safePhotoUrl(raw, base); if (ok) return ok;
+        }
+        return null;
+      };
+      const walk = (v: unknown, depth: number) => {
+        if (found || depth > 8 || ++nodes > MAX_JSONLD_NODES || v === null || typeof v !== 'object') return;
+        if (Array.isArray(v)) { v.forEach(x => walk(x, depth + 1)); return; }
+        const o = v as Record<string, unknown>;
+        if (isPersonType(o['@type']) && o.image !== undefined) {
+          const nm = typeof o.name === 'string' ? o.name : null;
+          if (!nm || !opts.nameOk || opts.nameOk(nm)) { const ok = imageOf(o.image); if (ok) { found = ok; return; } }
+        }
+        for (const k of Object.keys(o)) if (k !== 'image') walk(o[k], depth + 1);
+      };
+      walk(data, 0);
+      if (found) return { url: found, via: 'jsonld' };
+    }
+    // 2) og:image / twitter:image, only on the home of the person's own site.
+    if (!isHome(page.pathname)) return null;
+    const metas = [...clean.matchAll(/<meta\b[^>]*>/gi)].map(x => attrs(x[0]));
+    for (const key of ['og:image:secure_url', 'og:image', 'og:image:url', 'twitter:image', 'twitter:image:src']) {
+      const meta = metas.find(a => (a.property ?? a.name ?? '').toLowerCase() === key);
+      const ok = meta ? safePhotoUrl(meta.content, base) : null;
+      if (ok) return { url: ok, via: 'og' };
+    }
+    return null;
+  } catch { return null; }
+}

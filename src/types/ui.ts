@@ -68,6 +68,8 @@ export type OpportunityView = {
   id: string; run_id: string; identity_key: string; mode: ObjectiveMode;
   full_name: string; organization: string | null; role: string | null;
   profile_url: string | null; email: string | null; email_status: string;
+  /** Link (https) to the photo the person publishes on their OWN site; never downloaded by RepMe. Absent before migration 012. */
+  photo_url?: string | null;
   contact_channels: ContactChannel[]; contact_status: 'available' | 'pending';
   recommended_channel: ContactKind | 'profile' | null;
   skipped: boolean; public_profile_links: PublicProfileLink[];

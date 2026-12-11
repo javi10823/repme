@@ -11,6 +11,8 @@ import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
 import { readPages, type ReadTarget } from './page-reader';
+import { safePhotoUrl } from './page-extract';
+import { isMissingColumn } from './contact-refresh';
 import type { ObservedPoint } from './contact-points';
 import type { Locale } from '@/i18n/core';
 import { normName } from './norm';
@@ -126,7 +128,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 30), ...seenRecent.slice(0, 20)])].slice(0, 45);
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
-    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean };
+    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; photo?: string | null };
     let items: Item[] = []; const catalogs: Source[] = []; let excerpt = '';
     const ingest = (p: Pass, viaProvided: boolean) => { for (const x of p.scored) items.push({ ...x, catMap: p.catMap, viaProvided, research: p.research }); catalogs.push(...p.catalog); inTok += p.inTok; outTok += p.outTok; };
     // Merge every pass: one row per person (best decision wins), then re-rank globally by affinity ring and score.
@@ -174,16 +176,17 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (!cands.length) return;
       const targets: ReadTarget[] = cands.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x) }));
       try {
-        const { observed, stats } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
+        const { observed, photos, stats } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
         pageMsUsed += stats.ms; pagesUsed += stats.pages;
         const readKeys = new Set(targets.map(t => t.key));
         items = items.map(x => {
           const k = normName(x.c.full_name);
           if (!readKeys.has(k)) return x;
           const obs = observed.get(k);
-          if (!obs?.length) return { ...x, pagesRead: true };
+          const photo = safePhotoUrl(photos.get(k)) ?? x.photo ?? null; // link only, from the person's own page; revalidated here
+          if (!obs?.length) return { ...x, pagesRead: true, photo };
           const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs });
-          return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true } as Item;
+          return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, photo } as Item;
         });
         merge();
         timings.push({ label: 'page_reader', research_ms: 0, eval_ms: 0, read_ms: stats.ms, pages: stats.pages, pages_ok: stats.ok, blocked: stats.blocked, found: stats.found, people: stats.people, at_ms: elapsed() });
@@ -245,6 +248,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         user_id: uid, run_id: runId, identity_key: s.key, mode: 'networking',
         full_name: c.full_name, organization: c.organization, role: c.role, place: s.place ?? null, place_km: s.place_km ?? null,
         profile_url: c.profile_source_id ? catMap.get(c.profile_source_id)?.url ?? null : null,
+        ...(safePhotoUrl(s.photo) ? { photo_url: safePhotoUrl(s.photo) } : {}), // only when found: rows insert fine before migration 012 if nobody has one
         email: email?.value ?? null, email_status: email ? 'published' : 'unavailable',
         contact_channels: s.channels, contact_status: s.channels.length ? 'available' : 'pending',
         recommended_channel: rec, gates: s.gates, source_mode: s.viaProvided ? 'provided' : 'web',
@@ -264,7 +268,13 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     // Never lose a whole search because of one bad row: dedupe by identity, then fall back to row-by-row.
     const uniq = rows.filter((r, i) => rows.findIndex(x => x.identity_key === r.identity_key) === i);
     if (uniq.length) {
-      const { error } = await admin().from('repme_opportunities').insert(uniq);
+      let { error } = await admin().from('repme_opportunities').insert(uniq);
+      if (error && isMissingColumn(error) && uniq.some(r => 'photo_url' in r)) {
+        // Migration 012 (photo_url) not applied yet: never lose the search for a photo link.
+        obsLog('warn', 'db', 'PHOTO_COLUMN_MISSING', 'photo_url column missing; saving without photos', { run_id: runId, user_id: uid });
+        for (const r of uniq) delete (r as Record<string, unknown>).photo_url;
+        ({ error } = await admin().from('repme_opportunities').insert(uniq));
+      }
       if (error) {
         // Postgres messages can quote row values (names): log only the error code.
         obsLog('error', 'db', 'PERSIST_BATCH_FAILED', 'Batch insert of opportunities failed; retrying row by row', { run_id: runId, user_id: uid, pg_code: error.code, rows: uniq.length });

@@ -92,7 +92,7 @@ function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: Opportu
   return (
     <li id={`row-${o.id}`} className="rounded-2xl border border-line bg-surface p-3 shadow-soft sm:p-4">
       <div className="flex items-start gap-3">
-        <Avatar name={o.full_name} oid={o.id} size={40} />
+        <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={40} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-bold">{o.full_name}</div>
           <div className="truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</div>

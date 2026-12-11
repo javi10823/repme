@@ -157,7 +157,7 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
       <div className="rounded-3xl bg-surface p-4 shadow-soft sm:p-6">
         {/* Cabecera */}
         <header className="flex flex-wrap items-start gap-3">
-          <Avatar name={o.full_name} oid={o.id} size={56} />
+          <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={56} />
           <div className="min-w-0 flex-1">
             <h2 ref={head} id={`pp-title-${o.id}`} tabIndex={-1} className="rounded text-[20px] font-bold leading-tight outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">{o.full_name}</h2>
             <p className="mt-0.5 text-[14px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</p>

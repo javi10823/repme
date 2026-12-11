@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { normName } from '@/lib/norm';
+import { safePhotoUrl } from '@/lib/page-extract';
 
 export const runtime = 'nodejs';
 const PIPELINE = ['approved', 'contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed', 'do_not_contact'];
@@ -20,7 +21,7 @@ export const GET = handle(async (req: Request) => {
     const k = normName(o.full_name) || o.identity_key; const cur = seen.get(k);
     if (!cur || (STAGE[o.status] ?? 9) < (STAGE[cur.status] ?? 9)) seen.set(k, o);
   }
-  const contacts = [...seen.values()].map(({ user_id: _u, strategy, ...o }) => ({ ...o, strategy: strategy && Object.keys(strategy).length ? strategy : null }))
+  const contacts = [...seen.values()].map(({ user_id: _u, strategy, ...o }) => ({ ...o, strategy: strategy && Object.keys(strategy).length ? strategy : null, photo_url: safePhotoUrl(o.photo_url) }))
     .sort((a: any, b: any) => (STAGE[a.status] ?? 9) - (STAGE[b.status] ?? 9) || String(b.contacted_at ?? b.created_at).localeCompare(String(a.contacted_at ?? a.created_at)));
   const now = Date.now();
   const dueCount = contacts.filter((o: any) => o.status === 'contacted' && o.next_action_at && new Date(o.next_action_at).getTime() <= now).length;

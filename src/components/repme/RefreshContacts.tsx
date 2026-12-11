@@ -26,7 +26,7 @@ export function RefreshContacts({ o, api, onUpdated, className = '' }: { o: Oppo
     if (!r.ok) { setMsg({ kind: 'err', text: errText(t, r.code, r.message) }); return; }
     const added = Math.max(0, (r.data.contact_channels ?? []).length - before);
     setMsg({ kind: 'ok', text: added ? t('cp.retry.found', { count: added }) : t('cp.retry.none') });
-    if (added) onUpdated(r.data);
+    if (added || (r.data.photo_url ?? null) !== (o.photo_url ?? null)) onUpdated(r.data);
   };
   return (
     <div className={className}>

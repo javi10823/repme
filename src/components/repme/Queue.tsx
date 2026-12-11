@@ -72,7 +72,7 @@ export function Queue({ follow, todo, selectedId, onSelect, others, skipped, oth
                 type="button" data-qid={o.id} aria-current={current ? 'true' : undefined} onClick={() => onSelect(o.id, false)}
                 className={`flex min-h-16 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${current ? 'border-primary bg-tint' : 'border-transparent hover:bg-surface2'}`}
               >
-                <Avatar name={o.full_name} oid={o.id} size={40} />
+                <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
                     <span className="truncate text-[14px] font-bold text-ink">{o.full_name}</span>
@@ -115,7 +115,7 @@ export function OthersList({ others, skipped, onOpen, onBack, focusKey }: {
   const row = (o: OpportunityView) => (
     <li key={o.id}>
       <button type="button" data-oid={o.id} onClick={() => onOpen(o.id)} className="flex min-h-16 w-full items-start gap-3 rounded-xl border border-line px-3 py-2.5 text-left hover:bg-surface2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
-        <Avatar name={o.full_name} oid={o.id} size={40} />
+        <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={40} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[14px] font-bold text-ink">{o.full_name}</span>

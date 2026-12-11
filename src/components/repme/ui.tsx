@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { initials } from './util';
 
 export function Btn({ v = 'secondary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'secondary' | 'ghost' | 'mint' }) {
@@ -28,12 +28,21 @@ export function assignAvatars(ids: string[], reserved: (number | null)[]): Recor
 }
 export const youSrc = (p: { avatar_url: string | null; avatar_id: number | null }) => p.avatar_url ?? (p.avatar_id ? avatarSrc(p.avatar_id) : null);
 
+/**
+ * Round avatar. Sources, in order: `url` (the user's own photo, or a person's photo link from their own site), the illustrated
+ * avatar of the search (`oid`), then initials. A remote image is loaded directly by the browser (no referrer, lazy); if it fails,
+ * the next source is shown.
+ */
 export function Avatar({ name, url, size = 40, ring = false, oid }: { name: string; url?: string | null; size?: number; ring?: boolean; oid?: string }) {
   const ctx = useContext(AvatarCtx);
-  const src = url ?? (oid && ctx[oid] ? avatarSrc(ctx[oid]) : null);
+  const srcs = [url, oid && ctx[oid] ? avatarSrc(ctx[oid]) : null].filter((x): x is string => !!x);
+  const key = srcs.join('|');
+  const [failed, setFailed] = useState<{ key: string; n: number }>({ key, n: 0 });
+  const n = failed.key === key ? failed.n : 0;
+  const src = srcs[n] ?? null;
   const bg = PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
   const r = ring ? 'ring-4 ring-surface shadow-soft' : '';
-  if (src) return <img src={src} alt="" width={size} height={size} className={`shrink-0 rounded-full bg-neutral object-cover ${r}`} style={{ width: size, height: size }} />;
+  if (src) return <img key={src} src={src} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key, n: n + 1 })} className={`shrink-0 rounded-full bg-neutral object-cover ${r}`} style={{ width: size, height: size }} />;
   return <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${r}`} style={{ width: size, height: size, background: bg, fontSize: size * 0.36 }}>{initials(name)}</span>;
 }
 

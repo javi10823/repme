@@ -38,7 +38,10 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} ${vercelLive.join(' ')}`,
   `style-src 'self' 'unsafe-inline' ${vercelLive.join(' ')}`,
-  `img-src 'self' data: blob: ${[...supabase, ...vercelLive, ...(isPreview ? ['https://vercel.com'] : [])].join(' ')}`,
+  // img-src allows any https: origin ONLY for images: a person's photo is a link to their own website (arbitrary domains), loaded
+  // directly by the browser with referrerPolicy="no-referrer" (RepMe never downloads or copies it; see page-extract.ts safePhotoUrl).
+  // Images cannot run script. script-src, connect-src, frame-src and the rest are NOT widened.
+  `img-src 'self' data: blob: https: ${[...supabase, ...vercelLive, ...(isPreview ? ['https://vercel.com'] : [])].join(' ')}`,
   `font-src 'self' data: ${isPreview ? 'https://vercel.live https://assets.vercel.com' : ''}`,
   `connect-src 'self' ${[...supabase, ...supabaseWs, ...(isDev ? ['ws:', 'http://localhost:*', 'http://127.0.0.1:*'] : []), ...vercelLive, ...(isPreview ? ['wss://ws-us3.pusher.com'] : [])].join(' ')}`,
   `frame-src ${isPreview ? 'https://vercel.live' : "'none'"}`,

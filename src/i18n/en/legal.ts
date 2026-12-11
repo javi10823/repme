@@ -36,7 +36,7 @@ export const legal: Record<keyof typeof es, string> = {
   "legal.privacy.s2.h": "2. People RepMe researches",
   "legal.privacy.s2.p1": "RepMe researches third parties from public web sources. For each person it stores name, role, organization, public contact details and the evidence (links and excerpts) that justify why it recommends them. It does this to help you contact them.",
   "legal.privacy.s2.p2": "No invented contacts or private sources are used. That information belongs to your account and is not shared with other users.",
-  "legal.privacy.s2.p3": "To find the channel a person published to be contacted, RepMe only reads that person's own public pages, or their organization's, cited in the research (for example, their website or contact page), respecting robots.txt. It stores only the channel found and the address of the page where it appears, never the page content. More at /bot.",
+  "legal.privacy.s2.p3": "To find the channel a person published to be contacted, RepMe only reads that person's own public pages, or their organization's, cited in the research (for example, their website or contact page), respecting robots.txt. It stores only the channel found and the address of the page where it appears, never the page content. If the person publishes a photo on their own website, RepMe stores only the link to that image to display it; it does not download or copy it, and never takes photos from social networks or other pages. More at /bot.",
   "legal.privacy.s3.h": "3. RepMe sends nothing without your confirmation",
   "legal.privacy.s3.p1": "No message leaves without your explicit confirmation. If you connect Gmail, RepMe can only send the draft you approve.",
   "legal.privacy.s4.h": "4. Providers that process data",

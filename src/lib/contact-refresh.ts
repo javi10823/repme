@@ -6,6 +6,7 @@
  */
 import { channelRank, urlKey, validatePoints, type ContactPoint, type StoredKind } from './contact-points';
 import { readPages, type Fetcher, type ReadStats } from './page-reader';
+import { safePhotoUrl } from './page-extract';
 import type { Gate } from './opportunity-score';
 
 type Src = { id: string; url: string | null };
@@ -13,6 +14,7 @@ export type StoredOpp = {
   full_name: string; profile_url?: string | null;
   evidence?: { source_id?: string; source?: { id?: string; url?: string | null } | null }[] | null;
   contact_channels?: Partial<ContactPoint>[] | null; gates?: Gate[] | null;
+  photo_url?: string | null;
 };
 
 /** Source catalog of a saved row: evidence sources (their real ids), the identity URL and the channels' sources. */
@@ -57,14 +59,29 @@ export function withChannelGate(gates: Gate[] | null | undefined, channels: Cont
   });
 }
 
-/** Reads the person's pages and returns the merged channels (null when nothing could be read). Never throws. */
-export async function rereadContacts(o: StoredOpp, fetcher: Fetcher, opts: { budgetMs?: number; signal?: AbortSignal } = {}): Promise<{ channels: ContactPoint[]; added: ContactPoint[]; recommended: StoredKind | null; stats: ReadStats }> {
+/** PostgREST/Postgres "column does not exist" (e.g. photo_url before migration 012 is applied). */
+export function isMissingColumn(e: { code?: string; message?: string } | null | undefined): boolean {
+  return !!e && (e.code === '42703' || e.code === 'PGRST204' || /column .* does not exist|could not find the .* column/i.test(e.message ?? ''));
+}
+
+/**
+ * Photo to store: the newly read one (revalidated) if any, else the one the row already had (revalidated too). A new read that
+ * finds nothing never erases an existing photo. `changed` is true only when the stored value must be written.
+ */
+export function nextPhoto(existing: unknown, fresh: unknown): { photo_url: string | null; changed: boolean } {
+  const cur = safePhotoUrl(existing); const nw = safePhotoUrl(fresh);
+  const photo_url = nw ?? cur;
+  return { photo_url, changed: photo_url !== (typeof existing === 'string' ? existing : null) };
+}
+
+/** Reads the person's pages and returns the merged channels and the photo to keep. Never throws. */
+export async function rereadContacts(o: StoredOpp, fetcher: Fetcher, opts: { budgetMs?: number; signal?: AbortSignal } = {}): Promise<{ channels: ContactPoint[]; added: ContactPoint[]; recommended: StoredKind | null; photo: { photo_url: string | null; changed: boolean }; stats: ReadStats }> {
   const catalog = catalogOf(o);
   const existing = (o.contact_channels ?? []).filter(c => c && c.kind) as Partial<ContactPoint>[];
   const urls = [...catalog.values()].map(s => s.url).filter((u): u is string => !!u);
   const key = 'p';
-  const { observed, stats } = await readPages([{ key, name: o.full_name, profileUrl: o.profile_url ?? null, urls }], fetcher, { budgetMs: opts.budgetMs ?? 8_000, maxPages: 3, signal: opts.signal });
+  const { observed, photos, stats } = await readPages([{ key, name: o.full_name, profileUrl: o.profile_url ?? null, urls }], fetcher, { budgetMs: opts.budgetMs ?? 8_000, maxPages: 3, signal: opts.signal });
   const fresh = validatePoints([], catalog, { profileUrl: o.profile_url ?? null, observed: observed.get(key) ?? [] });
   const { channels, added } = mergeChannels(existing, fresh);
-  return { channels, added, recommended: channels[0]?.kind ?? null, stats };
+  return { channels, added, recommended: channels[0]?.kind ?? null, photo: nextPhoto(o.photo_url, photos.get(key)), stats };
 }

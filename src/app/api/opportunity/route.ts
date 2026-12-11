@@ -6,7 +6,8 @@ import { getOrCreateProfile } from '@/lib/profile';
 import { pageReadQuota, planOf } from '@/lib/access';
 import { draftForOpportunity } from '@/lib/draft';
 import { hasDirect, recommendedOf, type ContactPoint } from '@/lib/contact-points';
-import { rereadContacts, withChannelGate } from '@/lib/contact-refresh';
+import { isMissingColumn, rereadContacts, withChannelGate } from '@/lib/contact-refresh';
+import { safePhotoUrl } from '@/lib/page-extract';
 import { createFetcher } from '@/lib/safe-fetch';
 import { log } from '@/lib/log';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from '@/lib/style';
@@ -22,7 +23,7 @@ const Body = z.object({
   subject: z.string().max(120).nullable().optional(), body: z.string().max(2000).optional(),
 });
 const PLACEHOLDER = /\[[^\]]{1,40}\]|\{\{.*?\}\}|<[A-Za-z ]{2,30}>|\bXXX\b|lorem ipsum/i;
-const strip = ({ user_id: _u, ...o }: Record<string, any>) => ({ ...o, strategy: o.strategy && Object.keys(o.strategy).length ? o.strategy : null });
+const strip = ({ user_id: _u, ...o }: Record<string, any>) => ({ ...o, strategy: o.strategy && Object.keys(o.strategy).length ? o.strategy : null, photo_url: safePhotoUrl(o.photo_url) });
 const LOCKED = new Set(['contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed', 'do_not_contact']);
 
 /**
@@ -40,14 +41,25 @@ async function refreshChannels(user: User, o: Record<string, any>, strict: boole
   }
   const r = await rereadContacts(o as never, createFetcher(), { budgetMs: 8_000 });
   log('info', 'api', 'PAGE_READER', 'On-demand page read finished', { user_id: user.id, count: r.stats.pages, ok: r.stats.ok, failed: r.stats.failed + r.stats.blocked, rows: r.added.length, duration_ms: r.stats.ms });
-  if (!r.added.length) return null;
-  const email = r.channels.find(c => c.kind === 'email');
-  const patch: Record<string, unknown> = {
-    contact_channels: r.channels, contact_status: 'available', gates: withChannelGate(o.gates, r.channels),
-    email: email?.value ?? o.email ?? null, email_status: email ? 'published' : (o.email_status ?? 'unavailable'),
-  };
-  if (o.decision !== 'selected') patch.recommended_channel = r.recommended;
-  const { data: upd } = await admin().from('repme_opportunities').update(patch).eq('id', o.id).eq('user_id', user.id).select('*');
+  if (!r.added.length && !r.photo.changed) return null;
+  const patch: Record<string, unknown> = {};
+  if (r.added.length) {
+    const email = r.channels.find(c => c.kind === 'email');
+    Object.assign(patch, {
+      contact_channels: r.channels, contact_status: 'available', gates: withChannelGate(o.gates, r.channels),
+      email: email?.value ?? o.email ?? null, email_status: email ? 'published' : (o.email_status ?? 'unavailable'),
+    });
+    if (o.decision !== 'selected') patch.recommended_channel = r.recommended;
+  }
+  // Photo link from the person's own page (revalidated in nextPhoto; an existing one is kept when the new read finds none).
+  if (r.photo.changed) patch.photo_url = r.photo.photo_url;
+  let { data: upd, error } = await admin().from('repme_opportunities').update(patch).eq('id', o.id).eq('user_id', user.id).select('*');
+  if (error && 'photo_url' in patch && isMissingColumn(error)) {
+    // Migration 012 not applied yet: save the channels without the photo instead of losing them.
+    delete patch.photo_url;
+    if (!Object.keys(patch).length) return null;
+    ({ data: upd } = await admin().from('repme_opportunities').update(patch).eq('id', o.id).eq('user_id', user.id).select('*'));
+  }
   return upd?.[0] ? { row: upd[0], added: r.added.length } : null;
 }
 
