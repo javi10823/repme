@@ -218,7 +218,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
           pos={idx >= 0 ? { i: idx + 1, n: queue.length } : null}
           onPrev={idx > 0 ? () => go(-1) : undefined} onNext={idx >= 0 && idx < queue.length - 1 ? () => go(1) : undefined}
           onAdvance={advance} onUpdated={changed} onRemoved={removedOne} onNotice={say} onBack={back} focusKey={focusKey} />
-      : queue.length === 0 ? emptyQueueCard : <Card><p className="text-[14px] text-ink2">{t('opps.panel.pick')}</p></Card>;
+      : queue.length === 0 ? (inFlight ? null : emptyQueueCard) : <Card><p className="text-[14px] text-ink2">{t('opps.panel.pick')}</p></Card>;
 
   return (
     <AvatarCtx.Provider value={avatarMap}>
@@ -261,7 +261,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
                 <Queue follow={follow} todo={todo} selectedId={view === 'person' ? pid : null} onSelect={select}
                   others={others.length} skipped={skippedList.length} othersOpen={view === 'others'} onOthers={openOthers} />
               )}
-              {queue.length === 0 && <div className="lg:hidden">{emptyQueueCard}</div>}
+              {queue.length === 0 && !inFlight && <div className="lg:hidden">{emptyQueueCard}</div>}
             </div>
             <div className={mobileOpen
               ? 'fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-bg px-4 pt-[env(safe-area-inset-top)] lg:static lg:z-auto lg:min-w-0 lg:overflow-visible lg:bg-transparent lg:p-0'
