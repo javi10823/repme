@@ -2,6 +2,7 @@ import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
 import { normPlace } from './geo';
 import type { Area } from './prompts';
+import { hasDirect, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ValidateOpts } from './contact-points';
 
 export const WEIGHTS = { goal: 30, mutual: 25, evidence: 20, timing: 15, feasibility: 10 } as const;
 export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
@@ -15,9 +16,9 @@ export const MIN_BASE = 65;
 export type GParams = Record<string, string | number>;
 /** `code` + `params` are the language-neutral form of `reason` (English fallback text): the UI translates from them. */
 export type Gate = { key: string; passed: boolean; reason: string; code?: string; params?: GParams };
-export type Channel = { kind: 'email' | 'whatsapp' | 'profile'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
+/** A validated contact point (src/lib/contact-points.ts). */
+export type Channel = ContactPoint;
 
-const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
 const isHttps = (u: string | null | undefined) => !!u && /^https:\/\//i.test(u);
 
 export function identityKey(c: Cand, catalog: Map<string, Source>): string {
@@ -32,21 +33,10 @@ export function identityKey(c: Cand, catalog: Map<string, Source>): string {
   return `${norm(c.full_name)}|${norm(c.organization)}`;
 }
 
-export function validChannels(c: Cand, catalog: Map<string, Source>, why?: string[]): Channel[] {
-  const out: Channel[] = [];
-  for (const ch of c.contact_channels) {
-    const src = catalog.get(ch.source_id);
-    if (!src || !isHttps(src.url)) { why?.push(`${ch.kind} ${ch.value}: source "${ch.source_id}" is not in the real source catalog`); continue; }
-    if (!ch.attribution.trim()) { why?.push(`${ch.kind} ${ch.value}: missing attribution`); continue; }
-    const v = ch.value.trim();
-    if (ch.kind === 'email' && !EMAIL.test(v)) { why?.push(`${ch.kind} ${ch.value}: invalid email format`); continue; }
-    if (ch.kind === 'whatsapp') {
-      const d = v.replace(/\D/g, '');
-      if (d.length < 8 || d.length > 15) { why?.push(`${ch.kind} ${ch.value}: invalid number`); continue; }
-    }
-    out.push({ kind: ch.kind, value: v, source_url: src.url, source_id: ch.source_id, attribution: ch.attribution, provenance: 'web' });
-  }
-  return out;
+/** Valid contact points of a candidate (deterministic; invalid ones are dropped and explained in `why`). */
+export function validChannels(c: Cand, catalog: Map<string, Source>, why?: string[], opts: ValidateOpts = {}): Channel[] {
+  const profileUrl = c.profile_source_id ? catalog.get(c.profile_source_id)?.url ?? null : null;
+  return validatePoints(c.contact_channels, catalog, { profileUrl, ...opts }, why);
 }
 
 /** Where the person is: the main city, or one town from OUR nearby list (distance never comes from the model). */
@@ -88,10 +78,12 @@ export const NEAR_MISS = 5;
 export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
 export type Scored = {
   c: Cand; key: string; gates: Gate[]; channels: Channel[]; base: number;
-  decision: Decision; manual?: boolean; near_miss?: boolean; reason: string; reason_code?: string; reason_params?: GParams; place?: string | null; place_km?: number | null;
+  /** manual: only hand-contact channels (website/profile/GitHub). direct: has a published email or WhatsApp. */
+  decision: Decision; manual?: boolean; direct?: boolean; near_miss?: boolean; reason: string; reason_code?: string; reason_params?: GParams; place?: string | null; place_km?: number | null;
 };
 
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null): Scored[] {
+/** `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run). */
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { researchText?: string } = {}): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
@@ -108,36 +100,45 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)`, code: 'v', params: { v: c.dimensions.mutual.value, min: 60 } },
     ];
     const why: string[] = [];
-    const channels = validChannels(c, catalog, why);
+    let channels = validChannels(c, catalog, why, { researchText: opts.researchText });
     const failedPro = gates.find(g => !g.passed);
     const failedThrs = thr.filter(g => !g.passed);
     const failedThr = failedThrs[0];
-    // No published email/WhatsApp: a verified person with a real public profile can still be recommended, but the USER contacts them by hand from that profile.
     const profileUrl = c.profile_source_id ? catalog.get(c.profile_source_id)?.url ?? null : null;
-    const manual = !channels.length && !failedPro && !failedThr && isHttps(profileUrl) && !!c.body?.trim();
-    if (manual) channels.push({ kind: 'profile', value: profileUrl as string, source_url: profileUrl, source_id: c.profile_source_id, attribution: 'Public profile (contact by hand)', provenance: 'web' });
-    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, code: manual ? 'profile' : channels.length ? 'ok' : 'none', params: { kinds: channels.map(x => x.kind).join(' + '), why: why.join('; ') }, reason: manual ? 'No published email/WhatsApp; public profile available for contacting by hand' : channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : 'No professional email/WhatsApp with a source was found' };
-    const all = [...gates, ...thr, channelGate];
+    const fromProfile = profilePoint(profileUrl, c.profile_source_id);
+    const passesAll = !failedPro && !failedThr && !!c.body?.trim();
+    // The identity source itself is a real catalog URL: when it is a social profile (LinkedIn /in/…), it is a channel too.
+    // Without any other channel it is only used, as before, for a person who passes everything and has a draft (else: pending contact).
+    if (fromProfile && fromProfile.kind !== 'profile' && (channels.length || passesAll)) channels = sortPoints([...channels, fromProfile]);
+    // Legacy fallback: no channel at all, but a verified person with a public (non-social) page; the USER contacts them by hand from it.
+    if (!channels.length && passesAll && fromProfile) channels = [fromProfile];
     // Near miss: exactly one score threshold failed, by NEAR_MISS points or less, and every identity/location/source gate passed.
     const gap = (g: Gate) => Number(g.params?.min ?? 0) - Number(g.params?.v ?? 0);
     const nearMiss = !failedPro && failedThrs.length === 1 && failedThr.key !== 'threshold_goal' && gap(failedThr) <= NEAR_MISS && (ringOf(c.dimensions.goal.value) ?? 9) <= 2 && !!c.body?.trim() && isHttps(profileUrl);
-    if (nearMiss && !channels.length) channels.push({ kind: 'profile', value: profileUrl as string, source_url: profileUrl, source_id: c.profile_source_id, attribution: 'Public profile (contact by hand)', provenance: 'web' });
+    if (nearMiss && !channels.length && fromProfile) channels = [fromProfile];
+    const manual = isManualOnly(channels);
+    const direct = hasDirect(channels);
+    const legacy = channels.length > 0 && channels.every(x => x.kind === 'profile');
+    const kinds = channels.map(x => x.kind).join(' + ');
+    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, code: legacy ? 'profile' : channels.length ? 'ok' : 'none', params: { kinds, why: why.join('; ') }, reason: legacy ? 'No published contact point; public profile available for contacting by hand' : channels.length ? `Published ${kinds} with source` : 'No published contact point with a source was found' };
+    const all = [...gates, ...thr, channelGate];
     let decision: Decision; let reason: string; let rc = 'valid'; let rp: GParams = {};
     if (failedPro) { decision = 'rejected'; reason = `Failed gate "${failedPro.key}": ${failedPro.reason}`; rc = 'failed_gate'; rp = { gate: failedPro.key }; }
     else if (nearMiss) { decision = 'rejected'; reason = `Almost: ${failedThr.reason}`; rc = 'near_miss'; rp = { gate: failedThr.key }; }
     else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; rc = 'below_threshold'; rp = { gate: failedThr.key }; }
     else if (!channels.length) { decision = 'pending_contact'; reason = 'Passes all professional gates but no direct professional channel with a source was found'; rc = 'pending'; }
     else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; rc = 'valid'; }
-    scored.push({ c, key, gates: all, channels, base, decision, manual, near_miss: nearMiss, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
+    scored.push({ c, key, gates: all, channels, base, decision, manual, direct, near_miss: nearMiss, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
   }
   rank(scored, batchSize);
   return scored;
 }
 
 /** Ranks the valid ('reserve') candidates: affinity ring first, then score. Only rings 1-2 can be recommended; ring 3 stays in reserve. */
+const tierOf = (s: Scored) => (s.direct ? 0 : s.manual ? 2 : 1);
 export function rank(scored: Scored[], batchSize: number) {
   const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
-    Number(!!a.manual) - Number(!!b.manual) || // people with a published email/WhatsApp come first
+    tierOf(a) - tierOf(b) || // published email/WhatsApp first, then other messaging channels (LinkedIn…), then hand-contact pages
     (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) ||
     b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || (a.place_km ?? 0) - (b.place_km ?? 0) || a.key.localeCompare(b.key));
   const top = Math.min(batchSize, 2); let n = 0;

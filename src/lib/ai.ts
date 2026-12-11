@@ -2,6 +2,7 @@ import 'server-only';
 import OpenAI from 'openai';
 import { z } from 'zod';
 import { env } from './env.server';
+import { CONTACT_KINDS } from './contact-points';
 
 export const AI = {
   model: 'gpt-5.4-mini-2026-03-17',
@@ -22,8 +23,12 @@ export const BatchSchema = z.object({
   candidates: z.array(z.object({
     full_name: z.string(), role: z.string().nullable(), organization: z.string().nullable(),
     profile_source_id: z.string().nullable(), city_supported: z.boolean(), place: z.string().nullable(),
-    contact_channels: z.array(z.object({ kind: z.enum(['email', 'whatsapp']), value: z.string(), source_id: z.string(), attribution: z.string() })),
-    recommended_channel: z.enum(['email', 'whatsapp']).nullable(),
+    contact_channels: z.array(z.object({
+      kind: z.enum(CONTACT_KINDS), value: z.string(), url: z.string().nullable(), source_id: z.string(), attribution: z.string(),
+      confidence: z.enum(['high', 'medium', 'low']),
+    })),
+    /** Only a hint: the server recomputes it from the validated channels (src/lib/contact-points.ts). */
+    recommended_channel: z.enum(CONTACT_KINDS).nullable(),
     evidence: z.array(z.object({
       id: z.string(), source_id: z.string(), claim: z.string(), date: z.string().nullable(), relevance: z.string(),
       kind: z.enum(['identity', 'location', 'professional_hook', 'business_signal']),

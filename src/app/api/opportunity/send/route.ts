@@ -26,8 +26,9 @@ export const POST = handle(async (req: Request) => {
   if (o.sent_at) throw new ApiError(409, 'ALREADY_SENT', 'This message was already sent');
   if (o.draft_version !== expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.');
 
-  const channels = (o.contact_channels ?? []) as { kind: string; value: string; source_url: string | null }[];
-  const ch = channels.find(c => c.kind === 'email' && c.source_url);
+  // Channels are stored in recommendation order: the first sourced email is the recommended one. Old rows have no `sendable` flag.
+  const channels = (o.contact_channels ?? []) as { kind: string; value: string; source_url: string | null; sendable?: boolean }[];
+  const ch = channels.find(c => c.kind === 'email' && c.source_url && c.sendable !== false);
   const gatesOk = (o.gates as { passed: boolean; key: string }[]).filter(g => g.key !== 'direct_channel').every(g => g.passed);
   const sendable = o.decision === 'selected' && o.contact_status === 'available' && o.recommended_channel === 'email' && !!ch && gatesOk && !o.skipped
     && o.approved_version === o.draft_version && o.review_status === 'ready' && o.status === 'approved'

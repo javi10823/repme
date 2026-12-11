@@ -1,7 +1,12 @@
 /** Message style: shared by the generator (server) and the editor (client). No server-only imports. */
 export type MsgLang = 'es' | 'en';
 export type Treatment = 'vos' | 'tu' | 'en';
-export type Channel = 'email' | 'whatsapp' | 'profile';
+/** Draft channel. linkedin/x/instagram have a character limit; any other non-email kind is written like 'profile' (short, no subject). */
+export type Channel = 'email' | 'whatsapp' | 'profile' | 'linkedin' | 'x' | 'instagram';
+export const CHAR_LIMIT: Partial<Record<Channel, number>> = { linkedin: 300, x: 280, instagram: 280 };
+/** Draft channel for a contact kind (email | whatsapp | phone | linkedin | x | instagram | website | … | legacy profile). */
+export const msgChannelOf = (kind: string | null | undefined): Channel =>
+  kind === 'email' ? 'email' : kind === 'whatsapp' || kind === 'phone' ? 'whatsapp' : kind === 'linkedin' || kind === 'x' || kind === 'instagram' ? kind : 'profile';
 
 const ES_COUNTRIES = /argentina|uruguay|chile|m[eé]xico|colombia|per[uú]|espa[nñ]a|spain|bolivia|paraguay|venezuela|ecuador|costa rica|panam[aá]|guatemala|honduras|el salvador|nicaragua|cuba|dominicana|puerto rico/i;
 const VOS_COUNTRIES = /argentina|uruguay|paraguay/i;
@@ -79,6 +84,13 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
     b = [greeting, ...paras, `${close}\n${o.signature}`].filter(Boolean).join('\n\n');
   } else {
     b = [greeting, ...paras].filter(Boolean).join('\n\n');
+    // Character-limited channels: drop whole trailing sentences until it fits (never cut mid-sentence; the editor flags what is left).
+    const max = CHAR_LIMIT[o.channel];
+    if (max && b.length > max) {
+      const ss = sentences(paras.join(' '));
+      while (ss.length > 1 && [greeting, ss.join(' ')].filter(Boolean).join('\n\n').length > max) ss.pop();
+      b = [greeting, ss.join(' ')].filter(Boolean).join('\n\n');
+    }
   }
   return { subject: subject && o.channel === 'email' ? humanSubject(subject, o.keep) : null, body: b };
 }
@@ -102,7 +114,8 @@ export function checkDraft(subject: string, body: string, channel: Channel, lang
   }
   const wc = wordCount(body0);
   const [lo, hi] = channel === 'email' ? [60, 125] : [20, 80];
-  if (wc > hi) out.push('tooLong'); else if (wc && wc < lo) out.push('tooShort');
+  const max = CHAR_LIMIT[channel];
+  if (wc > hi || (max != null && body0.length > max)) out.push('tooLong'); else if (wc && wc < lo) out.push('tooShort');
   if (lang === 'es' && /\b(vos|ten[eé]s|pod[eé]s|quer[eé]s|sab[eé]s|trabaj[aá]s|tu experiencia|tienes|puedes|quieres)\b/i.test(body)) {
     const vos = /\b(vos|ten[eé]s|pod[eé]s|quer[eé]s|sab[eé]s|trabaj[aá]s|cont[aá]s|te copa)\b/i.test(body); const tu = /\b(tienes|puedes|quieres|sabes|trabajas|tu experiencia)\b/i.test(body);
     if (vos && tu) out.push('mixedTreatment');

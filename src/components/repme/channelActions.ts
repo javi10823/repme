@@ -2,10 +2,12 @@
  * Contact channels and per-channel actions for the contact panel. Pure functions (no React, no DOM):
  * tested by scripts/test-channel-actions.ts.
  *
- * Today the backend only produces `email | whatsapp | profile` (profile = a public URL). The kinds below are
- * generic so the multi-source backend can add more later; `profile` URLs are classified by host.
+ * The backend stores typed contact points (src/lib/contact-points.ts: email, whatsapp, linkedin, contact_form…, with confidence).
+ * Old rows only have `email | whatsapp | profile` (profile = a public URL): those URLs are still classified by host.
  */
-import type { OpportunityView } from '@/types/ui';
+import type { ContactConfidence, OpportunityView } from '@/types/ui';
+import { channelRank } from '../../lib/contact-points';
+import { msgChannelOf, type Channel as StyleChannel } from '../../lib/style';
 
 export type ChannelKind =
   | 'email' | 'whatsapp' | 'phone' | 'website' | 'contact_form' | 'linkedin'
@@ -13,7 +15,7 @@ export type ChannelKind =
 
 export const CHANNEL_KINDS: readonly ChannelKind[] = ['email', 'whatsapp', 'phone', 'website', 'contact_form', 'linkedin', 'github', 'x', 'instagram', 'calendar', 'other'];
 
-/** Recommendation order when the backend does not name one (docs/diseno-contacto.md §1): first available wins. */
+/** Recommendation order when the backend does not name one (docs/diseno-contacto.md §1): first available wins. A generic (medium) email goes below LinkedIn: see channelRank. */
 export const CHANNEL_PRIORITY: readonly ChannelKind[] = ['email', 'whatsapp', 'linkedin', 'contact_form', 'calendar', 'x', 'instagram', 'website', 'github', 'phone', 'other'];
 
 export type DerivedChannel = {
@@ -28,6 +30,8 @@ export type DerivedChannel = {
   label: string;
   /** Where we found it (http/https only). */
   source_url?: string;
+  /** Server confidence (high | medium | low). Missing on old rows. */
+  confidence?: ContactConfidence;
   recommended: boolean;
   /** RepMe itself can send it (Gmail): only the email that the server draft is addressed to. */
   sendable: boolean;
@@ -115,17 +119,18 @@ export function maskPhone(n: string | null | undefined): string {
 
 // ---------- channels ----------
 
-type RawChannel = { kind: string; value: string; source_url?: string | null };
+type RawChannel = { kind: string; value: string; url?: string | null; source_url?: string | null; confidence?: string | null; sendable?: boolean };
 
 function toChannel(c: RawChannel): Omit<DerivedChannel, 'recommended' | 'sendable'> | null {
   const raw = String(c.kind ?? '');
   const src = normalizeUrl(c.source_url)?.toString();
-  const base = { raw, ...(src ? { source_url: src } : {}) };
+  const conf: ContactConfidence | undefined = c.confidence === 'high' || c.confidence === 'medium' || c.confidence === 'low' ? c.confidence : undefined;
+  const base = { raw, ...(src ? { source_url: src } : {}), ...(conf ? { confidence: conf } : {}) };
   if (raw === 'email') { const e = normalizeEmail(c.value); return e ? { ...base, kind: 'email', value: e, label: e } : null; }
   if (raw === 'whatsapp' || raw === 'phone') { const d = normalizePhone(c.value); return d ? { ...base, kind: raw, value: d, label: maskPhone(d) } : null; }
-  // URL-like: today 'profile'; future kinds (website, linkedin, calendar…) are accepted as-is or re-classified by host.
+  // URL-like: typed kinds (linkedin, calendar…) are kept; legacy 'profile' and website/other are classified by host.
   if (raw === 'profile' || (CHANNEL_KINDS as readonly string[]).includes(raw)) {
-    const u = normalizeUrl(c.value); if (!u) return null;
+    const u = normalizeUrl(c.url || c.value); if (!u) return null;
     let kind = kindFromUrl(u);
     if (raw !== 'profile' && raw !== 'website' && raw !== 'other') kind = raw as ChannelKind;
     if (kind === 'whatsapp') { const d = normalizePhone(u.toString()); return d ? { ...base, kind, value: d, label: maskPhone(d) } : null; }
@@ -150,14 +155,15 @@ export function deriveChannels(o: Pick<OpportunityView, 'contact_channels' | 're
     if (seen.has(key)) continue;
     seen.add(key); out.push(d);
   }
-  const rank = (k: ChannelKind) => CHANNEL_PRIORITY.indexOf(k);
+  const rank = (c: { kind: ChannelKind; confidence?: ContactConfidence }) => channelRank(c.kind, c.confidence);
+  const notSendable = new Set((o.contact_channels ?? []).filter(c => c && c.kind === 'email' && c.sendable === false).map(c => normalizeEmail(c.value)));
   let recIdx = o.recommended_channel ? out.findIndex(c => c.raw === o.recommended_channel) : -1;
-  if (recIdx < 0 && out.length) recIdx = out.reduce((best, c, i) => (rank(c.kind) < rank(out[best].kind) ? i : best), 0);
+  if (recIdx < 0 && out.length) recIdx = out.reduce((best, c, i) => (rank(c) < rank(out[best]) ? i : best), 0);
   const all: DerivedChannel[] = out.map((c, i) => ({
     ...c, recommended: i === recIdx,
-    sendable: c.kind === 'email' && c.raw === 'email' && o.recommended_channel === 'email' && i === recIdx,
+    sendable: c.kind === 'email' && c.raw === 'email' && o.recommended_channel === 'email' && i === recIdx && !notSendable.has(c.value),
   }));
-  return all.sort((a, b) => (a.recommended === b.recommended ? rank(a.kind) - rank(b.kind) : a.recommended ? -1 : 1));
+  return all.sort((a, b) => (a.recommended === b.recommended ? rank(a) - rank(b) : a.recommended ? -1 : 1));
 }
 
 // ---------- actions ----------
@@ -252,8 +258,8 @@ export function trimNote(text: string | null | undefined, limit = LINKEDIN_NOTE_
   return w ? `${w}…` : '';
 }
 
-/** Style channel for checkDraft (src/lib/style.ts): email | whatsapp | profile. */
-export const styleChannel = (k: ChannelKind): 'email' | 'whatsapp' | 'profile' => (k === 'email' ? 'email' : k === 'whatsapp' || k === 'phone' ? 'whatsapp' : 'profile');
+/** Style channel for checkDraft (src/lib/style.ts): email | whatsapp | linkedin | x | instagram | profile (everything else). */
+export const styleChannel = (k: ChannelKind): StyleChannel => msgChannelOf(k);
 
 /** Follow-up date shown after "marked as sent": the server's next_action_at, else now + 7 days. */
 export function followUpDate(nextActionAt: string | null | undefined, now = new Date()): Date {

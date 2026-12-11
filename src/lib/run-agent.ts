@@ -6,7 +6,7 @@ import { AI, BatchSchema, openai, withBody, type Cand } from './ai';
 import { evalPromptFor, researchPrompt, type Area } from './prompts';
 import { decide, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
-import { messageStyle, polishDraft, signatureFor, type Channel as MsgChannel } from './style';
+import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import type { Locale } from '@/i18n/core';
 
 type Profile = Record<string, unknown> & { user_id: string; display_name: string; bio: string; city: string; goal: string; website: string | null; contact_url: string | null; professional_identity: Record<string, unknown>; batch_size: number };
@@ -85,7 +85,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(norm)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).filter(c => { const n = norm(c.full_name); if (ex.has(n) || seenN.has(n)) return false; seenN.add(n); return true; }); })().slice(0, AI.maxResearchCandidates);
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area), catMap, inTok, outTok, tResearchMs, tEvalMs, label: `ring${ring}${enrich ? '+enrich' : ''}` };
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label: `ring${ring}${enrich ? '+enrich' : ''}` };
 }
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[] }) {
@@ -130,8 +130,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       rank(items, batch);
     };
     const nSel = () => items.filter(x => x.decision === 'selected').length;
-    /** Recommended people who have a published email/WhatsApp (not just a public profile). */
-    const nReal = () => items.filter(x => x.decision === 'selected' && !x.manual).length;
+    /** Recommended people who have a published email/WhatsApp (not just a profile, site or form). */
+    const nReal = () => items.filter(x => x.decision === 'selected' && x.direct).length;
     /** Last resort, only when nothing is recommendable: the closest near-miss (one threshold missed by <=5 points) is shown, clearly labelled. */
     const bestEffort = () => {
       if (nSel() > 0) return;
@@ -161,7 +161,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
         const names = [...prior, ...items.map(x => x.c.full_name)];
-        const urls = items.filter(x => (x.decision === 'pending_contact' || x.manual) && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
+        const urls = items.filter(x => (x.decision === 'pending_contact' || (x.decision !== 'rejected' && !x.direct)) && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
           .map(x => x.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
         const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3).then(p => [p, false] as [Pass, boolean])];
         if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1).then(p => [p, true] as [Pass, boolean]));
@@ -180,7 +180,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const rows = items.map(s => {
       const c = s.c; const catMap = s.catMap;
       const selected = s.decision === 'selected';
-      const rec = s.channels.find(x => x.kind === c.recommended_channel)?.kind ?? s.channels[0]?.kind ?? null;
+      // The server decides the channel (channels are already sorted by recommendation order); the model's pick is ignored.
+      const rec = s.channels[0]?.kind ?? null;
       const email = s.channels.find(x => x.kind === 'email');
       const evidence = c.evidence.map(e => ({ ...e, source: catMap.get(e.source_id) ?? null }));
       const openOk = !!c.strategy.opening_evidence_id && c.evidence.some(e => e.id === c.strategy.opening_evidence_id);
@@ -196,7 +197,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         ...((): { subject: string | null; body: string | null } => {
           if (!selected || !c.body) return { subject: null, body: selected ? c.body : null };
           const st = msgStyleOf(profile);
-          const p = polishDraft(c.subject, c.body, { channel: (rec ?? 'profile') as MsgChannel, lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')] });
+          const p = polishDraft(c.subject, c.body, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')] });
           return { subject: rec === 'email' ? p.subject : null, body: p.body };
         })(),
         review_status: 'needs_review', draft_version: 1, approved_version: null, status: 'candidate',

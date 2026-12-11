@@ -50,7 +50,7 @@ function followLine(t: T, o: OpportunityView): { text: string; late: boolean } |
   return n > 0 ? { text: t('contacts.follow.in', { count: n }), late: false } : { text: t('contacts.follow.overdue', { count: -n }), late: true };
 }
 
-const ChannelIcon = ({ o }: { o: OpportunityView }) => o.recommended_channel === 'whatsapp' ? <MessageCircle size={12} /> : o.recommended_channel === 'profile' ? <Link2 size={12} /> : <Mail size={12} />;
+const ChannelIcon = ({ o }: { o: OpportunityView }) => o.recommended_channel === 'whatsapp' ? <MessageCircle size={12} /> : o.recommended_channel && o.recommended_channel !== 'email' ? <Link2 size={12} /> : <Mail size={12} />;
 
 function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: OpportunityView; api: RepmeApi; open: boolean; onToggle: () => void; onUpdate: (o: OpportunityView) => void; onRemove: (id: string) => void }) {
   const t = useT();

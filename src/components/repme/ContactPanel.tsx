@@ -298,7 +298,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
           })}
         </div>
         <div className="mt-2 text-[13px] text-ink2">
-          <p className="flex flex-wrap items-center gap-1.5 text-[14px] text-ink"><Icon size={15} aria-hidden /> <span className="break-all font-semibold">{c.label}</span></p>
+          <p className="flex flex-wrap items-center gap-1.5 text-[14px] text-ink"><Icon size={15} aria-hidden /> <span className="break-all font-semibold">{c.label}</span>{c.confidence && <Chip tone={c.confidence === 'high' ? 'mint' : c.confidence === 'medium' ? 'gray' : 'amber'}>{t('cp.confidence', { level: t(`cp.conf.${c.confidence}` as TKey) })}</Chip>}</p>
           {c.source_url && (
             <p className="mt-0.5">{t('cp.foundAt', { place: shortUrl(c.source_url) })} · <a className={linkCls} href={c.source_url} target="_blank" rel="noopener noreferrer">{t('cp.source')}<span aria-hidden> ↗</span><span className="sr-only"> {t('cp.newTab')}</span></a></p>
           )}

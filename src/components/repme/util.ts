@@ -19,8 +19,8 @@ export const ringLabel = (t: T, o: OpportunityView): { ring: 1 | 2 | 3; text: st
   return ring ? { ring, text: t('ring.label', { label: t(`ring.${ring}` as TKey), n: g as number }) } : null;
 };
 export const channelLabel = (t: T, o: OpportunityView) => {
-  const k = o.recommended_channel ?? o.contact_channels[0]?.kind;
-  return k === 'email' ? t('channel.email') : k === 'whatsapp' ? t('channel.whatsapp') : k === 'profile' ? t('channel.profile') : t('channel.none');
+  const k = o.recommended_channel ?? o.contact_channels?.[0]?.kind;
+  return k ? t(`channel.${k}` as TKey) : t('channel.none');
 };
 export const words = (s: string | null | undefined) => (s?.trim() ? s.trim().split(/\s+/).length : 0);
 export const PLACEHOLDER = /\[[^\]]{1,40}\]|\{\{.*?\}\}|<[A-Za-z ]{2,30}>|\bXXX\b|lorem ipsum/i;

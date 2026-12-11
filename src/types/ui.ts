@@ -13,7 +13,14 @@ export type Capabilities = {
   scheduler: boolean;
 };
 export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
-export type ContactChannel = { kind: 'email' | 'whatsapp' | 'profile'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
+export type ContactKind = 'email' | 'whatsapp' | 'phone' | 'website' | 'contact_form' | 'linkedin' | 'github' | 'x' | 'instagram' | 'calendar' | 'other';
+export type ContactConfidence = 'high' | 'medium' | 'low';
+/** One published contact point (src/lib/contact-points.ts). 'profile' = legacy manual channel; url/label/confidence/sendable are missing on old rows. */
+export type ContactChannel = {
+  kind: ContactKind | 'profile'; value: string; url?: string | null; label?: string;
+  source_url: string | null; source_id: string | null; attribution: string;
+  confidence?: ContactConfidence; sendable?: boolean; provenance: 'web' | 'user' | 'apollo' | 'fixture';
+};
 export type ProfessionalIdentity = {
   signature?: string | null; headline: string | null; years_experience: number | null; specialties: string[];
   skills: string[]; industries: string[]; experience: string[]; value_offer: string | null;
@@ -62,7 +69,7 @@ export type OpportunityView = {
   full_name: string; organization: string | null; role: string | null;
   profile_url: string | null; email: string | null; email_status: string;
   contact_channels: ContactChannel[]; contact_status: 'available' | 'pending';
-  recommended_channel: 'email' | 'whatsapp' | 'profile' | null;
+  recommended_channel: ContactKind | 'profile' | null;
   skipped: boolean; public_profile_links: PublicProfileLink[];
   /** Nearby town (from the search-radius list) and its distance in km, computed by RepMe. */
   place?: string | null; place_km?: number | null;
