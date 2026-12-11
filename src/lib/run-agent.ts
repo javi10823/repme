@@ -11,6 +11,7 @@ import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
 import { readPages, type ReadTarget } from './page-reader';
+import { collectSignals, httpJson, type Signal } from './signals';
 import { safePhotoUrl } from './page-extract';
 import { isMissingColumn } from './contact-refresh';
 import type { ObservedPoint } from './contact-points';
@@ -22,6 +23,8 @@ import { isDevFixtures } from './dev-fixtures';
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
 const PAGE_MAX = 10;
+/** A search must leave at least this many viable people (recommended + reserve + pending contact); below it the second wave runs. */
+const MIN_CANDIDATES = 5;
 /** Never start the reader when less than this is left before the run deadline (persisting the rows still needs time). */
 const PAGE_DEADLINE_MARGIN_MS = 20_000;
 
@@ -132,7 +135,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 30), ...seenRecent.slice(0, 20)])].slice(0, 45);
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
-    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; pagesOk?: boolean; photo?: string | null };
+    type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; pagesOk?: boolean; photo?: string | null; signals?: Signal[] };
     let items: Item[] = []; const catalogs: Source[] = []; let excerpt = '';
     const ingest = (p: Pass, viaProvided: boolean) => { for (const x of p.scored) items.push({ ...x, catMap: p.catMap, viaProvided, research: p.research }); catalogs.push(...p.catalog); inTok += p.inTok; outTok += p.outTok; };
     // Merge every pass: one row per person (best decision wins), then re-rank globally by affinity ring and score.
@@ -149,6 +152,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     };
     const nSel = () => items.filter(x => x.decision === 'selected').length;
     /** Recommended people who have a published email/WhatsApp (not just a profile, site or form). */
+    const nViable = () => items.filter(x => x.decision !== 'rejected').length;
     const nReal = () => items.filter(x => x.decision === 'selected' && x.direct).length;
     /** Last resort, only when nothing is recommendable: the closest near-miss (one threshold missed by <=5 points) is shown, clearly labelled. */
     const bestEffort = () => {
@@ -221,7 +225,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       await enrichFromPages();
 
       // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
-      if (nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
+      if ((nReal() === 0 || nViable() < MIN_CANDIDATES) && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
         const names = [...prior, ...items.map(x => x.c.full_name)];
         // Contact enrichment only for close matches whose pages the reader could NOT read: for the rest it would search the same pages (P3).
@@ -232,6 +236,22 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
         merge();
         await enrichFromPages(); // new people from wave 2, with what is left of the page budget
+      }
+    }
+    // Public signals (GitHub, Wikidata, news, OpenStreetMap): dated evidence for the best few, strict name+corroboration matching, no keys, never fails the search.
+    if (!fx && !deadline.aborted && AI.runDeadlineMs - elapsed() > 6_000) {
+      try {
+        const cityOf = String(profile.city ?? '').split(',')[0].trim() || null;
+        const prioS: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2 };
+        const pick = items.filter(x => x.decision !== 'rejected' && x.gates.find(g => g.key === 'identity')?.passed).sort((a, b) => prioS[a.decision] - prioS[b.decision] || b.base - a.base).slice(0, 4);
+        if (pick.length) {
+          const { signals, stats } = await collectSignals(pick.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, org: x.c.organization ?? null, city: cityOf })), httpJson, { budgetMs: 6_000, signal: deadline });
+          items = items.map(x => (signals.has(normName(x.c.full_name)) ? { ...x, signals: signals.get(normName(x.c.full_name)) } : x));
+          timings.push({ label: 'signals', research_ms: 0, eval_ms: 0, read_ms: stats.ms, found: stats.found, people: stats.people, at_ms: elapsed() });
+          obsLog('info', 'run', 'SIGNALS', 'Public signals collected', { run_id: runId, user_id: uid, people: stats.people, count: stats.requests, found: stats.found, duration_ms: stats.ms, truncated: stats.truncated_budget });
+        }
+      } catch {
+        obsLog('warn', 'run', 'SIGNALS_FAILED', 'Public signals failed; search continues without them', { run_id: runId, user_id: uid });
       }
     }
     bestEffort();
@@ -249,7 +269,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       // The server decides the channel (channels are already sorted by recommendation order); the model's pick is ignored.
       const rec = s.channels[0]?.kind ?? null;
       const email = s.channels.find(x => x.kind === 'email');
-      const evidence = c.evidence.map(e => ({ ...e, source: catMap.get(e.source_id) ?? null }));
+      const sigEv = (s.signals ?? []).map((g, i) => ({ id: `sig-${i + 1}`, source_id: `sig-src-${i + 1}`, claim: g.claim, date: g.date, relevance: 'public_signal', kind: g.kind, source: { id: `sig-src-${i + 1}`, title: g.source, url: g.url } }));
+      const evidence = [...c.evidence.map(e => ({ ...e, source: catMap.get(e.source_id) ?? null })), ...sigEv];
       const openOk = !!c.strategy.opening_evidence_id && c.evidence.some(e => e.id === c.strategy.opening_evidence_id);
       return {
         user_id: uid, run_id: runId, identity_key: s.key, mode: 'networking',

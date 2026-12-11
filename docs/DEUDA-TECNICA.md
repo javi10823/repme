@@ -41,3 +41,12 @@ Hecho: descompresión acotada de PDFs en `import-cv` (`src/lib/pdf-links.ts`: 8 
 - **Lint estricto:** hoy 0 errores y ~50 avisos (`no-explicit-any`, deps de hooks, `prefer-const`). Limpiarlos y subir reglas a `error` de a una. Ignora `design-mockup/` y `md-specs/`. typescript-eslint todavía no declara soporte oficial de TypeScript 6.
 - **Pruebas de rutas:** los tests cubren lógica pura (sin red, Supabase ni OpenAI). Faltan pruebas de integración de rutas (auth, RLS, cuotas) contra un Supabase local, y correr `npm run check` + `npm run lint` en CI (GitHub Actions) antes de cada deploy.
 - **Clave de persona por nombre:** `normName` es una clave de deduplicación; dos personas homónimas se fusionan y en cirílico `й`/`и` coinciden (NFD quita la breve). Una identidad por URL/canal verificado sería más robusta.
+
+## Fuentes con clave o cuenta (pendiente, decidido con el dueño el 2026-12-11)
+Hecho sin claves: GitHub, Wikidata, GDELT (noticias) y OpenStreetMap (`src/lib/signals.ts`, evidencia fechada con URL, solo si coincide el nombre completo y un segundo dato).
+Falta, y necesita que el dueño cree cuentas o claves (no se hace sin su permiso):
+1. **Eventos** (Meetup, Eventbrite, Sessionize): sus APIs exigen clave/OAuth. Da el "por qué ahora" más fuerte.
+2. **Google Places** (negocios locales para el modo leads): clave con facturación.
+3. **Otro buscador web** (p. ej. uno especializado en personas) como complemento y plan B si OpenAI sube precios: verificar costo por búsqueda antes de elegir.
+4. **Medios locales por RSS** de cada ciudad: lista curada por mercado.
+Regla que se mantiene: nunca LinkedIn ni redes, ni comprar bases de contactos; respetar robots.txt y términos de cada sitio.
