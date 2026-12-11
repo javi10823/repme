@@ -18,3 +18,11 @@ Cada ~2 semanas, y siempre antes de invitar una nueva tanda de usuarios o de sub
 4. Vigilar a la vez la efectividad: % de personas seleccionadas con canal de contacto de confianza alta (referencia 91 %, piso 80 %). Reducir costo nunca puede bajar la calidad de la verificación de datos.
 5. Si el costo por búsqueda sube más de un 20 % o el gasto proyectado supera el 80 % del tope, parar y proponer ajustes antes de seguir.
 Registrar el resultado en `docs/PLAN-COSTOS.md` (fecha, cifras, decisión).
+
+## Mejora continua del motor (meta: el mejor motor de recomendación; mejora diaria y medida)
+Ciclo corto, un cambio por vez, siempre con número antes y después:
+1. **Medir** con `docs/audit/CALIDAD-recomendaciones.md` como línea de base: precisión útil (juicio 1/2/3 de una muestra), % repetidos, % con evidencia de la persona (no de la empresa), % con evidencia fechada, % con email/WhatsApp de confianza alta, candidatos viables por corrida (meta ≥ 5), costo por búsqueda (meta ≤ 0,15 USD) y búsquedas con 0 recomendadas.
+2. **Elegir** el cambio de mayor impacto de `docs/audit/CALIDAD-recomendaciones.md` y `docs/audit/MOTOR-*.md`; preferir cambios deterministas y gratuitos (código, fuentes públicas) antes que más llamadas a OpenAI.
+3. **Probar** con fixtures y pruebas unitarias; una corrida real solo con permiso del dueño (cuesta dinero), siempre contra la misma ciudad y misión para comparar.
+4. **Decidir y registrar** en `docs/MOTOR-LOG.md`: fecha, cambio, cifras antes/después, decisión (mantener / revertir). Si baja la calidad o sube el costo >20 % sin ganar candidatos o precisión, se revierte.
+Principios: nunca bajar la calidad de la verificación para ahorrar costo; nunca inventar datos; equilibrio entre inteligencia y costo; el orden de contacto es email, luego WhatsApp, luego el resto; no usar LinkedIn ni redes ni comprar bases de contactos.
