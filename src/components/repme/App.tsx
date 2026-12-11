@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Briefcase, LogOut, Target, UserRound } from 'lucide-react';
+import { Briefcase, LogOut, Settings as SettingsIcon, Target, UserRound } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
@@ -8,16 +8,17 @@ import { sb } from '@/lib/supabase-browser';
 import { liveApi } from '@/services/repme-api.live';
 import { mockApi } from '@/services/repme-api.mock';
 import { DEMO_PROFILE } from '@/fixtures/demo';
-import type { DashboardView, OpportunityView, ProfileView } from '@/types/ui';
+import type { DashboardView, GoogleStatus, OpportunityView, ProfileView } from '@/types/ui';
 import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
+import { Settings } from './Settings';
 import { Login } from './Login';
 import { LangSwitch } from './LangSwitch';
 import { Landing } from './Landing';
 import { Avatar, Btn, youSrc } from './ui';
 import { uuid } from './util';
 
-type Screen = 'opps' | 'mission' | 'login';
+type Screen = 'opps' | 'mission' | 'settings' | 'login';
 
 export default function App() {
   const t = useT();
@@ -25,6 +26,8 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('opps');
   const [dash, setDash] = useState<DashboardView | null>(null);
   const [profile, setProfile] = useState<ProfileView | null>(null);
+  const [google, setGoogle] = useState<GoogleStatus | null>(null);
+  const [gNotice, setGNotice] = useState<'ok' | 'error' | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
@@ -42,15 +45,27 @@ export default function App() {
 
   const load = useCallback(async () => {
     setLoadErr(null);
-    const [p, d] = await Promise.all([api.getProfile(), api.getDashboard('networking')]);
+    const [p, d, g] = await Promise.all([api.getProfile(), api.getDashboard('networking'), api.getGoogle()]);
     if (!alive.current) return;
+    setGoogle(g.ok ? g.data : null);
     if (p.ok) setProfile(p.data); else { setProfile(live ? null : DEMO_PROFILE); setLoadErr(errText(t, p.code, p.message)); }
     if (d.ok) setDash(d.data); else { setDash(null); setLoadErr(errText(t, d.code, d.message)); }
     if (d.ok && d.data.run?.status === 'running') setRunning(true);
   }, [api, live]);
 
+  // The server redirects back from Google with ?screen=settings&google=ok|error: read it once, then clean the URL.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const g = q.get('google');
+    if (g !== 'ok' && g !== 'error') return;
+    setGNotice(g); setScreen('settings');
+    q.delete('google'); q.delete('screen');
+    const qs = q.toString();
+    window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
+  }, []);
+
   const uid = session === undefined ? undefined : session?.user.id ?? null;
-  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setRunError(null); load(); if (uid) setScreen(s => (s === 'login' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setGoogle(null); setRunError(null); load(); if (uid) setScreen(s => (s === 'login' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
   // Poll the real run stage while a run is in flight (live only).
@@ -72,14 +87,15 @@ export default function App() {
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('opps'); };
 
-  const nav = [['opps', t('shell.nav.opps'), Target], ['mission', t('shell.nav.mission'), UserRound]] as const;
+  const nav = [['opps', t('shell.nav.opps'), Target], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon]] as const;
   const me = profile ?? DEMO_PROFILE;
   const content = session === undefined ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'login' ? <Login onDone={() => setScreen('opps')} onCancel={() => setScreen('opps')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <p className="text-[14px] text-ink2">{t('shell.loading')}</p>
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
-    : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
+    : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} />
+    : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
         onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} />;
 
   // Signed out: landing (its button opens the login). No fictional preview data any more.

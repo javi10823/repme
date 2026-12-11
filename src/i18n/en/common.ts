@@ -1,7 +1,7 @@
 import type { common as es } from '../es/common';
 export const common: Record<keyof typeof es, string> = {
   "meta.title": "RepMe — your personal AI representative",
-  "meta.description": "RepMe finds connections worth making and prepares a source-backed first message. It never sends anything.",
+  "meta.description": "RepMe finds connections worth making and prepares a source-backed first message. It never sends anything without your explicit confirmation.",
   "dim.goal": "Fit with your goal",
   "dim.mutual": "Mutual value",
   "dim.evidence": "Evidence quality",

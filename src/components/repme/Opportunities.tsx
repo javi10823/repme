@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { ChevronLeft, ChevronRight, RefreshCw, Search, Undo2 } from 'lucide-react';
-import type { DashboardView, OpportunityView, ProfileView, Scenario } from '@/types/ui';
+import type { DashboardView, GoogleStatus, OpportunityView, ProfileView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { AvatarCtx, Btn, Card, Chip, Spinner, assignAvatars } from './ui';
 import { Hero, Rejection } from './Hero';
@@ -13,8 +13,8 @@ import { OppList } from './OppList';
 
 const STAGES = [['research', 'opps.stage.research'], ['evaluation', 'opps.stage.evaluation'], ['strategy', 'opps.stage.strategy']] as const;
 
-export function Opportunities({ dash, profile, api, scenario, live, running, runStage, runError, onFind, onSignIn, onChanged }: {
-  dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean;
+export function Opportunities({ dash, profile, api, scenario, live, google, running, runStage, runError, onFind, onSignIn, onChanged }: {
+  dash: DashboardView | null; profile: ProfileView; api: RepmeApi; scenario: Scenario; live: boolean; google: GoogleStatus | null;
   running: boolean; runStage: string | null; runError: string | null;
   onFind: (provided?: string[]) => void; onSignIn: () => void; onChanged: (o: OpportunityView) => void;
 }) {
@@ -114,7 +114,7 @@ export function Opportunities({ dash, profile, api, scenario, live, running, run
                   </div></Card>
               )}
               {topRej && (!hero || topRej.id !== hero.id) && <Rejection o={topRej} onOpen={() => { setSelId(topRej.id); scrollToResearch(); }} />}
-              {editing && <Editor key={`ed-${editing.id}`} o={editing} api={api} scenario={scenario} onUpdated={onChanged} onClose={() => setReviewId(null)} />}
+              {editing && <Editor key={`ed-${editing.id}`} o={editing} api={api} scenario={scenario} google={google} onUpdated={onChanged} onClose={() => setReviewId(null)} />}
               {focus && <Research key={`rs-${focus.id}`} o={focus} nSources={run.sources.length} innerRef={researchRef} />}
             </div>
             <div className={`lg:sticky lg:top-4 lg:block ${mobileList ? 'block' : 'hidden'}`}><OppList items={items} selectedId={focus?.id ?? null} onSelect={id => { setSelId(id); setMobileList(false); scrollToResearch(); window.scrollTo({ top: 0 }); }} /></div>

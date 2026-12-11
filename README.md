@@ -2,7 +2,7 @@
 
 Your professional representative. RepMe researches real people in your city, **evaluates the opportunity before writing anything**, explains why both sides win, and drafts a source-backed first message you can review, edit, approve and copy. It also knows how to say no: high-scoring candidates that fail a gate are rejected with the reason shown.
 
-> Built for the Supabase Builder Day hackathon (Rosario). V1 = Networking. Nothing is ever sent automatically: **copying is not sending**.
+> Built for the Supabase Builder Day hackathon (Rosario). V1 = Networking. Nothing is ever sent automatically: you can copy the approved draft, or (once Gmail is connected in Settings) send it yourself with an explicit confirmation. RepMe never sends without that click.
 
 ## What is real vs. not (honest status)
 
@@ -57,6 +57,8 @@ Then plain TypeScript decides (`src/lib/opportunity-score.ts`):
 | `POST /api/run` | Owner only. `{request_id, provided_profiles?}`. One active run per user (409), idempotent by `request_id` |
 | `GET /api/dashboard?mode=networking` | Latest persisted run, opportunities, sources, gates, metrics |
 | `PATCH /api/opportunity` | `edit` / `approve` / `skip` / `undo_skip` / `prepare_copy` with `expected_version` (409 on conflict) |
+| `GET/DELETE /api/google`, `POST /api/google/connect`, `GET /api/google/callback` | Gmail connection: Google OAuth (code + PKCE), scope `gmail.send` only, refresh token encrypted at rest (AES-256-GCM). Owner-only while the Google app is in testing |
+| `POST /api/opportunity/send` | Sends ONE approved email through the connected Gmail on an explicit user click; recipient and body come from the database, once per draft version, daily limit enforced |
 | `POST /api/event` | `exported` only, after a successful copy |
 | `POST /api/reply` | `409 FEATURE_NOT_ENABLED` |
 
@@ -86,6 +88,10 @@ The migration creates the four tables with RLS, the `avatar_path` column, the pr
 ## Stack
 
 Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres + RLS, Storage) · OpenAI Responses API · Zod. No ORM, queues, LangGraph, RAG or embeddings.
+
+## Gmail sending (setup)
+
+Create a Google Cloud OAuth client (Web), enable the Gmail API, and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (`openssl rand -base64 32`) and optionally `GOOGLE_REDIRECT_URI`. Redirect URI: `<origin>/api/google/callback`. In testing mode Google limits test users and expires refresh tokens after 7 days; `gmail.send` is a sensitive scope that needs Google verification to go public. Apply `supabase/migrations/004_gmail.sql`.
 
 ## Known limits
 

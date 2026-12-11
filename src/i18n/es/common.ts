@@ -1,7 +1,7 @@
 // Spanish is the source of truth: English must define exactly the same keys (checked by tsc).
 export const common = {
   "meta.title": "RepMe — tu representante personal con IA",
-  "meta.description": "RepMe encuentra conexiones que valen la pena y prepara un primer mensaje respaldado por fuentes. Nunca envía nada.",
+  "meta.description": "RepMe encuentra conexiones que valen la pena y prepara un primer mensaje respaldado por fuentes. Nunca envía nada sin tu confirmación explícita.",
   "dim.goal": "Afinidad con tu objetivo",
   "dim.mutual": "Valor mutuo",
   "dim.evidence": "Calidad de la evidencia",

@@ -6,10 +6,14 @@ import type { RepmeApi } from './repme-api';
 let dash: DashboardView = structuredClone(DEMO_DASHBOARD);
 const OFF = { ok: false as const, code: 'DEMO_MODE', message: 'Sign in to use this with your real data.' };
 
+const NOT_ENABLED = { ok: false as const, code: 'FEATURE_NOT_ENABLED', message: 'This feature is not available yet.' };
+
 export const mockApi: RepmeApi = {
   getProfile: async () => ({ ok: true, data: structuredClone(DEMO_PROFILE) }),
   importCv: async () => OFF, saveProfile: async () => OFF, uploadAvatar: async () => OFF, deleteAvatar: async () => OFF,
   getDashboard: async () => ({ ok: true, data: structuredClone(dash) }),
+  getGoogle: async () => ({ ok: true, data: { configured: false, connected: false, email: null, needs_reconnect: false, allowed: false } }),
+  connectGoogle: async () => NOT_ENABLED, disconnectGoogle: async () => NOT_ENABLED, sendOpportunity: async () => NOT_ENABLED,
   startRun: async () => OFF, analyzeReply: async () => OFF,
   updateOpportunity: async (i) => {
     const o = dash.opportunities.find(x => x.id === i.id);

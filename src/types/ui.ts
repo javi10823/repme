@@ -80,8 +80,10 @@ export type OpportunityView = {
     | 'meeting_proposed' | 'meeting_confirmed' | 'closed' | 'do_not_contact';
   next_action: string | null; next_action_at: string | null;
   contacted_at: string | null; meeting_confirmed_at: string | null;
+  sent_at?: string | null; sent_to?: string | null;
   created_at: string;
 };
+export type GoogleStatus = { configured: boolean; connected: boolean; email: string | null; needs_reconnect: boolean; allowed: boolean };
 export type RunView = {
   id: string; mode: ObjectiveMode; goal_snapshot: string;
   status: 'running' | 'completed' | 'partial' | 'failed'; stage: string;

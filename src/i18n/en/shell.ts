@@ -2,6 +2,7 @@ import type { shell as es } from '../es/shell';
 export const shell: Record<keyof typeof es, string> = {
   "shell.loading": "Loading…",
   "shell.nav.opps": "Opportunities",
+  "shell.nav.settings": "Settings",
   "shell.nav.mission": "Profile & mission",
   "shell.retry": "Retry",
   "shell.tagline": "Your personal AI representative",

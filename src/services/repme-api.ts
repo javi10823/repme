@@ -1,5 +1,5 @@
 import type {
-  ActionResult, ObjectiveMode, Scenario,
+  GoogleStatus, ActionResult, ObjectiveMode, Scenario,
   ProfileView, OpportunityView, DashboardView, ReplyAnalysisView, ProfessionalIdentity, CvSuggestion, ContactChannel
 } from '@/types/ui';
 
@@ -50,6 +50,10 @@ export interface RepmeApi {
   /** Supabase Storage: private bucket `avatars`, JPG/PNG/WebP ≤2 MB. */
   uploadAvatar(file: File): Promise<ActionResult<ProfileView>>;
   deleteAvatar(): Promise<ActionResult<ProfileView>>;
+  getGoogle(): Promise<ActionResult<GoogleStatus>>;
+  connectGoogle(): Promise<ActionResult<{ authUrl: string }>>;
+  disconnectGoogle(): Promise<ActionResult<{ ok: true }>>;
+  sendOpportunity(input: { id: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
   analyzeReply(input: {
     id: string;
     request_id: string;

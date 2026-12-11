@@ -2,6 +2,7 @@
 export const shell = {
   "shell.loading": "Cargando…",
   "shell.nav.opps": "Oportunidades",
+  "shell.nav.settings": "Ajustes",
   "shell.nav.mission": "Perfil y misión",
   "shell.retry": "Reintentar",
   "shell.tagline": "Tu representante personal con IA",

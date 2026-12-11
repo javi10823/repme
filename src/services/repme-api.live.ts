@@ -1,6 +1,6 @@
 import { sb } from '@/lib/supabase-browser';
 import type { CvSuggestion } from '@/types/ui';
-import type { ActionResult, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
+import type { ActionResult, GoogleStatus, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
 import type { ProfileEditable, RepmeApi } from './repme-api';
 
 async function call<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<ActionResult<T>> {
@@ -47,5 +47,9 @@ export const liveApi: RepmeApi = {
     return unwrap<ProfileView>(await call('/api/profile/avatar', { method: 'POST', body: fd }));
   },
   deleteAvatar: async () => unwrap<ProfileView>(await call('/api/profile/avatar', { method: 'DELETE' })),
+  getGoogle: () => call<GoogleStatus>('/api/google'),
+  connectGoogle: () => call<{ authUrl: string }>('/api/google/connect', { method: 'POST' }),
+  disconnectGoogle: () => call<{ ok: true }>('/api/google', { method: 'DELETE' }),
+  sendOpportunity: (input) => call<OpportunityView>('/api/opportunity/send', { method: 'POST', json: input }),
   analyzeReply: async () => NOT_ENABLED,
 };
