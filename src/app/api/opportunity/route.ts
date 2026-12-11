@@ -81,8 +81,8 @@ export const PATCH = handle(async (req: Request) => {
   if (b.action === 'promote') {
     // "I do want to contact this person": reserve (over the 2-per-search cap) or pending-contact people with at least one valid channel become recommendations, with a draft written from the facts already saved.
     if (o.status === 'do_not_contact') throw new ApiError(409, 'DO_NOT_CONTACT', 'This person is on your do-not-contact list');
-    if (o.decision === 'selected') return NextResponse.json(strip(o));
-    if (o.decision !== 'reserve' && o.decision !== 'pending_contact') throw new ApiError(409, 'NOT_PROMOTABLE', 'Only people in reserve can be promoted');
+    if (o.decision === 'selected' && (o.body ?? '').trim()) return NextResponse.json(strip(o)); // selected without a draft falls through: the model sometimes returns no message, so this writes it
+    if (o.decision !== 'reserve' && o.decision !== 'pending_contact' && o.decision !== 'selected') throw new ApiError(409, 'NOT_PROMOTABLE', 'Only people in reserve can be promoted');
     if ((await planOf(user)) === 'waitlist') throw new ApiError(403, 'NOT_ENTITLED', 'Not available on your plan');
     let cur: Record<string, any> = o;
     // No channel, or no email/WhatsApp yet: read the person's own public pages first (their published channel may be there).

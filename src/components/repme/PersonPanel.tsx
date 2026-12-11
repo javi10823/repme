@@ -302,8 +302,19 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
         <RefreshContacts o={o} api={api} onUpdated={onUpdated} className="mt-3" />
       )}
 
+      {/* Recomendada pero sin mensaje (el modelo no lo devolvió): ofrecer redactarlo, nunca mostrar un campo vacío */}
+      {selected && !locked && !(o.body ?? '').trim() && (
+        <div className="mt-4 rounded-3xl border border-primary/40 bg-tint p-4 shadow-soft sm:p-6">
+          <h3 className="text-[16px] font-bold text-ink">{t('opps.nodraft.title', { name })}</h3>
+          <p className="mt-1 text-[14px] text-ink2">{t('opps.nodraft.hint')}</p>
+          <div className="mt-3">
+            <Btn onClick={promote} disabled={promoting} aria-busy={promoting}>{promoting ? <Spinner /> : null} {promoting ? t('opps.promote.busy') : t('opps.nodraft.cta')}</Btn>
+          </div>
+          {promoteErr && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{promoteErr}</p>}
+        </div>
+      )}
       {/* Contactar por · mensaje · acción */}
-      {(selected || o.decision === 'pending_contact' || locked) && !(selected && o.skipped && !locked) && (
+      {(selected || o.decision === 'pending_contact' || locked) && !(selected && o.skipped && !locked) && !(selected && !locked && !(o.body ?? '').trim()) && (
         <div className="mt-4 rounded-3xl bg-surface p-4 pb-0 shadow-soft sm:p-6">
           <ContactPanel key={o.id} o={o} api={api} scenario={scenario} google={google} onUpdated={onUpdated} onNext={onAdvance} />
           <div className="h-4 sm:h-0" />
