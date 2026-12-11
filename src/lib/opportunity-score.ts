@@ -45,6 +45,9 @@ export function placeOf(c: Cand, area: Area | null): { kind: 'city' } | { kind: 
   if (!area || !p || p === normPlace(area.name)) return { kind: 'city' };
   const hits = area.nearby.filter(n => normPlace(n.name) === p);
   if (hits.length === 1) return { kind: 'near', name: hits[0].name, km: hits[0].km };
+  // "San Lorenzo, Santa Fe": the model added the province. Accept it only when exactly one listed town is named in the text (the longest wins: "San Lorenzo" over "Lorenzo").
+  const inText = area.nearby.filter(n => (' ' + p + ' ').includes(' ' + normPlace(n.name) + ' ')).sort((x, y) => y.name.length - x.name.length);
+  if (inText.length >= 1 && (inText.length === 1 || normPlace(inText[0].name).length > normPlace(inText[1].name).length) && !(' ' + p + ' ').includes(' ' + normPlace(area.name) + ' ')) return { kind: 'near', name: inText[0].name, km: inText[0].km };
   // "Rosario, Santa Fe" / "Rosario Argentina" still means the main city when no nearby town is named in it.
   const centre = normPlace(area.name);
   return (' ' + p + ' ').includes(' ' + centre + ' ') && !area.nearby.some(n => (' ' + p + ' ').includes(' ' + normPlace(n.name) + ' ')) ? { kind: 'city' } : { kind: 'unmatched' };

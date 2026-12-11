@@ -1,0 +1,73 @@
+/** Geographic escalation when a city is exhausted (docs/PLAN-DESCUBRIMIENTO.md §A–B). Pure: no I/O, importable from tests.
+ *  E0 = city + the user's radius, E1 = 100 km, E2 = province. The model never gives distances and never decides the zone. */
+export type Step = 0 | 1 | 2;
+export type Place = { name: string; admin1: string | null; km: number };
+export type ZoneArea = { name: string; label: string; radius_km: number; nearby: Place[] };
+/** What a finished run records in strategy_snapshot.geo; the next run reads the last few to decide where to start. */
+export type GeoRecord = { step: Step; city: string; goal_hash: string; sat: number; nv: number; at?: string };
+
+export const MIN_CANDIDATES = 5;
+export const SAT_THRESHOLD = 0.5;
+export const EXHAUSTED_NV = 3;
+export const RETRY_EXHAUSTED_DAYS = 21;
+export const STEP_RADIUS: Record<Step, number> = { 0: 0, 1: 100, 2: 0 };
+
+/** Share of what a pass returned that we already knew (by name or identity). 0 = fresh city, 1 = everything repeated. */
+export function saturation(funnels: ({ returned: number; dropped_name: number; dropped_identity: number } | undefined)[]): number {
+  let r = 0, d = 0;
+  for (const f of funnels) if (f) { r += f.returned; d += f.dropped_name + f.dropped_identity; }
+  return r > 0 ? Math.round((d / r) * 100) / 100 : 0;
+}
+
+/** Small stable hash (djb2) of the normalised goal: a run with another goal does not count as the same search. */
+export function goalHash(goal: string): string {
+  const s = String(goal ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** Where the next run starts. A step is exhausted when 2 of the last 3 runs of the same (city, goal, step) found fewer than 3 new viable people
+ *  (or were saturated). An exhausted step is retried after RETRY_EXHAUSTED_DAYS because new content appears. `recent` is newest first. */
+export function startStep(recent: GeoRecord[], city: string, goal: string, now = Date.now()): Step {
+  const same = recent.filter(r => r.city === city && r.goal_hash === goalHash(goal));
+  let start: Step = 0;
+  for (const s of [0, 1] as Step[]) {
+    const last3 = same.filter(r => r.step === s).slice(0, 3);
+    const bad = last3.filter(r => r.nv < EXHAUSTED_NV || r.sat >= SAT_THRESHOLD).length;
+    const hardSat = last3[0] && last3[0].sat >= 0.8 && last3[0].nv < EXHAUSTED_NV; // a clearly saturated run is enough: don't pay for the same repeats again
+    if ((last3.length >= 2 && bad >= 2) || hardSat) {
+      const newest = last3[0]?.at ? new Date(last3[0].at).getTime() : now;
+      if (now - newest > RETRY_EXHAUSTED_DAYS * 86400_000) break; // stale verdict: try the close zone again
+      start = (s + 1) as Step;
+    } else break;
+  }
+  return start;
+}
+
+/** Escalate inside a run only when the close zone returned mostly repeats and there are still too few viable people. */
+export const shouldEscalate = (sat: number, viable: number, step: Step) => step < 2 && sat >= SAT_THRESHOLD && viable < MIN_CANDIDATES;
+
+/** Widen an area: the new zone always contains the previous localities (union), so people already accepted stay valid. */
+export function widen(base: ZoneArea | null, centre: { name: string; label: string }, extra: Place[], radiusKm: number): ZoneArea {
+  const seen = new Set<string>([key(centre.name)]);
+  const nearby: Place[] = [];
+  for (const p of [...(base?.nearby ?? []), ...extra]) { const k = key(p.name); if (!k || seen.has(k)) continue; seen.add(k); nearby.push(p); }
+  nearby.sort((a, b) => a.km - b.km);
+  return { name: centre.name, label: centre.label, radius_km: Math.max(base?.radius_km ?? 0, radiusKm), nearby: nearby.slice(0, 45) };
+}
+const key = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+
+/** Major Argentine and Latin American cities: a goal that names one of them is a place, not a topic. */
+const MAJOR = ['Buenos Aires', 'Córdoba', 'Rosario', 'Mendoza', 'La Plata', 'Tucumán', 'Mar del Plata', 'Salta', 'Santa Fe', 'San Juan', 'Neuquén', 'Resistencia', 'Corrientes', 'Posadas', 'Paraná', 'Bahía Blanca', 'San Luis', 'Santiago del Estero', 'Jujuy', 'Montevideo', 'Santiago', 'Bogotá', 'Medellín', 'Lima', 'Ciudad de México', 'Guadalajara', 'Monterrey', 'São Paulo', 'Rio de Janeiro', 'Madrid', 'Barcelona'];
+const accent: Record<string, string> = { a: 'aáàäâã', e: 'eéèëê', i: 'iíìïî', o: 'oóòöôõ', u: 'uúùüû', n: 'nñ', c: 'cç' };
+const rx = (name: string) => new RegExp(`(?<![\\p{L}])${name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+').replace(/[aeioucn]/gi, m => `[${accent[m.toLowerCase()]}${accent[m.toLowerCase()].toUpperCase()}]`)}(?![\\p{L}])`, 'giu');
+export const ZONE_TOKEN = '[zona de búsqueda]';
+
+/** The goal must describe WHO to meet, the zone decides WHERE. Replaces place names in the text the research model sees
+ *  (the saved profile is untouched). Only the user's city and known places are replaced; demonyms ("rosarinos") are left alone. */
+export function neutralizeGoal(goal: string, cityName: string, places: string[] = []): { text: string; found: string[] } {
+  const found: string[] = []; let text = String(goal ?? '');
+  const names = [...new Set([cityName, ...places, ...MAJOR].filter(Boolean))].sort((a, b) => b.length - a.length);
+  for (const n of names) { const r = rx(n); if (r.test(text)) { found.push(n); text = text.replace(rx(n), ZONE_TOKEN); } }
+  return { text: text.replace(/(\[zona de búsqueda\]\s*(,|y|e|o|u)?\s*){2,}/giu, `${ZONE_TOKEN} `).replace(/\s+/g, ' ').trim(), found };
+}

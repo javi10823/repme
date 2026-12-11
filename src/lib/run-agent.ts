@@ -20,6 +20,8 @@ import type { Locale } from '@/i18n/core';
 import { normName, cleanName } from './norm';
 import { enrichUrls, maxWebCallsFor, webSearchTool } from './run-plan';
 import { isDevFixtures } from './dev-fixtures';
+import { expandArea } from './geo';
+import { goalHash, neutralizeGoal, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -58,8 +60,8 @@ const msgStyleOf = (profile: Profile) => messageStyle(`${profile.city ?? ''} ${(
 const signatureOf = (profile: Profile) => signatureFor(profile as never);
 
 const areaOf = (profile: Profile): Area | null => {
-  const g = profile.geo as { name?: string; label?: string; radius_km?: number; nearby?: Area['nearby'] } | null | undefined;
-  return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby } : null;
+  const g = profile.geo as { name?: string; label?: string; radius_km?: number; nearby?: Area['nearby']; escalated?: boolean } | null | undefined;
+  return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby, ...(g.escalated ? { escalated: true } : {}) } : null;
 };
 
 async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set(), wide = false): Promise<Pass> {
@@ -143,6 +145,27 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const seenRecent = (recent ?? []).filter(r => !(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')).map(r => String(r.full_name));
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 120), ...seenRecent.slice(0, 30)])].slice(0, 140);
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
+    // Geographic escalation (docs/PLAN-DESCUBRIMIENTO.md §B): when the close zone is exhausted for this city+goal, start wider. `wp` is the profile the research model sees:
+    // same person, but with the wider zone list and the goal stripped of place names (the zone decides WHERE; the goal only says WHO). The saved profile is untouched.
+    const cityName = String(profile.city ?? '').split(',')[0].trim();
+    const gHash = goalHash(String(profile.goal ?? ''));
+    let step: Step = 0; let wp: Profile = profile;
+    const widenTo = async (to: Step): Promise<boolean> => {
+      const z = await expandArea(String(profile.city ?? ''), to, areaOf(profile)).catch(() => null);
+      if (!z || z.nearby.length <= (areaOf(wp)?.nearby.length ?? 0)) return false;
+      const g = neutralizeGoal(String(profile.goal ?? ''), cityName, z.nearby.map(n => n.name));
+      wp = { ...profile, goal: g.text, city: `localidades cercanas a ${cityName} (zona ampliada)`, geo: { ...z, escalated: true } } as Profile; step = to; return true;
+    };
+    if (!fx && provided.length === 0) {
+      try {
+        const { data: past } = await admin().from('repme_runs').select('strategy_snapshot,started_at').eq('user_id', uid).eq('status', 'completed').order('started_at', { ascending: false }).limit(9);
+        const recs: GeoRecord[] = (past ?? []).map(r => (r.strategy_snapshot as { geo?: GeoRecord } | null)?.geo).filter((g): g is GeoRecord => !!g && typeof g.step === 'number');
+        const want = startStep(recs, cityName, String(profile.goal ?? ''));
+        for (let t = 1; t <= want; t++) if (!(await widenTo(t as Step))) break;
+      } catch { /* history unreadable: start close, as before */ }
+    }
+    const esc: { from: { sat: number; returned: number; dropped: number } | null } = { from: null };
+    const w1: { sat: number | null; nv: number | null } = { sat: null, nv: null };
     const elapsed = () => Date.now() - runStart;
     type Item = ReturnType<typeof decide>[number] & { catMap: Map<string, Source>; viaProvided: boolean; research: string; observed?: ObservedPoint[]; pagesRead?: boolean; pagesOk?: boolean; photo?: string | null; signals?: Signal[]; draft?: { subject: string | null; body: string } };
     let items: Item[] = []; const catalogs: Source[] = []; let excerpt = '';
@@ -177,7 +200,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
 
     // Page reader: reads the public pages of each person (own site, org contact/team page) to find the channel THEY published.
     // Deterministic, no tokens; observed points go through validateObserved and the person is re-decided. Never fails the search.
-    const area = areaOf(profile);
+    let area = areaOf(wp);
     const fetcher = createFetcher();
     let pageMsUsed = 0, pagesUsed = 0;
     const urlsOf = (x: Item) => [
@@ -218,15 +241,15 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
 
     // Wave 1, concurrent from t=0: circle 1 (core topic) and circle 2 (adjacent people). Merged afterwards; one row per person.
     if (provided.length > 0) {
-      const p1 = await analyze(profile, provided, deadline, false, stage, blocked, [], 1, runId, seen);
+      const p1 = await analyze(wp, provided, deadline, false, stage, blocked, [], 1, runId, seen);
       excerpt = p1.research; take(p1, true); merge();
       await enrichFromPages();
     } else {
       const wave1 = await Promise.allSettled(engineB
-        ? [analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId, seen, true)] // engine B: ONE wide pass, up to 8 people
+        ? [analyze(wp, [], deadline, false, stage, blocked, prior, 1, runId, seen, true)] // engine B: ONE wide pass, up to 8 people
         : [
-          analyze(profile, [], deadline, false, stage, blocked, prior, 1, runId, seen),
-          analyze(profile, [], deadline, false, stage, blocked, prior, 2, runId, seen),
+          analyze(wp, [], deadline, false, stage, blocked, prior, 1, runId, seen),
+          analyze(wp, [], deadline, false, stage, blocked, prior, 2, runId, seen),
         ]);
       const ok = wave1.filter((r): r is PromiseFulfilledResult<Pass> => r.status === 'fulfilled');
       if (!ok.length) throw (wave1[0] as PromiseRejectedResult).reason;
@@ -234,23 +257,41 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       // Before deciding wave 2: a channel found on the person's own page can make the (token-costly) wave 2 unnecessary.
       // Runs even when wave 1 ended past the 45 s wave-2 cut: it is cheap and bounded by its own budget and the run deadline.
       await enrichFromPages();
+      // Exhaustion check (deterministic): mostly repeats and too few viable people => the next zone instead of the connector ring.
+      const sat = saturation(ok.map(r => r.value.funnel));
+      w1.sat = sat; w1.nv = nViable();
+      let escalated = false;
+      if (shouldEscalate(sat, nViable(), step) && elapsed() < 45_000 && !deadline.aborted) {
+        const f = ok.map(r => r.value.funnel).filter(Boolean) as NonNullable<Pass['funnel']>[];
+        const from = step;
+        if (await widenTo((step + 1) as Step)) {
+          escalated = true; area = areaOf(wp);
+          esc.from = { sat, returned: f.reduce((a, x) => a + x.returned, 0), dropped: f.reduce((a, x) => a + x.dropped_name + x.dropped_identity, 0) };
+          await stage('research');
+          const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 1, runId, seen)]);
+          for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
+          merge();
+          await enrichFromPages();
+          console.log(`[run ${runId.slice(0, 8)}] zone widened E${from} -> E${step} (sat=${sat})`);
+        }
+      }
 
       // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
-      if (engineB && nViable() < MIN_CANDIDATES && elapsed() < 55_000 && !deadline.aborted) {
+      if (engineB && !escalated && nViable() < MIN_CANDIDATES && elapsed() < 55_000 && !deadline.aborted) {
         // Engine B completion pass: only when the wide pass left fewer than MIN_CANDIDATES viable people; another angle (adjacent circle), no connectors, no enrichment.
         await stage('research');
-        const r = await Promise.allSettled([analyze(profile, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 2, runId, seen)]);
+        const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 2, runId, seen)]);
         for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
         merge();
         await enrichFromPages();
-      } else if (!engineB && nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
+      } else if (!engineB && !escalated && nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
         const names = [...prior, ...items.map(x => x.c.full_name)];
         // Contact enrichment only for close matches whose pages the reader could NOT read: for the rest it would search the same pages (P3).
         const urls = enrichUrls(items.map(x => ({ decision: x.decision, direct: !!x.direct, pagesOk: !!x.pagesOk, identityPassed: !!x.gates.find(g => g.key === 'identity')?.passed,
           profileUrl: x.c.profile_source_id ? x.catMap.get(x.c.profile_source_id)?.url ?? null : null })), 3);
-        const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3, runId, seen).then(p => [p, false] as [Pass, boolean])];
-        if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1, runId, seen).then(p => [p, true] as [Pass, boolean]));
+        const jobs: Promise<[Pass, boolean]>[] = [analyze(wp, [], deadline, false, stage, blocked, names, 3, runId, seen).then(p => [p, false] as [Pass, boolean])];
+        if (urls.length) jobs.push(analyze(wp, urls, deadline, true, stage, blocked, prior, 1, runId, seen).then(p => [p, true] as [Pass, boolean]));
         for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
         merge();
         await enrichFromPages(); // new people from wave 2, with what is left of the page budget
@@ -287,7 +328,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     if (elapsed() > 60_000) obsLog('warn', 'run', 'SLOW_SEARCH', 'Search took longer than 60 s', { run_id: runId, user_id: uid, elapsed_ms: elapsed(), passes: timings.length, people: items.length, selected: nSel() });
 
     const uniqCat = [...new Map(catalogs.map(c => [c.url ?? c.id, c])).values()];
-    await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings, ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid);
+    await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings, ...(fx || w1.sat === null ? {} : { geo: { step: (esc.from ? step - 1 : step) as Step, reached: step, city: cityName, goal_hash: gHash, sat: w1.sat, nv: w1.nv, at: new Date().toISOString(), ...(esc.from ? { escalated: esc.from, zone: (areaOf(wp)?.nearby ?? []).length } : {}) } }), ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid);
     // Keep the list focused: best decisions first, then affinity ring, then score; at most 6 people per search.
     const dOrder: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
     items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base).slice(0, 6);

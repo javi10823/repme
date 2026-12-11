@@ -95,7 +95,7 @@ export const GENERIC_MAILBOX = GENERIC_LOCAL;
 const NOREPLY = /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounces?)([._+-].*)?$/i;
 const DISPOSABLE = new Set(['mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'sharklasers.com', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com', 'trashmail.com', 'getnada.com', 'dispostable.com', 'maildrop.cc', 'throwawaymail.com', 'fakeinbox.com', 'mintemail.com', 'emailondeck.com', 'mohmal.com']);
 /** Hosts that are never the person's own page: an email found there is at most "medium". */
-const THIRD_PARTY = ['facebook.com', 'x.com', 'twitter.com', 'instagram.com', 'medium.com', 'eventbrite.com', 'meetup.com', 'youtube.com', 'github.com', 'sessionize.com', 'crunchbase.com', 'wikipedia.org'];
+const THIRD_PARTY = ['facebook.com', 'x.com', 'twitter.com', 'instagram.com', 'medium.com', 'eventbrite.com', 'luma.com', 'lu.ma', 'meetup.com', 'youtube.com', 'github.com', 'sessionize.com', 'crunchbase.com', 'wikipedia.org'];
 
 const isHost = (h: string, d: string) => h === d || h.endsWith(`.${d}`);
 export const isEmail = (v: string) => EMAIL_RE.test(v) && v.length <= 254 && !v.includes('..');

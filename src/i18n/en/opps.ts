@@ -16,6 +16,8 @@ export const opps: Record<keyof typeof es, string> = {
   "opps.run.failed": "Failed ({code})",
   "opps.run.error": "error",
   "opps.run.running": "Running",
+  "opps.geo.near": "area widened (100 km): you had already seen almost everyone in your city",
+  "opps.geo.province": "area widened to the province: you had already seen almost everyone in your city",
   "opps.run.sources_one": "{count} source",
   "opps.run.sources_other": "{count} sources",
   "opps.run.fictitious": "fictitious scenario",

@@ -23,7 +23,7 @@ const NEVER = [
   'threads.net', 'pinterest.com', 'reddit.com', 'wa.me', 'whatsapp.com', 't.me', 'telegram.me', 'github.com', 'gitlab.com', 'medium.com',
   'google.com', 'google.com.ar', 'bing.com', 'duckduckgo.com', 'yahoo.com', 'yandex.com', 'baidu.com', 'wikipedia.org', 'wikidata.org',
   'crunchbase.com', 'zoominfo.com', 'rocketreach.co', 'apollo.io', 'signalhire.com', 'contactout.com', 'lusha.com', 'hunter.io', 'clearbit.com',
-  'eventbrite.com', 'eventbrite.com.ar', 'meetup.com', 'sessionize.com', 'slideshare.net', 'scribd.com', 'issuu.com', 'academia.edu',
+  'eventbrite.com', 'eventbrite.com.ar', 'luma.com', 'lu.ma', 'meetup.com', 'sessionize.com', 'slideshare.net', 'scribd.com', 'issuu.com', 'academia.edu',
   'researchgate.net', 'glassdoor.com', 'indeed.com', 'computrabajo.com', 'bumeran.com.ar', 'zonajobs.com.ar', 'behance.net', 'dribbble.com',
   'linktr.ee', 'about.me', 'spotify.com', 'apple.com', 'amazon.com', 'mercadolibre.com.ar', 'docs.google.com', 'drive.google.com',
 ];

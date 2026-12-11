@@ -100,6 +100,8 @@ export type RunView = {
   sources: SourceView[]; strategy_snapshot: LearningView[];
   error_code: string | null; input_tokens: number; output_tokens: number;
   started_at: string; finished_at: string | null;
+  /** Set when the search zone was widened because the close zone was exhausted (reached: 1 = 100 km, 2 = province). */
+  geo?: { reached?: number; zone?: number; sat?: number } | null;
 };
 export type ReplyAnalysisView = {
   intent: 'positive' | 'question' | 'objection' | 'neutral' | 'negative'

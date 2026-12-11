@@ -16,6 +16,8 @@ export const opps = {
   "opps.run.failed": "Fallida ({code})",
   "opps.run.error": "error",
   "opps.run.running": "En curso",
+  "opps.geo.near": "zona ampliada (100 km): en tu ciudad ya viste a casi todos",
+  "opps.geo.province": "zona ampliada a la provincia: en tu ciudad ya viste a casi todos",
   "opps.run.sources_one": "{count} fuente",
   "opps.run.sources_other": "{count} fuentes",
   "opps.run.fictitious": "escenario ficticio",

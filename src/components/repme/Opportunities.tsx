@@ -168,6 +168,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
     t('opps.sum.todo', { count: todo.length }),
     ...(follow.length ? [t('opps.sum.follow', { count: follow.length })] : []),
     fmtRun(run), t('opps.run.sources', { count: run.sources.length }),
+    ...(run.geo?.reached ? [t(run.geo.reached >= 2 ? 'opps.geo.province' : 'opps.geo.near')] : []),
     ...(scenario === 'demo' ? [t('opps.run.fictitious')] : []),
   ].join(' · ') : null;
   const findBtn = !live

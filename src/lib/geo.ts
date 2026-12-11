@@ -1,5 +1,6 @@
 import 'server-only';
 import { admin } from './supabase-server';
+import { widen, type Step, type ZoneArea, type Place } from './geo-steps';
 
 /** Search radius support: GeoNames resolves the city and lists nearby towns; WE compute every distance (haversine), the model never does. */
 export type Nearby = { name: string; admin1: string | null; km: number };
@@ -61,4 +62,37 @@ export async function resolveArea(city: string, radiusKm: number): Promise<Geo |
   }
   nearby.sort((a, b) => a.km - b.km);
   return { id: c.id, name: c.name, lat: c.lat, lon: c.lon, label: [c.name, c.admin1, c.country].filter(Boolean).join(', '), radius_km: radiusKm, nearby };
+}
+
+/** Escalation zone (docs/PLAN-DESCUBRIMIENTO.md §B): E1 = towns of 5,000+ inhabitants within 100 km, E2 = also cities of 20,000+ in the same province.
+ *  Distances are ours (haversine). `base` is the user's own area (E0), kept inside the wider one so accepted people stay valid.
+ *  Returns null on any failure => the run simply stays at the previous step. Cached 30 days like resolveArea. */
+export async function expandArea(city: string, step: Step, base: ZoneArea | null): Promise<ZoneArea | null> {
+  if (step < 1 || !city.trim()) return base;
+  const c = await cached<{ id: number; name: string; admin1: string | null; adminCode1: string | null; country: string; lat: number; lon: number }>(`geocode2:${normPlace(city)}`, async () => {
+    const j = await gn('searchJSON', { q: city, featureClass: 'P', maxRows: 1, orderby: 'relevance' });
+    const g = j?.geonames?.[0]; if (!g) return null;
+    return { id: g.geonameId, name: g.name, admin1: g.adminName1 ?? null, adminCode1: g.adminCode1 ?? null, country: g.countryCode ?? '', lat: Number(g.lat), lon: Number(g.lng) };
+  });
+  if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lon)) return base;
+  const toPlace = (g: { name: string; admin1: string | null; lat: number; lon: number }): Place | null => {
+    const km = haversineKm(c.lat, c.lon, g.lat, g.lon); if (!Number.isFinite(km) || km < 3) return null;
+    return { name: g.name, admin1: g.admin1, km: Math.max(5, Math.round(km / 5) * 5) };
+  };
+  const close = await cached<{ name: string; admin1: string | null; lat: number; lon: number }[]>(`nearby5k:${c.id}:100`, async () => {
+    const j = await gn('findNearbyPlaceNameJSON', { lat: c.lat, lng: c.lon, radius: 100, cities: 'cities5000', maxRows: 40, style: 'MEDIUM' });
+    return j?.geonames ? j.geonames.map((g: any) => ({ name: g.name, admin1: g.adminName1 ?? null, lat: Number(g.lat), lon: Number(g.lng), pop: Number(g.population) || 0 })) : null;
+  });
+  const extra: Place[] = (close ?? []).map(toPlace).filter((p): p is Place => !!p && p.km <= 100);
+  let radius = Math.max(100, base?.radius_km ?? 0);
+  if (step >= 2 && c.adminCode1 && c.country) {
+    const prov = await cached<{ name: string; admin1: string | null; lat: number; lon: number; pop: number }[]>(`province:${c.country}:${c.adminCode1}`, async () => {
+      const j = await gn('searchJSON', { country: c.country, adminCode1: c.adminCode1!, featureClass: 'P', orderby: 'population', maxRows: 40 });
+      return j?.geonames ? j.geonames.map((g: any) => ({ name: g.name, admin1: g.adminName1 ?? null, lat: Number(g.lat), lon: Number(g.lng), pop: Number(g.population) || 0 })) : null;
+    });
+    const big = (prov ?? []).filter(g => g.pop >= 20000).slice(0, 15).map(toPlace).filter((p): p is Place => !!p);
+    extra.push(...big); radius = Math.max(radius, ...big.map(p => p.km), 0);
+  }
+  if (!extra.length) return base;
+  return widen(base, { name: c.name, label: [c.name, c.admin1, c.country].filter(Boolean).join(', ') }, extra, radius);
 }

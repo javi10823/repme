@@ -74,13 +74,14 @@ export function researchPromptWide(area: Area | null = null, lang: Locale = 'es'
 AMPLITUD: devolvé hasta OCHO personas distintas. Primero quienes trabajan EN el tema central (marcalas "núcleo"); si hay menos de ocho, completá con trabajo COMPLEMENTARIO o vecino (quienes lo usan, lo implementan para otros o lo enseñan; marcalas "complementaria"). Esto flexibiliza la regla de no alejarse del tema solo para las complementarias; igual exigí identidad pública, vínculo comprobable con la ciudad y un hecho profesional específico con URL. Variedad de organizaciones: no repitas la misma empresa más de dos veces.`.split('{{LANG_NAME}}').join(LANG_NAME[lang]);
 }
 
-export type Area = { name: string; label: string; radius_km: number; nearby: { name: string; admin1: string | null; km: number }[] };
+export type Area = { name: string; label: string; radius_km: number; nearby: { name: string; admin1: string | null; km: number }[]; /** the main city is exhausted for this goal: search only the listed localities */ escalated?: boolean };
 
 /** Extra research instructions when the user set a search radius. Distances come from our own list; the model must never state or invent them. */
 export const areaResearchNote = (a: Area) => `
 ÁREA DE BÚSQUEDA AMPLIADA: además de la ciudad principal (${a.name}), son válidas las personas con vínculo documentado con alguna de las localidades de <nearby_places>
 (hasta ${a.radius_km} km). Dedicá al menos una búsqueda web dirigida a personas de esas localidades cercanas (nombrando algunas de ellas junto al tema); no te limites a la ciudad principal. Para cada persona indicá en qué localidad trabaja o vive y citá esa localidad en la evidencia de ubicación.
-No inventes ni cites distancias: ya las calculamos. Seguí sin deducir la residencia por la sede de una empresa.`;
+No inventes ni cites distancias: ya las calculamos. Seguí sin deducir la residencia por la sede de una empresa.${a.escalated ? `
+ZONA AMPLIADA POR AGOTAMIENTO: en ${a.name} ya se encontró a casi todos los perfiles visibles para este objetivo. Buscá ÚNICAMENTE personas de las localidades de <nearby_places>; NO devuelvas gente de ${a.name}. Hacé cada búsqueda web nombrando una localidad concreta de la lista junto al tema (no "${a.name}"), y variá las localidades entre búsquedas.` : ''}`;
 
 import type { MsgLang, Treatment } from './style';
 
