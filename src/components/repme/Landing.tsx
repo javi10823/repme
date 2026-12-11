@@ -43,6 +43,20 @@ function Bot() {
 }
 
 /** A few avatar bubbles that drift slowly and bounce off the walls, the robot and each other (momentum-conserving collisions). Positions are written straight to the DOM, no React re-renders. */
+/** Fixed 480x480 stage scaled to fit narrow screens so the physics coordinates always match what is drawn. */
+function Stage({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const fit = () => { const k = Math.min(1, el.clientWidth / W); if (inner.current) inner.current.style.transform = `scale(${k})`; el.style.height = `${H * k}px`; };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return <div ref={box} className="mx-auto w-full" style={{ maxWidth: W, height: H }}>
+    <div ref={inner} className="relative origin-top-left overflow-hidden rounded-[40px]" style={{ width: W, height: H }}>{children}</div>
+  </div>;
+}
+
 function Bubbles() {
   const els = useRef<(HTMLDivElement | null)[]>([]);
   useEffect(() => {
@@ -115,12 +129,12 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </div>
         </div>
 
-        <div className="lp-up mx-auto" style={delay(2)} aria-hidden>
-          <div className="relative overflow-hidden rounded-[40px]" style={{ width: W, height: H, maxWidth: '100%' }}>
+        <div className="lp-up mx-auto w-full" style={delay(2)} aria-hidden>
+          <Stage>
             {[0, 1.7].map(d => <span key={d} className="lp-ring absolute left-1/2 top-1/2 rounded-full border border-emerald-300/50" style={{ width: 170, height: 170, margin: '-85px 0 0 -85px', animationDelay: `${d}s` }} />)}
             <Bot />
             <Bubbles />
-          </div>
+          </Stage>
         </div>
       </main>
 
