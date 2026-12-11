@@ -12,6 +12,11 @@ t('exact town', () => assert.deepEqual(placeOf(c('Funes'), area), { kind: 'near'
 t('town plus province still matches the town', () => assert.deepEqual(placeOf(c('San Lorenzo, Santa Fe'), area), { kind: 'near', name: 'San Lorenzo', km: 20 }));
 t('longest listed town wins', () => assert.equal((placeOf(c('San Lorenzo, Argentina'), area) as { name: string }).name, 'San Lorenzo'));
 t('main city plus province is the city', () => assert.deepEqual(placeOf(c('Rosario, Santa Fe'), area), { kind: 'city' }));
+t('province zone: "Rosario, Santa Fe, Argentina" is still the main city even though Santa Fe is a listed town', () => {
+  const a2 = { ...area, nearby: [...area.nearby, { name: 'Santa Fe', admin1: 'Santa Fe', km: 160 }] };
+  assert.deepEqual(placeOf(c('Rosario, Santa Fe, Argentina'), a2), { kind: 'city' });
+  assert.deepEqual(placeOf(c('Santa Fe'), a2), { kind: 'near', name: 'Santa Fe', km: 160 });
+});
 t('main city and a town together is not accepted', () => assert.equal(placeOf(c('Rosario y Funes'), area).kind, 'unmatched'));
 t('unknown town stays unmatched', () => assert.equal(placeOf(c('Pergamino'), area).kind, 'unmatched'));
 console.log(`OK ${passed} placeOf tests`);

@@ -43,6 +43,14 @@ export function validChannels(c: Cand, catalog: Map<string, Source>, why?: strin
 export function placeOf(c: Cand, area: Area | null): { kind: 'city' } | { kind: 'near'; name: string; km: number } | { kind: 'unmatched' } {
   const p = c.place ? normPlace(c.place) : '';
   if (!area || !p || p === normPlace(area.name)) return { kind: 'city' };
+  // "Rosario, Santa Fe, Argentina": once the zone is the province, "Santa Fe" is also a listed city. Our own label says which parts are just the province and country of the main city.
+  const centre0 = normPlace(area.name);
+  if ((' ' + p + ' ').includes(' ' + centre0 + ' ')) {
+    let q = ' ' + p + ' ';
+    const parts = area.label.split(',').slice(1).map(normPlace).filter(Boolean);
+    for (const e of parts.includes('ar') ? [...parts, 'argentina', 'arg'] : parts) q = q.split(' ' + e + ' ').join(' ');
+    if (q.trim() === centre0) return { kind: 'city' };
+  }
   const hits = area.nearby.filter(n => normPlace(n.name) === p);
   if (hits.length === 1) return { kind: 'near', name: hits[0].name, km: hits[0].km };
   // "San Lorenzo, Santa Fe": the model added the province. Accept it only when exactly one listed town is named in the text (the longest wins: "San Lorenzo" over "Lorenzo").
