@@ -21,7 +21,10 @@ import { normName, cleanName } from './norm';
 import { enrichUrls, maxWebCallsFor, webSearchTool } from './run-plan';
 import { isDevFixtures } from './dev-fixtures';
 import { expandArea } from './geo';
-import { goalHash, neutralizeGoal, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
+import { githubSource, topicsOf } from './discovery/github';
+import { runDiscovery, toSeeds, type SourceStats } from './discovery';
+import { discoveryJson } from './discovery/fetch';
+import { ZONE_TOKEN, goalHash, neutralizeGoal, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -64,8 +67,8 @@ const areaOf = (profile: Profile): Area | null => {
   return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby, ...(g.escalated ? { escalated: true } : {}) } : null;
 };
 
-async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set(), wide = false): Promise<Pass> {
-  const label = wide ? 'wide' : `ring${ring}${enrich ? '+enrich' : ''}`;
+async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set(), wide = false, seeds: { catalog: Source[]; text: string } | null = null): Promise<Pass> {
+  const label = seeds ? 'seeds' : wide ? 'wide' : `ring${ring}${enrich ? '+enrich' : ''}`;
   const pi = profile.professional_identity as Record<string, unknown>;
   const area = areaOf(profile);
   const nearbyBlock = area ? `<nearby_places radius_km="${area.radius_km}">\n${area.nearby.map(n => `${n.name}${n.admin1 ? ' (' + n.admin1 + ')' : ''}`).join('; ')}\n</nearby_places>\n` : '';
@@ -73,8 +76,9 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
     `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
-  let research; const tR0 = Date.now();
-  try {
+  let research: any; const tR0 = Date.now();
+  if (seeds) research = { output_text: seeds.text, output: [], usage: {} }; // seeds: facts from open APIs, no web search to pay for
+  else try {
     research = await callAI({ kind: 'research', userId: profile.user_id, runId, label }, {
       model: AI.model, instructions: wide ? researchPromptWide(area, ((profile as any).run_language as Locale) ?? 'es') : researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es'), input,
       reasoning: { effort: 'low' }, tools: [webSearchTool(ring, enrich, provided.length > 0)], tool_choice: 'required',
@@ -83,8 +87,8 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
     }, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
   } catch { throw new ApiError(502, 'RESEARCH_FAILED', 'Research call failed or timed out'); }
   const tResearchMs = Date.now() - tR0;
-  const catalog = buildCatalog(research);
-  const ranWeb = (research.output ?? []).some((o: any) => o.type === 'web_search_call');
+  const catalog = seeds ? seeds.catalog : buildCatalog(research);
+  const ranWeb = seeds ? true : (research.output ?? []).some((o: any) => o.type === 'web_search_call');
   let inTok = research.usage?.input_tokens ?? 0, outTok = research.usage?.output_tokens ?? 0;
   if (!ranWeb || !catalog.length) throw new ApiError(502, 'NO_WEB_SOURCES', 'Web search returned no sources');
   await onStage('evaluation');
@@ -92,7 +96,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     `<source_catalog>\n${JSON.stringify(catalog.map(s => ({ id: s.id, title: s.title, url: s.url })))}\n</source_catalog>\n` +
     `<research untrusted="true">\n${research.output_text}\n</research>\n` +
-    `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo ${wide ? AI.wideCandidates : 3} candidatos.` +
+    `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo ${seeds ? 4 : wide ? AI.wideCandidates : 3} candidatos.` +
     (wide ? ' NO redactes correo: subject, greeting y paragraphs siempre null (el borrador se escribe después solo para los elegidos). Cada razón y cada campo de strategy, en UNA frase corta.' : '');
   let parsed; const tE0 = Date.now();
   try {
@@ -115,7 +119,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
 
-export async function executeRun(opts: { runId: string; profile: Profile; provided: string[]; engine?: 'A' | 'B' }) {
+export async function executeRun(opts: { runId: string; profile: Profile; provided: string[]; engine?: 'A' | 'B'; discovery?: 'off' | 'shadow' | 'on' }) {
   const { runId, profile, provided } = opts;
   const engineB = (opts.engine ?? (process.env.REPME_ENGINE === 'B' ? 'B' : 'A')) === 'B';
   const uid = profile.user_id;
@@ -163,6 +167,17 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         const want = startStep(recs, cityName, String(profile.goal ?? ''));
         for (let t = 1; t <= want; t++) if (!(await widenTo(t as Step))) break;
       } catch { /* history unreadable: start close, as before */ }
+    }
+    // Discovery from open APIs (GitHub, plan §C2), concurrent with the web research and free. 'shadow' (default) measures what it would add but changes nothing for the user;
+    // 'on' (owner tests, or REPME_DISCOVERY=on) evaluates the leads as seeds. Never fails the search.
+    const discMode = opts.discovery ?? ((['off', 'shadow', 'on'] as string[]).includes(String(process.env.REPME_DISCOVERY)) ? (process.env.REPME_DISCOVERY as 'off' | 'shadow' | 'on') : 'shadow');
+    type DiscOut = { leads: Awaited<ReturnType<typeof runDiscovery>>['leads']; stats: SourceStats[] };
+    let discP: Promise<DiscOut | null> | null = null;
+    if (!fx && provided.length === 0 && discMode !== 'off' && cityName) {
+      const pi0 = (profile.professional_identity ?? {}) as Record<string, unknown>;
+      const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+      const topics = topicsOf({ specialties: strs(pi0.specialties), skills: strs(pi0.skills), headline: typeof pi0.headline === 'string' ? pi0.headline : null, goal: neutralizeGoal(String(profile.goal ?? ''), cityName).text.split(ZONE_TOKEN).join(' ') }, 3);
+      if (topics.length) discP = runDiscovery([githubSource()], { city: cityName, country: null, topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, now: Date.now() }, discoveryJson(), { signal: deadline }).catch(() => null);
     }
     const esc: { from: { sat: number; returned: number; dropped: number } | null } = { from: null };
     const w1: { sat: number | null; nv: number | null } = { sat: null, nv: null };
@@ -257,6 +272,21 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       // Before deciding wave 2: a channel found on the person's own page can make the (token-costly) wave 2 unnecessary.
       // Runs even when wave 1 ended past the 45 s wave-2 cut: it is cheap and bounded by its own budget and the run deadline.
       await enrichFromPages();
+      // Open-API leads: measured always; evaluated as seeds (no web search, ≈0.02 USD) only in 'on'.
+      if (discP) {
+        const d = await discP;
+        if (d) {
+          for (const st of d.stats) timings.push({ label: `disc:${st.id}`, research_ms: 0, eval_ms: 0, at_ms: elapsed(), disc: { ...st, mode: discMode, topics: undefined } } as never);
+          console.log(`[run ${runId.slice(0, 8)}] discovery ${discMode} ${d.stats.map(st => `${st.id}: leads=${st.leads} kept=${st.after_prefilter} req=${st.requests} ${st.ms}ms${st.error ? ' err=' + st.error : ''}`).join('; ')}`);
+          if (discMode === 'on' && d.leads.length && elapsed() < 55_000 && !deadline.aborted) {
+            await stage('evaluation');
+            const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 1, runId, seen, false, toSeeds(d.leads))]);
+            for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
+            merge();
+            await enrichFromPages();
+          }
+        }
+      }
       // Exhaustion check (deterministic): mostly repeats and too few viable people => the next zone instead of the connector ring.
       const sat = saturation(ok.map(r => r.value.funnel));
       w1.sat = sat; w1.nv = nViable();

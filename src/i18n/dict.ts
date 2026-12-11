@@ -6,6 +6,7 @@ import { opps as esOpps } from './es/opps';
 import { shell as esShell } from './es/shell';
 import { reasons as esReasons } from './es/reasons';
 import { settings as esSettings } from './es/settings';
+import { sources as esSources } from './es/sources';
 import { contacts as esContacts } from './es/contacts';
 import { searching as esSearching } from './es/searching';
 import { gate as esGate } from './es/gate';
@@ -24,6 +25,7 @@ import { opps as enOpps } from './en/opps';
 import { shell as enShell } from './en/shell';
 import { reasons as enReasons } from './en/reasons';
 import { settings as enSettings } from './en/settings';
+import { sources as enSources } from './en/sources';
 import { contacts as enContacts } from './en/contacts';
 import { searching as enSearching } from './en/searching';
 import { gate as enGate } from './en/gate';
@@ -36,9 +38,9 @@ import { admin as enAdmin } from './en/admin';
 import { home as enHome } from './en/home';
 import type { Locale } from './core';
 
-export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts, ...esContactpanel, ...esQueue, ...esAdmin, ...esHome } as const;
+export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esSources, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts, ...esContactpanel, ...esQueue, ...esAdmin, ...esHome } as const;
 type EsKey = keyof typeof es;
-export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts, ...enContactpanel, ...enQueue, ...enAdmin, ...enHome };
+export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enSources, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts, ...enContactpanel, ...enQueue, ...enAdmin, ...enHome };
 export const DICTS: Record<Locale, Record<string, string>> = { es, en };
 
 /** Plural keys are written `name_one` / `name_other`; callers use the base name. */

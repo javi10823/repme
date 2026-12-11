@@ -8,6 +8,7 @@ import type { GoogleStatus, MeView } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { Btn, Card, Chip, Spinner } from './ui';
 import { QuotaCard } from './QuotaCard';
+import { SourcesCard } from './SourcesCard';
 
 const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink';
 
@@ -87,6 +88,8 @@ export function Settings({ google, api, live, notice, onGoogle, me }: {
         </div>
         <p className="mt-4 border-t border-line pt-3 text-[12px] text-ink2">{t('settings.gmail.note')}</p>
       </Card>
+
+      {live && me && <SourcesCard />}
 
       {live && me && (
         <>
