@@ -15,7 +15,7 @@ export const MIN_BASE = 65;
 export type GParams = Record<string, string | number>;
 /** `code` + `params` are the language-neutral form of `reason` (English fallback text): the UI translates from them. */
 export type Gate = { key: string; passed: boolean; reason: string; code?: string; params?: GParams };
-export type Channel = { kind: 'email' | 'whatsapp'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
+export type Channel = { kind: 'email' | 'whatsapp' | 'profile'; value: string; source_url: string | null; source_id: string | null; attribution: string; provenance: 'web' | 'user' | 'apollo' | 'fixture' };
 
 const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+$/;
 const isHttps = (u: string | null | undefined) => !!u && /^https:\/\//i.test(u);
@@ -69,7 +69,7 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
   const evIds = new Set(ev.map(e => e.id));
   const hook = ev.find(e => e.kind === 'professional_hook' && catalog.has(e.source_id));
   return [
-    { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => e.kind === 'identity' && catalog.has(e.source_id)), reason: 'Individual identity backed by a cited source', code: 'identity' },
+    { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => catalog.has(e.source_id) && (e.kind === 'identity' || e.source_id === c.profile_source_id)), reason: 'Individual identity backed by a cited source', code: 'identity' },
     where.kind === 'city'
       ? { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)), reason: 'Documented link to the target city (not inferred from company HQ)', code: 'city' }
       : where.kind === 'near'
@@ -83,10 +83,12 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
   ];
 }
 
+/** A near-miss may be shown as "medium affinity" only when nothing else is recommendable. */
+export const NEAR_MISS = 5;
 export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
 export type Scored = {
   c: Cand; key: string; gates: Gate[]; channels: Channel[]; base: number;
-  decision: Decision; reason: string; reason_code?: string; reason_params?: GParams; place?: string | null; place_km?: number | null;
+  decision: Decision; manual?: boolean; near_miss?: boolean; reason: string; reason_code?: string; reason_params?: GParams; place?: string | null; place_km?: number | null;
 };
 
 export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null): Scored[] {
@@ -107,16 +109,26 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     ];
     const why: string[] = [];
     const channels = validChannels(c, catalog, why);
-    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, code: channels.length ? 'ok' : why.length ? 'rejected' : 'none', params: { kinds: channels.map(x => x.kind).join(' + '), why: why.join('; ') }, reason: channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : (why.length ? `Channel rejected: ${why.join('; ')}` : 'The model returned no professional email/WhatsApp with a source') };
-    const all = [...gates, ...thr, channelGate];
     const failedPro = gates.find(g => !g.passed);
-    const failedThr = thr.find(g => !g.passed);
+    const failedThrs = thr.filter(g => !g.passed);
+    const failedThr = failedThrs[0];
+    // No published email/WhatsApp: a verified person with a real public profile can still be recommended, but the USER contacts them by hand from that profile.
+    const profileUrl = c.profile_source_id ? catalog.get(c.profile_source_id)?.url ?? null : null;
+    const manual = !channels.length && !failedPro && !failedThr && isHttps(profileUrl) && !!c.body?.trim();
+    if (manual) channels.push({ kind: 'profile', value: profileUrl as string, source_url: profileUrl, source_id: c.profile_source_id, attribution: 'Public profile (contact by hand)', provenance: 'web' });
+    const channelGate: Gate = { key: 'direct_channel', passed: channels.length > 0, code: manual ? 'profile' : channels.length ? 'ok' : 'none', params: { kinds: channels.map(x => x.kind).join(' + '), why: why.join('; ') }, reason: manual ? 'No published email/WhatsApp; public profile available for contacting by hand' : channels.length ? `Published ${channels.map(x => x.kind).join(' + ')} with source` : 'No professional email/WhatsApp with a source was found' };
+    const all = [...gates, ...thr, channelGate];
+    // Near miss: exactly one score threshold failed, by NEAR_MISS points or less, and every identity/location/source gate passed.
+    const gap = (g: Gate) => Number(g.params?.min ?? 0) - Number(g.params?.v ?? 0);
+    const nearMiss = !failedPro && failedThrs.length === 1 && failedThr.key !== 'threshold_goal' && gap(failedThr) <= NEAR_MISS && (ringOf(c.dimensions.goal.value) ?? 9) <= 2 && !!c.body?.trim() && isHttps(profileUrl);
+    if (nearMiss && !channels.length) channels.push({ kind: 'profile', value: profileUrl as string, source_url: profileUrl, source_id: c.profile_source_id, attribution: 'Public profile (contact by hand)', provenance: 'web' });
     let decision: Decision; let reason: string; let rc = 'valid'; let rp: GParams = {};
     if (failedPro) { decision = 'rejected'; reason = `Failed gate "${failedPro.key}": ${failedPro.reason}`; rc = 'failed_gate'; rp = { gate: failedPro.key }; }
+    else if (nearMiss) { decision = 'rejected'; reason = `Almost: ${failedThr.reason}`; rc = 'near_miss'; rp = { gate: failedThr.key }; }
     else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; rc = 'below_threshold'; rp = { gate: failedThr.key }; }
     else if (!channels.length) { decision = 'pending_contact'; reason = 'Passes all professional gates but no direct professional channel with a source was found'; rc = 'pending'; }
     else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; rc = 'valid'; }
-    scored.push({ c, key, gates: all, channels, base, decision, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
+    scored.push({ c, key, gates: all, channels, base, decision, manual, near_miss: nearMiss, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
   }
   rank(scored, batchSize);
   return scored;
@@ -125,12 +137,13 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
 /** Ranks the valid ('reserve') candidates: affinity ring first, then score. Only rings 1-2 can be recommended; ring 3 stays in reserve. */
 export function rank(scored: Scored[], batchSize: number) {
   const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
+    Number(!!a.manual) - Number(!!b.manual) || // people with a published email/WhatsApp come first
     (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) ||
     b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || (a.place_km ?? 0) - (b.place_km ?? 0) || a.key.localeCompare(b.key));
   const top = Math.min(batchSize, 2); let n = 0;
   for (const s of valid) {
     const ring = ringOf(s.c.dimensions.goal.value) ?? 3;
-    if (ring <= 2 && n < top) { n++; s.decision = 'selected'; s.reason = `Selected #${n}: ${RING_LABEL[ring as 1 | 2]} (topic fit ${s.c.dimensions.goal.value}), score ${s.base}, direct channel with source`; s.reason_code = 'selected'; s.reason_params = { n, ring, goal: s.c.dimensions.goal.value, base: s.base }; }
+    if (ring <= 2 && n < top) { n++; s.decision = 'selected'; s.reason = `Selected #${n}: ${RING_LABEL[ring as 1 | 2]} (topic fit ${s.c.dimensions.goal.value}), score ${s.base}, direct channel with source`; s.reason_code = s.manual ? 'selected_manual' : 'selected'; s.reason_params = { n, ring, goal: s.c.dimensions.goal.value, base: s.base }; }
     else if (ring === 3) { s.decision = 'reserve'; s.reason = `Community connector (topic fit ${s.c.dimensions.goal.value}): useful for introductions, never recommended first`; s.reason_code = 'connector'; s.reason_params = { goal: s.c.dimensions.goal.value }; }
     else { s.decision = 'reserve'; s.reason = `Valid but outside the ${top}-slot cap (score ${s.base}); kept in reserve`; s.reason_code = 'cap'; s.reason_params = { top, base: s.base }; }
   }

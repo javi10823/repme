@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
+import { ringOf } from '@/lib/affinity';
 import { ChevronLeft, ChevronRight, RefreshCw, Search, Undo2 } from 'lucide-react';
 import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
@@ -44,6 +45,10 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   const wasRunning = useRef(running);
   useEffect(() => { if (wasRunning.current && !running) onMeChange?.(); wasRunning.current = running; }, [running, onMeChange]);
   const pending = items.filter(o => o.decision === 'pending_contact').length;
+  // Honest explanation when a finished search recommends nobody: distinguish "nobody good" from "good people but no contact" and from a thin search.
+  const zeroState: 'pending' | 'poor' | 'none' | null = !run || running || run.status !== 'completed' || recs.length > 0 ? null
+    : items.some(o => o.decision === 'pending_contact' && (ringOf(o.dimensions?.goal?.value) ?? 9) <= 2) ? 'pending'
+    : items.length === 0 || run.sources.length < 10 ? 'poor' : 'none';
 
   const skip = async (o: OpportunityView, action: 'skip' | 'undo_skip') => {
     const r = await api.updateOpportunity({ id: o.id, action, expected_version: o.draft_version });
@@ -88,6 +93,13 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
           <div className="mt-4">
             <p className="text-[15px] font-semibold">{t('opps.summary.ev', { count: dash.metrics.evaluated })} · {t('opps.summary.sel', { count: dash.metrics.selected })}{pending ? t('opps.summary.pend', { count: pending }) : ''}{t('opps.summary.approved', { count: dash.metrics.approved })}</p>
             <p className="text-[12px] text-ink2">{t('opps.run.last')} · {new Date(run.started_at).toLocaleString(locale === 'es' ? 'es' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })} · {run.status === 'completed' ? t('opps.run.completed') : run.status === 'partial' ? t('opps.run.partial') : run.status === 'failed' ? t('opps.run.failed', { code: run.error_code ?? t('opps.run.error') }) : t('opps.run.running')} · {t('opps.run.sources', { count: run.sources.length })}{scenario === 'demo' ? ` · ${t('opps.run.fictitious')}` : ''}</p>
+            {zeroState && (
+              <div role="status" className="mt-3 rounded-2xl border border-line bg-white p-4">
+                <h3 className="text-[15px] font-bold">{t(`opps.zero.${zeroState}.title`)}</h3>
+                <p className="mt-1 text-[14px] text-ink2">{t(`opps.zero.${zeroState}.body`, { city: profile.city })}</p>
+                <p className="mt-2 text-[13px] text-ink2">{t('opps.zero.tips')}</p>
+              </div>
+            )}
             {run.status !== 'completed' && run.status !== 'running' && <p className="mt-2 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('opps.run.incomplete', { code: run.error_code ? ` (${run.error_code})` : '' })}</p>}
           </div>
           <div className="mt-4 lg:hidden">

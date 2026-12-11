@@ -98,9 +98,15 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const { data: dnc } = await admin().from('repme_opportunities').select('identity_key').eq('user_id', uid).eq('status', 'do_not_contact');
     const blocked = new Set((dnc ?? []).map(r => r.identity_key as string));
 
-    // Every search should surface NEW people: exclude everyone already evaluated in earlier runs.
-    const { data: prev } = await admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(40);
-    const prior = [...new Set((prev ?? []).map(r => String(r.full_name)))].slice(0, 30);
+    // Every search should surface NEW people: exclude everyone already shown (selected/reserve) plus people evaluated and discarded or left pending in the last 7 days.
+    // A rejection caused only by the identity gate is not excluded: that gate used to misfire on good candidates.
+    const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+    const [{ data: prev }, { data: recent }] = await Promise.all([
+      admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(40),
+      admin().from('repme_opportunities').select('full_name,decision,reason_params').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
+    ]);
+    const seenRecent = (recent ?? []).filter(r => !(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')).map(r => String(r.full_name));
+    const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 30), ...seenRecent.slice(0, 20)])].slice(0, 45);
     const normN = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, '').trim();
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     const elapsed = () => Date.now() - runStart;
@@ -120,6 +126,15 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       rank(items, batch);
     };
     const nSel = () => items.filter(x => x.decision === 'selected').length;
+    /** Recommended people who have a published email/WhatsApp (not just a public profile). */
+    const nReal = () => items.filter(x => x.decision === 'selected' && !x.manual).length;
+    /** Last resort, only when nothing is recommendable: the closest near-miss (one threshold missed by <=5 points) is shown, clearly labelled. */
+    const bestEffort = () => {
+      if (nSel() > 0) return;
+      const nm = items.filter(x => x.near_miss && x.decision === 'rejected')
+        .sort((a, b) => (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base)[0];
+      if (nm) { nm.decision = 'selected'; nm.reason = `Medium affinity (best effort): ${nm.reason}`; nm.reason_code = 'best_effort'; nm.reason_params = { ...(nm.reason_params ?? {}), base: nm.base }; }
+    };
 
     const timings: { label: string; research_ms: number; eval_ms: number; at_ms: number }[] = [];
     const log = (p: Pass) => { timings.push({ label: p.label, research_ms: p.tResearchMs, eval_ms: p.tEvalMs, at_ms: elapsed() }); console.log(`[run ${runId.slice(0, 8)}] ${p.label} research=${p.tResearchMs}ms eval=${p.tEvalMs}ms done@${elapsed()}ms`); };
@@ -139,10 +154,10 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       excerpt = ok[0].value.research; ok.forEach(r => take(r.value, false)); merge();
 
       // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
-      if (nSel() === 0 && elapsed() < 45_000 && !deadline.aborted) {
+      if (nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
         await stage('research');
         const names = [...prior, ...items.map(x => x.c.full_name)];
-        const urls = items.filter(x => x.decision === 'pending_contact' && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
+        const urls = items.filter(x => (x.decision === 'pending_contact' || x.manual) && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
           .map(x => x.catMap.get(x.c.profile_source_id as string)?.url).filter((u): u is string => !!u).slice(0, 3);
         const jobs: Promise<[Pass, boolean]>[] = [analyze(profile, [], deadline, false, stage, blocked, names, 3).then(p => [p, false] as [Pass, boolean])];
         if (urls.length) jobs.push(analyze(profile, urls, deadline, true, stage, blocked, prior, 1).then(p => [p, true] as [Pass, boolean]));
@@ -150,6 +165,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         merge();
       }
     }
+    bestEffort();
     console.log(`[run ${runId.slice(0, 8)}] total=${elapsed()}ms people=${items.length} selected=${nSel()}`);
 
     const uniqCat = [...new Map(catalogs.map(c => [c.url ?? c.id, c])).values()];

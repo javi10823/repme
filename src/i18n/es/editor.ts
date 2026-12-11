@@ -12,6 +12,8 @@ export const editor = {
   "editor.channel.recommended": "Canal recomendado por RepMe · {channel}: ",
   "editor.channel.email": "Correo",
   "editor.channel.whatsapp": "WhatsApp",
+  "editor.channel.profileBadge": "Contacto manual",
+  "editor.channel.profileHint": "No encontramos un email público. Copia el mensaje y envíalo tú desde su perfil (por ejemplo, un mensaje de LinkedIn). RepMe no envía nada por ti en este caso.",
   "editor.origin.title": "De dónde viene este mensaje",
   "editor.origin.none": "Este borrador no tiene ningún dato inicial con fuente vinculado.",
   "editor.origin.strengths": "Tus fortalezas usadas: ",

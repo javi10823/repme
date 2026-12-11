@@ -12,6 +12,8 @@ export const editor: Record<keyof typeof es, string> = {
   "editor.channel.recommended": "Channel recommended by RepMe · {channel}: ",
   "editor.channel.email": "Email",
   "editor.channel.whatsapp": "WhatsApp",
+  "editor.channel.profileBadge": "Manual contact",
+  "editor.channel.profileHint": "We found no public email. Copy the message and send it yourself from their profile (for example, a LinkedIn message). RepMe sends nothing for you in this case.",
   "editor.origin.title": "Where this outreach comes from",
   "editor.origin.none": "No sourced opening fact is linked to this draft.",
   "editor.origin.strengths": "Your strengths used: ",

@@ -1,7 +1,7 @@
 'use client';
 import { decisionReason, gateReason } from '@/i18n/reasons';
 import { useT } from '@/i18n';
-import { ArrowRight, Mail, MessageCircle, FileSearch, ShieldAlert } from 'lucide-react';
+import { ArrowRight, Link2, Mail, MessageCircle, FileSearch, ShieldAlert } from 'lucide-react';
 import type { OpportunityView, ProfileView } from '@/types/ui';
 import { Avatar, Btn, Card, Chip, youSrc } from './ui';
 import { channelLabel, placeLabel, ringLabel, firstName } from './util';
@@ -61,7 +61,7 @@ export function Hero({ o, you, first, sources, onReview, onSkip, onResearch, can
       <div className="mt-2 flex flex-wrap gap-2">
         {ringLabel(t, o) && <Chip tone={ringLabel(t, o)!.ring === 1 ? 'mint' : 'amber'}>{ringLabel(t, o)!.text}</Chip>}
         {placeLabel(t, o, you.city) && <Chip tone="gray">{placeLabel(t, o, you.city)}</Chip>}
-        <Chip tone="mint">{ch?.kind === 'whatsapp' ? <MessageCircle size={13} /> : <Mail size={13} />} {ch ? t('opps.hero.contact', { channel: channelLabel(t, o) }) : t('opps.hero.noChannel')}</Chip>
+        <Chip tone="mint">{ch?.kind === 'whatsapp' ? <MessageCircle size={13} /> : ch?.kind === 'profile' ? <Link2 size={13} /> : <Mail size={13} />} {ch ? t(ch.kind === 'profile' ? 'opps.hero.contactProfile' : 'opps.hero.contact', { channel: channelLabel(t, o) }) : t('opps.hero.noChannel')}</Chip>
         {o.source_mode === 'fixture' && <Chip tone="amber">{t('opps.hero.fictional')}</Chip>}
       </div>
       {hook && (

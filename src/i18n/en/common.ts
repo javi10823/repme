@@ -32,6 +32,7 @@ export const common: Record<keyof typeof es, string> = {
   "channel.email": "Email",
   "channel.whatsapp": "WhatsApp",
   "channel.none": "No direct channel",
+  "channel.profile": "Public profile",
   "ring.1": "Close match",
   "ring.2": "Adjacent",
   "ring.3": "Community connector",

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Mail, MessageCircle, Send } from 'lucide-react';
+import { Check, Copy, Link2, Mail, MessageCircle, Send } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { confetti } from './util';
@@ -96,12 +96,13 @@ export function Editor({ o, api, scenario, google, onUpdated, onClose }: {
       {ch && (
         <div className="mt-4 rounded-2xl border border-tintline bg-tint p-3 text-[14px]">
           <div className="flex flex-wrap items-center gap-2">
-            {ch.kind === 'email' ? <Mail size={15} /> : <MessageCircle size={15} />}
+            {ch.kind === 'email' ? <Mail size={15} /> : ch.kind === 'profile' ? <Link2 size={15} /> : <MessageCircle size={15} />}
             <span>{t('editor.channel.to', { name: firstName(o.full_name) })}</span><span className="font-semibold break-all">{ch.value}</span>
-            <Chip tone="blue">{t('editor.channel.foundOnWeb')}</Chip>
+            <Chip tone="blue">{t(ch.kind === 'profile' ? 'editor.channel.profileBadge' : 'editor.channel.foundOnWeb')}</Chip>
           </div>
           <p className="mt-1 text-[12px] text-ink2">{ch.attribution}{ch.source_url && <> · <a className="text-prov underline" href={ch.source_url} target="_blank" rel="noopener noreferrer">{t('editor.channel.source')}</a></>}{o.source_mode === 'fixture' && t('editor.channel.demoData')}</p>
-          {o.strategy?.channel_reason && <p className="mt-1 text-[13px]"><span className="font-semibold text-primary">{t('editor.channel.recommended', { channel: email ? t('editor.channel.email') : t('editor.channel.whatsapp') })}</span>{o.strategy.channel_reason}</p>}
+          {ch.kind === 'profile' && <p className="mt-1 text-[13px] text-ink2">{t('editor.channel.profileHint')}</p>}
+          {ch.kind !== 'profile' && o.strategy?.channel_reason && <p className="mt-1 text-[13px]"><span className="font-semibold text-primary">{t('editor.channel.recommended', { channel: email ? t('editor.channel.email') : t('editor.channel.whatsapp') })}</span>{o.strategy.channel_reason}</p>}
         </div>
       )}
 

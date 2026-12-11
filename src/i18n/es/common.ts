@@ -32,6 +32,7 @@ export const common = {
   "channel.email": "Email",
   "channel.whatsapp": "WhatsApp",
   "channel.none": "Sin canal directo",
+  "channel.profile": "Perfil público",
   "ring.1": "Muy afín",
   "ring.2": "Cercana",
   "ring.3": "Conector de comunidad",
