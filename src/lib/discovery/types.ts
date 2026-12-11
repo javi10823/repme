@@ -19,5 +19,5 @@ export type DiscoveryQuery = {
 };
 /** Small key/value cache (7-day TTL in production: repme_geo_cache). */
 export type Cache = { get<T>(key: string): Promise<T | null>; set(key: string, v: unknown): Promise<void> };
-export type SourceStats = { id: string; requests: number; leads: number; after_prefilter: number; ms: number; error: string | null; truncated: boolean };
-export type DiscoverySource = { id: string; discover(q: DiscoveryQuery, io: { json: JsonFetcher; signal?: AbortSignal; budgetMs: number; maxRequests: number; cache?: Cache }): Promise<{ leads: Lead[]; requests: number; error?: string | null; truncated?: boolean }> };
+export type SourceStats = { id: string; requests: number; leads: number; after_prefilter: number; ms: number; error: string | null; truncated: boolean; meta?: Record<string, number> };
+export type DiscoverySource = { id: string; discover(q: DiscoveryQuery, io: { json: JsonFetcher; signal?: AbortSignal; budgetMs: number; maxRequests: number; cache?: Cache }): Promise<{ leads: Lead[]; requests: number; error?: string | null; truncated?: boolean; meta?: Record<string, number> }> };

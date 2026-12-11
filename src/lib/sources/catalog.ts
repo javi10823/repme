@@ -20,7 +20,7 @@ export const SOURCES: SourceDef[] = [
   { id: 'signals', kind: 'enrichment', paid: false, base: 'active', terms: 'GitHub, Wikidata, GDELT and OpenStreetMap public APIs; strict name matching' },
   { id: 'geonames', kind: 'geo', paid: false, env: 'GEONAMES_USERNAME', base: 'active', terms: 'GeoNames free web service; cached 30 days' },
   { id: 'github', kind: 'discovery', paid: false, env: 'GITHUB_TOKEN', base: 'active', follows: 'discovery_mode', terms: 'GitHub AUP: its data is never used to send unsolicited email; the contact comes from the person\'s own site' },
-  { id: 'news_local', kind: 'discovery', paid: false, base: 'planned', terms: 'Public feeds and articles of local media, robots.txt respected' },
+  { id: 'news_local', kind: 'discovery', paid: false, base: 'active', follows: 'discovery_mode', terms: 'Public feeds and articles of local media, robots.txt respected' },
   { id: 'directories', kind: 'discovery', paid: false, base: 'planned', terms: 'Public institutional directories, reviewed site by site' },
   { id: 'overpass', kind: 'discovery', paid: false, base: 'active', follows: 'discovery_mode', terms: 'OpenStreetMap Overpass, ODbL attribution' },
   { id: 'wikidata', kind: 'discovery', paid: false, base: 'planned', terms: 'Wikidata Query Service, CC0' },

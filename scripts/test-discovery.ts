@@ -6,6 +6,7 @@ import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
 import { pickUrls } from '../src/lib/page-reader';
 import { orgsFromOverpass, extractTeam, looksLikePersonName } from '../src/lib/discovery/team';
 import { orgTeamSource } from '../src/lib/discovery/orgs';
+import { parseNews, selectItems, blocksAI, leadsFromNews, newsSource, outletsFor } from '../src/lib/discovery/news';
 import type { JsonFetcher } from '../src/lib/discovery/types';
 
 let passed = 0;
@@ -67,6 +68,34 @@ await test('orgTeamSource: reads a team page of each org, turns people into lead
   await run(); assert.equal(calls.length, 1); // second run: organizations come from the cache
   const none = await orgTeamSource(page).discover({ ...q, excludeNames: new Set(), excludeKeys: new Set() }, { json, budgetMs: 1000, maxRequests: 5 }); assert.deepEqual(none.leads, []);
   const down = await orgTeamSource(page).discover({ ...q, center: { lat: 1, lon: 1 }, excludeNames: new Set(), excludeKeys: new Set() }, { json: async () => null, budgetMs: 1000, maxRequests: 5 }); assert.equal(down.error, 'overpass_unavailable');
+});
+await test('news: parses RSS, Atom and news-sitemaps; drops items without date or https link', () => {
+  const rss = '<rss><channel><item><title><![CDATA[Fundó Acme en Rosario]]></title><link>https://x.example/a</link><description>Ana Pérez lidera agentes de IA</description><pubDate>Mon, 01 Dec 2026 10:00:00 GMT</pubDate></item><item><title>Sin fecha</title><link>https://x.example/b</link></item><item><title>http</title><link>http://x.example/c</link><pubDate>Mon, 01 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>';
+  const atom = '<feed><entry><title>Otro</title><link href="https://x.example/d"/><updated>2026-11-30T10:00:00Z</updated><summary>s</summary></entry></feed>';
+  const sm = '<urlset><url><loc>https://x.example/e</loc><news:news><news:publication_date>2026-12-02</news:publication_date><news:title>Mapa</news:title></news:news></url></urlset>';
+  assert.deepEqual(parseNews(rss, 'X').map(i => i.url), ['https://x.example/a']); assert.equal(parseNews(atom, 'X')[0].date, '2026-11-30'); assert.equal(parseNews(sm, 'X')[0].title, 'Mapa');
+});
+await test('news: select by topic and age; robots that block AI bots exclude the outlet; outlets by city', () => {
+  const now = Date.parse('2026-12-11'); const mk = (title: string, date: string) => ({ url: 'https://x.example/' + title.length, title, summary: '', date, outlet: 'X' });
+  const sel = selectItems([mk('Startup de inteligencia artificial', '2026-12-01'), mk('Fútbol', '2026-12-02'), mk('Agentes de IA viejo', '2026-01-01'), mk('Automatización en pymes', '2026-11-20')], ['ai', 'automation'], now);
+  assert.equal(sel.length, 2); assert.equal(sel[0].title, 'Startup de inteligencia artificial');
+  assert.ok(blocksAI('User-agent: GPTBot\nDisallow: /')); assert.ok(!blocksAI('User-agent: *\nAllow: /')); assert.ok(!blocksAI(null)); assert.ok(!blocksAI(''));
+  assert.ok(outletsFor('Rosario').some(o => o.id === 'lacapital')); assert.equal(outletsFor('Atlantis').length, 0);
+});
+await test('news: a name is kept only if it appears literally in the item; the contact never comes from the outlet', () => {
+  const items = [{ url: 'https://lacapital.com.ar/n', title: 'Ana Pérez fundó Acme Labs', summary: 'Escribile a ana@acme.example o al +54 341 555 1234', date: '2026-12-01', outlet: 'La Capital' }];
+  const leads = leadsFromNews(items, [{ index: 0, full_name: 'Ana Pérez', organization: 'Acme Labs', role: 'fundadora', claim: 'Fundó Acme Labs' }, { index: 0, full_name: 'Beto Gómez', organization: null, role: null, claim: 'inventado' }, { index: 5, full_name: 'Ana Pérez', organization: null, role: null, claim: 'x' }], 'Rosario');
+  assert.equal(leads.length, 1); assert.equal(leads[0].evidence[0].kind, 'professional_hook'); assert.equal(leads[0].org, 'Acme Labs');
+  assert.ok(!JSON.stringify(leads).includes('ana@acme') && !JSON.stringify(leads).includes('555'));
+});
+await test('newsSource: skips outlets that block AI bots, shadow mode (no extractor) spends nothing, extractor result becomes leads', async () => {
+  const feed = '<rss><channel>' + Array.from({ length: 3 }, (_, i) => `<item><title>Startup de IA ${i}: Ana Pérez</title><link>https://www.lacapital.com.ar/n${i}</link><description>d</description><pubDate>${new Date(Date.now() - 86400000).toUTCString()}</pubDate></item>`).join('') + '</channel></rss>';
+  const mkText = (robots: string) => async (u: string) => (u.endsWith('/robots.txt') ? robots : feed);
+  const qq = { ...q, city: 'Rosario', topics: ['ai'], now: Date.now(), excludeNames: new Set<string>(), excludeKeys: new Set<string>() }; const io = { json: async () => null, budgetMs: 5000, maxRequests: 20 };
+  const shadow = await newsSource({ text: mkText('User-agent: *\nAllow: /') }).discover(qq, io); assert.deepEqual(shadow.leads, []); assert.ok((shadow.meta?.selected ?? 0) >= 1);
+  const blocked = await newsSource({ text: mkText('User-agent: GPTBot\nDisallow: /') }).discover(qq, io); assert.equal(blocked.meta?.selected, 0); assert.ok((blocked.meta?.ai_blocked ?? 0) >= 1);
+  const on = await newsSource({ text: mkText(''), extract: async () => [{ index: 0, full_name: 'Ana Pérez', organization: null, role: null, claim: 'lidera una startup de IA' }] }).discover(qq, io);
+  assert.equal(on.leads.length, 1); assert.equal(on.leads[0].source, 'news_local');
 });
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);

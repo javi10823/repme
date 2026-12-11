@@ -229,7 +229,7 @@ async function robotsFor(url: URL, cache: Map<string, string | null>, base: Requ
   return txt;
 }
 
-async function fetchRaw(raw: string, o: SafeFetchOpts, accept: 'html' | 'text'): Promise<FetchResult> {
+async function fetchRaw(raw: string, o: SafeFetchOpts, accept: 'html' | 'text' | 'xml'): Promise<FetchResult> {
   const base = { resolver: o.resolver ?? systemResolver, transport: o.transport ?? httpsTransport };
   // A ref'd timer (AbortSignal.timeout is unref'd and would not keep a stalled read alive until it fires).
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? PAGE_TIMEOUT_MS);
@@ -237,9 +237,9 @@ async function fetchRaw(raw: string, o: SafeFetchOpts, accept: 'html' | 'text'):
   try { return await fetchHops(raw, o, accept, base, signal); } finally { clearTimeout(timer); }
 }
 
-async function fetchHops(raw: string, o: SafeFetchOpts, accept: 'html' | 'text', base: Required<Pick<SafeFetchOpts, 'resolver' | 'transport'>>, signal: AbortSignal): Promise<FetchResult> {
+async function fetchHops(raw: string, o: SafeFetchOpts, accept: 'html' | 'text' | 'xml', base: Required<Pick<SafeFetchOpts, 'resolver' | 'transport'>>, signal: AbortSignal): Promise<FetchResult> {
   const headers = {
-    'user-agent': userAgent(), accept: accept === 'html' ? 'text/html,application/xhtml+xml;q=0.9' : 'text/plain',
+    'user-agent': userAgent(), accept: accept === 'html' ? 'text/html,application/xhtml+xml;q=0.9' : accept === 'xml' ? 'application/rss+xml,application/atom+xml,application/xml;q=0.9,text/xml;q=0.9' : 'text/plain',
     'accept-encoding': 'gzip, deflate, br', 'accept-language': 'es,en;q=0.8',
   };
   let next: string = raw;
@@ -265,7 +265,7 @@ async function fetchHops(raw: string, o: SafeFetchOpts, accept: 'html' | 'text',
       if (st === 401 || st === 403 || st === 429 || (st === 503 && header(res.headers, 'cf-mitigated'))) return { ok: false, reason: 'blocked', status: st };
       if (st < 200 || st >= 300) return { ok: false, reason: 'status', status: st };
       const ct = header(res.headers, 'content-type').toLowerCase();
-      const okType = accept === 'html' ? /^(text\/html|application\/xhtml\+xml)\b/.test(ct) : /^text\/plain\b/.test(ct) || ct === '';
+      const okType = accept === 'html' ? /^(text\/html|application\/xhtml\+xml)\b/.test(ct) : accept === 'xml' ? /xml/.test(ct) || /^text\/plain\b/.test(ct) || ct === '' : /^text\/plain\b/.test(ct) || ct === '';
       if (!okType) return { ok: false, reason: 'content_type', status: st };
       const { buf, truncated } = await readCapped(decodeStream(res.body, header(res.headers, 'content-encoding')), o.maxBytes ?? MAX_BYTES);
       const html = toText(buf, ct);
@@ -284,6 +284,16 @@ async function fetchHops(raw: string, o: SafeFetchOpts, accept: 'html' | 'text',
 /** GET one public HTML page with every SSRF and politeness rule above. Never throws. */
 export function safeFetch(url: string, opts: SafeFetchOpts = {}): Promise<FetchResult> {
   return fetchRaw(url, opts, 'html').catch((): FetchResult => ({ ok: false, reason: 'network' }));
+}
+
+/** A syndication feed or news-sitemap (RSS, Atom, XML) as text: same SSRF guard, robots.txt and size limits as pages. */
+export function safeFetchXml(url: string, opts: SafeFetchOpts = {}): Promise<FetchResult> {
+  return fetchRaw(url, opts, 'xml').catch((): FetchResult => ({ ok: false, reason: 'network' }));
+}
+
+/** A plain-text file (robots.txt). robots itself is not consulted for it. */
+export function safeFetchText(url: string, opts: SafeFetchOpts = {}): Promise<FetchResult> {
+  return fetchRaw(url, { ...opts, robots: false, timeoutMs: opts.timeoutMs ?? 3_000 }, 'text').catch((): FetchResult => ({ ok: false, reason: 'network' }));
 }
 
 /** A fetcher bound to one search: shared robots cache, optional injected I/O. */

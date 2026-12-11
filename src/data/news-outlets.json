@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "checked_at": "2026-12-11",
+  "note": "Only outlets whose robots.txt does not block AI bots and whose feed or news-sitemap was fetched and fresh on checked_at (docs/PLAN-DESCUBRIMIENTO.md K.2.1). Level 1: only title, summary, link and date from the feed are used; the article is never opened. A change here is a commit with a new checked_at.",
+  "outlets": [
+    { "id": "lacapital", "name": "La Capital", "host": "lacapital.com.ar", "feeds": ["https://www.lacapital.com.ar/rss/home.xml"], "cities": ["rosario"], "country": "AR" },
+    { "id": "elciudadano", "name": "El Ciudadano", "host": "elciudadanoweb.com", "feeds": ["https://www.elciudadanoweb.com/feed/"], "cities": ["rosario"], "country": "AR" },
+    { "id": "polorosario", "name": "Polo Tecnológico Rosario", "host": "polotecnologico.net", "feeds": ["https://polotecnologico.net/feed/"], "cities": ["rosario"], "country": "AR" },
+    { "id": "perfilcordoba", "name": "Perfil Córdoba", "host": "perfil.com", "feeds": ["https://www.perfil.com/feed/cordoba"], "cities": ["cordoba"], "country": "AR" },
+    { "id": "cordobacluster", "name": "Córdoba Technology Cluster", "host": "cordobacluster.com", "feeds": ["https://cordobacluster.com/feed/"], "cities": ["cordoba"], "country": "AR" },
+    { "id": "losandes", "name": "Los Andes", "host": "losandes.com.ar", "sitemaps": ["https://www.losandes.com.ar/sitemap-news.xml"], "cities": ["mendoza"], "country": "AR" },
+    { "id": "iprofesional", "name": "iProfesional", "host": "iprofesional.com", "feeds": ["https://www.iprofesional.com/rss/home"], "cities": ["buenos aires", "ciudad autonoma de buenos aires"], "country": "AR" },
+    { "id": "cronista", "name": "El Cronista", "host": "cronista.com", "feeds": ["https://www.cronista.com/files/rss/news.xml"], "cities": ["buenos aires", "ciudad autonoma de buenos aires"], "country": "AR" },
+    { "id": "ladiaria", "name": "la diaria", "host": "ladiaria.com.uy", "feeds": ["https://ladiaria.com.uy/feeds/articulos/"], "cities": ["montevideo"], "country": "UY" },
+    { "id": "elobservador", "name": "El Observador", "host": "elobservador.com.uy", "feeds": ["https://www.elobservador.com.uy/rss/pages/home.xml"], "cities": ["montevideo"], "country": "UY" },
+    { "id": "larepublica", "name": "La República", "host": "larepublica.co", "feeds": ["https://www.larepublica.co/rss/"], "cities": ["bogota"], "country": "CO" }
+  ]
+}
