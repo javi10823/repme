@@ -13,7 +13,8 @@ import { GENERIC_MAILBOX, siteKey, type ObservedPoint } from './contact-points';
 import type { FetchResult } from './safe-fetch';
 
 export type Fetcher = (url: string, signal?: AbortSignal) => Promise<FetchResult>;
-export type ReadTarget = { key: string; name: string; profileUrl: string | null; urls: string[] };
+/** `declared`: sites the person themself links from their own public profile (e.g. the GitHub "blog" field). They count as the person's own site even when the domain does not carry their name. */
+export type ReadTarget = { key: string; name: string; profileUrl: string | null; urls: string[]; declared?: string[] };
 export type ReadStats = { people: number; pages: number; ok: number; blocked: number; failed: number; found: number; ms: number; truncated_budget: boolean };
 export type ReadOpts = { budgetMs?: number; maxPages?: number; perPerson?: number; concurrency?: number; signal?: AbortSignal; now?: () => number };
 
@@ -65,14 +66,15 @@ export function pickUrls(t: ReadTarget, perPerson = 3): { url: string; own: bool
   const ownSite = isOwnSite(t.name, t.profileUrl);
   const ownKey = ownSite ? siteKey(hostOf(t.profileUrl!)!) : null;
   const profileKey = t.profileUrl ? hostOf(t.profileUrl) : null;
+  const declaredKeys = new Set((t.declared ?? []).map(d => { const h = hostOf(d); return h ? siteKey(h) : ''; }).filter(Boolean));
   const seen = new Set<string>(); const scored: { url: string; own: boolean; s: number }[] = [];
-  for (const raw of [t.profileUrl, ...t.urls]) {
+  for (const raw of [t.profileUrl, ...(t.declared ?? []), ...t.urls]) {
     if (!raw) continue;
     let u: URL; try { u = new URL(raw); } catch { continue; }
     if (u.protocol !== 'https:' || never(u.hostname) || DOC_EXT.test(u.pathname)) continue;
     u.hash = '';
     const url = u.toString(); if (seen.has(url)) continue; seen.add(url);
-    const own = !!ownKey && siteKey(u.hostname) === ownKey;
+    const own = (!!ownKey && siteKey(u.hostname) === ownKey) || declaredKeys.has(siteKey(u.hostname));
     const isProfile = !!t.profileUrl && url === new URL(t.profileUrl).toString().replace(/#.*$/, '');
     const s = own ? (u.pathname.length <= 4 ? 0 : CONTACTISH.test(u.pathname) ? 1 : 2) : CONTACTISH.test(u.pathname) ? 3 : isProfile && profileKey ? 4 : -1;
     if (s < 0) continue; // someone else's article/news page: emails there are not the person's

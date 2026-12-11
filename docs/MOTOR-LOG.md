@@ -47,3 +47,9 @@ Corrida: 0,313 USD (más cara: sat 0,5 con zona ya en E2 cayó en el anillo 3), 
 1. `local`: el modelo marcó `city_supported=false` aunque citó "ubicación declarada: Rosario". Arreglo: la ubicación ya la verificó el código (`cityIs`), así que una evidencia `location` que cita ese perfil cuenta como vínculo con la ciudad.
 2. `direct_channel`: el lector de páginas nunca llegó a su sitio propio (el modelo no lo citó como evidencia). Arreglo: el sitio del campo `blog` de la pista se pasa al lector de páginas, que sigue siendo la única fuente de contacto.
 Sin medir con corrida paga. Decisión: GitHub sigue en `shadow` hasta medir el efecto de los dos arreglos.
+
+### T2 · tercera corrida real con GitHub en `on` (Rosario): arreglo de la puerta `local` funcionó; el lector no llegaba al sitio propio
+Corrida: 0,302 USD, 6 candidatos, 4 viables, 1 seleccionada. **4 de los 6 vienen de GitHub** (antes 0 viables): 1 seleccionada (solo LinkedIn) y 3 en `pending_contact` con puntajes 80, 76 y 69, que pasaron todas las puertas y umbrales y solo fallaron `direct_channel`. Evaluar las semillas costó 0,011 USD.
+Causa del canal faltante: `page_reader` leyó 0 páginas. Para el lector, "sitio propio" exigía que el dominio llevara el nombre de la persona; el sitio del campo `blog` de GitHub (p. ej. el de su empresa) se descartaba como "página de otro".
+Arreglo: `ReadTarget.declared` (sitios que la propia persona enlaza desde su perfil público) cuentan como sitio propio. Prueba gratis con 4 pistas reales de Rosario: 2 tenían sitio, y el lector encontró email y WhatsApp de confianza alta en las dos (sin OpenAI, 1,5 s). Prueba unitaria en `test-discovery.ts` (11).
+Sin medir aún con corrida paga completa. Costo total sigue alto (≈0,30) porque Rosario ya está en la zona de provincia y cae en el anillo 3: pendiente decidir si con GitHub activo la ola 2 debe saltearse.

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { cityIs, githubSource, toLead, topicsOf } from '../src/lib/discovery/github';
 import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
+import { pickUrls } from '../src/lib/page-reader';
 import type { JsonFetcher } from '../src/lib/discovery/types';
 
 let passed = 0;
@@ -32,6 +33,11 @@ await test('toLead: rejects a handle-only name, another country, no location, ot
   assert.equal(toLead(user({ updated_at: '2022-01-01T00:00:00Z' }), [], q), null);
 });
 await test('toLead: a profile with nothing about the topic is not a lead', () => assert.equal(toLead(user({ bio: 'I like cooking' }), [{ ...repos[0], name: 'recipes', description: 'cooking', language: 'Go' }], q), null));
+await test('pickUrls: a site declared on the person\'s own profile is read as their own site, even if the domain has no name in it', () => {
+  const t = { key: 'k', name: 'Ana Pérez Gómez', profileUrl: 'https://github.com/anaperez', urls: ['https://github.com/anaperez'] };
+  assert.deepEqual(pickUrls(t).map(x => x.url), []);
+  const d = pickUrls({ ...t, declared: ['https://acmelabs.example/'] }); assert.equal(d.length, 1); assert.equal(d[0].own, true);
+});
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);
   for (const no of ['Villa del Rosario, Córdoba, Argentina', 'Rosario / Albuquerque, NM', 'Rosarito', 'Buenos Aires', 'Rosario, Colombia', '', 'Gran Rosario']) assert.ok(!cityIs(no, 'Rosario'), no);
