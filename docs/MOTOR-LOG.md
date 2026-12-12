@@ -413,3 +413,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · Apollo como complemento opcional (plan)
 - Decisión recomendada y registrada en `docs/PLAN-LEADS-MOTOR.md` como E4.4b: Apollo opcional, cuenta del propio usuario, nunca obligatorio ni pagado por RepMe. Conector de Apollo conectado en esta sesión para la validación; sin uso de créditos todavía.
+
+## 2026-12-12 · Plan de Norteamérica documentado aparte
+- Se leyó la especificación `devlabs_prospecting_agent_spec.md` del dueño y se creó `docs/PLAN-LEADS-NORTEAMERICA.md`: diferencias con Argentina/LATAM, lo reutilizable para el motor, choques con las reglas de RepMe, etapas N0–N4 y decisiones abiertas. Nada se construye ni se envía; el dueño pasará más material.
