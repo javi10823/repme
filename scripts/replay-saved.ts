@@ -21,6 +21,7 @@ const ini = (n: string) => n.split(/\s+/).slice(0, 3).map(w => w[0]?.toUpperCase
       const fails = [!near && !city ? 'ciudad' : '', !id ? 'identidad' : ''].filter(Boolean);
       for (const e of o.evidence ?? []) if (e.date) { dated++; if (isRunDate(e.date, day)) today++; }
       all++; if (fails.length) allFail++;
+      if (process.env.ALL && o.decision !== 'selected' && fails.length) console.log(`${r.id.slice(0, 6)} ${ini(o.full_name)} (${o.decision}) cae por: ${fails.join(', ')}`);
       if (o.decision === 'selected') { sel++; if (fails.length) { selFail++; console.log(`${r.id.slice(0, 6)} ${ini(o.full_name)} ${o.place ?? 'Rosario'} → cae por: ${fails.join(', ')}`); if (process.env.DEBUG) for (const e of ev.filter((x: any) => x.kind === 'identity')) console.log('   identidad:', String(e.claim).split(o.full_name).join('<N>').slice(0, 100), '|', String(e.url).split(/[?#]/)[0].slice(0, 70), '| org==nombre:', String(o.organization).toLowerCase() === o.full_name.toLowerCase()); } }
     }
   }
