@@ -69,3 +69,5 @@ Hipótesis principal del envío a spam: autenticación incompleta (sin DKIM prop
 - Nota: el DMARC viejo en la raíz (`devlabs.dev` TXT) sigue ahí; no cuenta y es inofensivo.
 
 **Envío `[PRUEBA-BANDEJA-06]` (2026-12-12, sin enlaces, tras activar DKIM/DMARC):** a la misma casilla Hotmail. Pendiente: carpeta donde cayó y cabeceras de `[PRUEBA-BANDEJA-05]` (Gmail) para confirmar DKIM con `d=devlabs.dev` y DMARC PASS. Si DKIM aún firmaba con gappssmtp.com, este envío no prueba la corrección.
+
+**Resultado `-05` y `-06` (2026-12-12):** cabeceras de `-05` en Gmail: SPF PASS, **DKIM PASS con `d=devlabs.dev` (alineado)**; DMARC figura FAIL pero sin línea `dmarc=` en Authentication-Results (probable caché negativa: el registro `_dmarc` se publicó minutos antes). `-06` (Hotmail, sin enlaces) **sigue en no deseado**. Enviado `-07` a Gmail para reconfirmar DMARC (el conector solo ve el buzón emisor; las cabeceras las pega el dueño). Lectura: la autenticación ya no es la causa principal en Outlook; queda reputación de dominio sin historial.
