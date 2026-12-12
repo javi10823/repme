@@ -71,3 +71,14 @@ Hipótesis principal del envío a spam: autenticación incompleta (sin DKIM prop
 **Envío `[PRUEBA-BANDEJA-06]` (2026-12-12, sin enlaces, tras activar DKIM/DMARC):** a la misma casilla Hotmail. Pendiente: carpeta donde cayó y cabeceras de `[PRUEBA-BANDEJA-05]` (Gmail) para confirmar DKIM con `d=devlabs.dev` y DMARC PASS. Si DKIM aún firmaba con gappssmtp.com, este envío no prueba la corrección.
 
 **Resultado `-05` y `-06` (2026-12-12):** cabeceras de `-05` en Gmail: SPF PASS, **DKIM PASS con `d=devlabs.dev` (alineado)**; DMARC figura FAIL pero sin línea `dmarc=` en Authentication-Results (probable caché negativa: el registro `_dmarc` se publicó minutos antes). `-06` (Hotmail, sin enlaces) **sigue en no deseado**. Enviado `-07` a Gmail para reconfirmar DMARC (el conector solo ve el buzón emisor; las cabeceras las pega el dueño). Lectura: la autenticación ya no es la causa principal en Outlook; queda reputación de dominio sin historial.
+
+## Paso 3 · reglas fijadas ANTES del primer envío (2026-12-12; acordadas con el dueño y revisadas por Opus)
+**Duración:** ~3 semanas: días 1–3 tanda 1 (6 envíos); días 4–14 a 3–5 por día hábil si no hay quejas ni rebotes altos (meta 50–60 envíos); días 15–21 solo esperar respuestas; decisión el día 21. Chequeo intermedio el día 10 (~30 envíos).
+**Grupos (se registra el grupo de cada envío; se compara recién con ≥ 20 por grupo):**
+- **Caliente:** señal fechada ≤ 90 días + decisor con nombre en fuente pública + correo propio de esa persona.
+- **Tibio:** decisor con nombre + correo propio, sin señal reciente.
+- **Genérico:** decisor con nombre pero solo casilla genérica (info@, ventas@); el mensaje nombra al decisor y pide que se lo reenvíen.
+**Mensaje:** texto plano, sin enlaces, una propuesta concreta, línea de baja; un único seguimiento en el mismo hilo a los 5–7 días con algo nuevo. Solo Argentina; sin WhatsApp. Cada mensaje lo aprueba el dueño antes de enviarse; se envía desde javier@devlabs.dev.
+**Se anota por envío:** grupo, tipo y antigüedad de la señal, proveedor del destinatario (Google/Microsoft/otro), minutos de investigación, rebote, respuesta (positiva/neutra/negativa) y reunión. Personas solo con iniciales.
+**Corte:** cualquier queja, o > 5 % de rebotes → pausa. 50 envíos y 0 positivas → el problema es oferta o segmento, no el motor. ≥ 2 positivas → se construye un E4 mínimo que copie el flujo manual que funcionó. 1 positiva → una semana más. Chequeo del día 10: con ≥ 2 positivas se puede empezar a diseñar sin esperar.
+**Sobre el "entrenamiento por usuario" dentro de RepMe (Opus):** no construir hasta ≥ 2 respuestas positivas; dejar previsto registrar juicio del usuario, ediciones al borrador y resultado de cada envío. Lo que se aprende de respuestas se agrega entre usuarios; lo que se calibra por usuario son preferencias.
