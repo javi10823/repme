@@ -64,7 +64,18 @@ export function orgHostOk(org: string | null, hostname: string): boolean {
   if (!org) return false;
   const h = hostname.toLowerCase().replace(/^(www|m)\./, ''); if (never(h)) return false;
   const toks = nameTokens(org).filter(t => t.length >= 4 && !ORG_GENERIC.has(t));
-  return toks.length > 0 && carriesName(h.split('.')[0] ?? '', toks);
+  return toks.length > 0 && carriesName(h.split('.').slice(0, -1).join(' '), toks);
+}
+
+/** Home pages (origin) of the organization found among the URLs the search returned: the host must carry the organization's name. Max 2, deduplicated. */
+export function orgHomesOf(org: string | null, urls: (string | null | undefined)[]): string[] {
+  const out = new Set<string>();
+  for (const raw of urls) {
+    if (!raw) continue; let u: URL; try { u = new URL(raw); } catch { continue; }
+    if (u.protocol === 'https:' && orgHostOk(org, u.hostname)) out.add(`${u.origin}/`);
+    if (out.size >= 2) break;
+  }
+  return [...out];
 }
 
 /**
