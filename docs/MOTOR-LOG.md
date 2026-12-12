@@ -336,3 +336,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 ## 2026-12-12 · el listado ya no oculta las otras ciudades
 - Error mío: el inventario del dashboard solo mostraba las personas abiertas de la MISMA ciudad que la última búsqueda; al buscar en Miami, las de Rosario (73 abiertas en la base) desaparecían de la pantalla (siguían guardadas). Ahora se muestran las de todas las ciudades (hasta 10 por ciudad, máx. 40, después de las de la última corrida) y la pantalla Oportunidades tiene chips para filtrar por ciudad (Todas · Rosario · Miami…).
 - Mensajes de error de la ubicación actual más claros según la causa (permiso, servicios de ubicación del equipo, tiempo agotado).
+
+## 2026-12-12 · ubicación actual bloqueada por nuestras propias cabeceras
+- Causa del error "El navegador bloqueó la ubicación" aun con el permiso del sitio activado en Chrome: `Permissions-Policy: geolocation=()` en next.config.mjs. Ahora `geolocation=(self)` (solo la propia página; cámara, micrófono, pagos y USB siguen bloqueados).
