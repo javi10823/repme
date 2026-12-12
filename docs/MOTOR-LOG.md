@@ -398,3 +398,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · validación paso 2: el envío sin enlaces también fue a spam en Outlook
 - Descartado el enlace como causa. Sin DKIM ni DMARC detectables en el dominio de envío. Prioridad: autenticar el dominio antes de cualquier envío frío. Detalle en `docs/VALIDACION-LEADS.md`.
+
+## 2026-12-12 · cabeceras confirman: DKIM sin alinear y DMARC en FAIL en el dominio de envío
+- SPF PASS; DKIM firmado con gappssmtp.com (no devlabs.dev); DMARC FAIL. Corrección aditiva propuesta, pendiente de OK del dueño y de su inicio de sesión de admin. Detalle en `docs/VALIDACION-LEADS.md`.
