@@ -80,6 +80,11 @@ export const searchPlaceOf = (p: { city?: unknown; search_city?: unknown; geo?: 
 
 /** km from the user's home city to the search city (0 when they are the same place or unknown). */
 export const homeKmOf = (p: object) => Number(((p as { geo?: { home_km?: number } | null }).geo)?.home_km) || 0;
+/** Beyond this distance from where the user lives an in-person coffee is not realistic: the message proposes a short video call instead. */
+export const COFFEE_MAX_KM = 15;
+/** Distance that matters for ONE person: the search city is away from home, or the person's town is far from the search centre (the larger of the two; an upper bound is enough). */
+export const personKm = (p: object, placeKm?: number | null) => Math.max(homeKmOf(p), Number(placeKm) || 0);
+export const isRemoteFor = (p: object, placeKm?: number | null) => personKm(p, placeKm) > COFFEE_MAX_KM;
 
 const CC_NAMES: Record<string, string[]> = {
   AR: ['argentina', 'republica argentina', 'arg'], US: ['usa', 'united states', 'estados unidos', 'eeuu', 'us'], UY: ['uruguay'], CL: ['chile'], MX: ['mexico'], CO: ['colombia'], PE: ['peru'], BR: ['brasil', 'brazil'],

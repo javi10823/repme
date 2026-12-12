@@ -1,5 +1,5 @@
 import 'server-only';
-import { homeKmOf, searchCityOf, searchPlaceOf } from './geo-steps';
+import { isRemoteFor, searchCityOf, searchPlaceOf } from './geo-steps';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { AI } from './ai';
@@ -29,7 +29,7 @@ Canal del mensaje: ${channel}${limit ? ` (máx. ${limit} caracteres en total)` :
 Usá SOLO los hechos de "persona.hechos_citados" y del perfil del usuario; no inventes nada. El servidor agrega la despedida y la firma.${s.key === 'complementary_expertise' ? `
 ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explorar cómo complementarse o trabajar en equipo (qué pone cada uno), en tono de colegas. Prohibido ofrecer servicios, precios, cotizaciones o propuestas comerciales; no la trates como cliente ni como proveedor.` : ''}`;
   const input = JSON.stringify({
-    usuario: { nombre: profile.display_name, bio: String(profile.bio ?? '').slice(0, 600), titular: pi.headline ?? null, objetivo: profile.goal, ciudad: searchCityOf(profile as never), ...(homeKmOf(profile as never) > 100 ? { modalidad: 'videollamada de 30 minutos (la persona está lejos: no propongas café presencial; asunto "¿Una videollamada sobre <tema>?")' } : {}) },
+    usuario: { nombre: profile.display_name, bio: String(profile.bio ?? '').slice(0, 600), titular: pi.headline ?? null, objetivo: profile.goal, ciudad: searchCityOf(profile as never), ...(isRemoteFor(profile as never, o.place_km) ? { modalidad: 'videollamada de 30 minutos (la persona queda a más de 15 km: un café presencial no es realista; no propongas café; asunto "¿Una videollamada sobre <tema>?" / "Video call about <topic>?")' } : {}) },
     persona: { nombre: o.full_name, cargo: o.role, organizacion: o.organization, afinidad: s.key === 'complementary_expertise' ? 'complementaria' : 'mismo_campo', por_que_encaja: s.why_this_person ?? null, angulo_de_apertura: s.opening_angle ?? null, hechos_citados: evid.slice(0, 4).map(e => e.claim), hecho_de_apertura: opening.claim },
   });
   const r = await callAI({ kind: 'adapt', userId: profile.user_id, runId: o.run_id ?? null, label: 'promote' }, {

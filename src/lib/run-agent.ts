@@ -36,7 +36,7 @@ import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
 import { reopens, runDiscovery, toSeeds, type SourceStats } from './discovery';
 import { discoveryJson } from './discovery/fetch';
-import { ZONE_TOKEN, goalHash, neutralizeGoal, homeKmOf, regionOf, searchCityOf, searchPlaceOf, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
+import { ZONE_TOKEN, goalHash, neutralizeGoal, homeKmOf, isRemoteFor, regionOf, searchCityOf, searchPlaceOf, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -72,8 +72,8 @@ function buildCatalog(resp: any): Source[] {
 type Pass = { funnel?: { sources: number; returned: number; dropped_name: number; dropped_identity: number; kept: number }; catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number; tResearchMs: number; tEvalMs: number; label: string };
 
 /** The search city is far from where the user lives (>100 km): an in-person coffee is unrealistic, so the message proposes a short video call. */
-const virtualNote = (p: object) => homeKmOf(p) > 100
-  ? `MODALIDAD: el usuario vive a ${homeKmOf(p)} km de esa ciudad. NO propongas un café presencial: proponé una videollamada de 30 minutos. En emails el asunto es "¿Una videollamada sobre <tema concreto>?" (inglés: "Video call about <topic>?"); en el cuerpo, "una videollamada de 30 minutos". No menciones la ciudad del usuario.\n`
+const virtualNote = (p: object) => isRemoteFor(p)
+  ? `MODALIDAD: el usuario vive a ${homeKmOf(p)} km de esa ciudad (más de 15 km: un café presencial no es realista). NO propongas un café presencial: proponé una videollamada de 30 minutos. En emails el asunto es "¿Una videollamada sobre <tema concreto>?" (inglés: "Video call about <topic>?"); en el cuerpo, "una videollamada de 30 minutos". No menciones la ciudad del usuario.\n`
   : '';
 const msgStyleOf = (profile: Profile) => messageStyle(searchPlaceOf(profile), (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en');
 const signatureOf = (profile: Profile) => signatureFor(profile as never);
@@ -397,7 +397,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const need = items.filter(x => x.decision === 'selected' && (!x.c.body || x.c.body === DRAFT_PENDING));
       await Promise.all(need.map(async x => {
         try {
-          const d = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: uid } as never, { full_name: x.c.full_name, organization: x.c.organization, role: x.c.role, strategy: x.c.strategy, evidence: x.c.evidence, run_id: runId }, x.channels[0]?.kind ?? null);
+          const d = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: uid } as never, { full_name: x.c.full_name, organization: x.c.organization, role: x.c.role, strategy: x.c.strategy, evidence: x.c.evidence, run_id: runId, place_km: (x as { place_km?: number | null }).place_km ?? null }, x.channels[0]?.kind ?? null);
           if (d) x.draft = d;
         } catch { /* the panel offers "write the message" if it is still missing */ }
       }));

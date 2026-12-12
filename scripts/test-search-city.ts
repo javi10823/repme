@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { goalHash, homeKmOf, neutralizeGoal, regionOf, searchCityOf, searchPlaceOf, startStep, type GeoRecord } from '../src/lib/geo-steps';
+import { goalHash, homeKmOf, isRemoteFor, neutralizeGoal, regionOf, searchCityOf, searchPlaceOf, startStep, type GeoRecord } from '../src/lib/geo-steps';
 import { messageStyle } from '../src/lib/style';
 import { braveLang } from '../src/lib/discovery/brave';
 import { cityIs } from '../src/lib/discovery/github';
@@ -35,4 +35,7 @@ assert.equal(startStep([rec('Rosario', 0, 0), rec('Rosario', 0, 0), rec('Rosario
 assert.equal(startStep([rec('Rosario', 0, 0), rec('Rosario', 0, 0), rec('Rosario', 0, 0)], 'Rosario', 'ia'), 1);
 // virtual modality threshold input
 assert.equal(homeKmOf({ geo: { home_km: 7100 } }), 7100); assert.equal(homeKmOf({ geo: null }), 0); assert.equal(homeKmOf({}), 0);
+// coffee only within ~15 km of where the user lives; farther (other city, or a far town) = video call
+assert.equal(isRemoteFor({ geo: null }, null), false); assert.equal(isRemoteFor({ geo: null }, 10), false); assert.equal(isRemoteFor({ geo: null }, 20), true);
+assert.equal(isRemoteFor({ geo: { home_km: 6850 } }, 5), true); assert.equal(isRemoteFor({ geo: { home_km: 12 } }, 3), false); assert.equal(isRemoteFor({ geo: { home_km: 12 } }, 16), true);
 console.log('test-search-city ok');
