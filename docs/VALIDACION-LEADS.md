@@ -67,3 +67,5 @@ Hipótesis principal del envío a spam: autenticación incompleta (sin DKIM prop
 - En Google Admin → Gmail → Autenticar correo: DKIM **activado** para `devlabs.dev` (estado "Autenticando el correo electrónico con DKIM").
 - Pendiente: confirmar con un mensaje nuevo que DKIM sale con `d=devlabs.dev` y DMARC en PASS (cabeceras `[PRUEBA-BANDEJA-05]` en Gmail) y repetir la prueba a Outlook. Si hay que revertir: borrar los dos registros nuevos y detener la autenticación en Google Admin.
 - Nota: el DMARC viejo en la raíz (`devlabs.dev` TXT) sigue ahí; no cuenta y es inofensivo.
+
+**Envío `[PRUEBA-BANDEJA-06]` (2026-12-12, sin enlaces, tras activar DKIM/DMARC):** a la misma casilla Hotmail. Pendiente: carpeta donde cayó y cabeceras de `[PRUEBA-BANDEJA-05]` (Gmail) para confirmar DKIM con `d=devlabs.dev` y DMARC PASS. Si DKIM aún firmaba con gappssmtp.com, este envío no prueba la corrección.
