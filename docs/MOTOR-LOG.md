@@ -383,3 +383,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · revisión adversarial del plan de leads (Opus + OpenAI)
 - Ambos recomiendan frenar desde E2 hasta una validación barata: 0 respuestas de 23 contactos, el 20 % de correos aptos vino de Apollo, frenos de reputación sin señales visibles, lo legal condiciona estructuras previas, UI antes del motor. Opus además verificó (y yo confirmé en el código) que la ruta de envío no consulta ZeroBounce y que `email_verify` es una clave global. Detalle en `docs/audit/OPUS-ADVERSARIAL-LEADS.md` y `docs/audit/OPENAI-ADVERSARIAL-LEADS.md`. Costo de la parte OpenAI ≈ 0,03–0,05 USD (no medido). Decisión pendiente del dueño.
+
+## 2026-12-12 · el dueño aprueba validar primero (E2 en pausa)
+- Guía de validación manual en `docs/VALIDACION-LEADS.md` (3 pasos, cortes y criterio de abandono). Apollo queda fuera hasta medir el paso 1.
