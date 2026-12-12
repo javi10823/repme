@@ -304,9 +304,3 @@ test('org home page: read only when the host carries the organization name; arti
   assert.deepEqual(r.map(x => x.url), ['https://www.magicbrain.com.ar/']);
   assert.deepEqual(pickUrls({ key: 'k', name: 'Martina Zeta', profileUrl: 'https://www.linkedin.com/in/martina-zeta', urls }), []); // without org: unchanged behavior
 });
-import { orgHomesOf } from '../src/lib/page-reader';
-test('orgHomesOf: origin of search-result URLs whose host carries the organization name; max 2, no duplicates', () => {
-  const r = orgHomesOf('Magic Brain', ['https://www.magicbrain.com.ar/equipo/ana', 'https://www.magicbrain.com.ar/blog', 'https://www.diario.com.ar/nota', null, 'http://magicbrain.com/x', 'https://app.magicbrain.io/']);
-  assert.deepEqual(r, ['https://www.magicbrain.com.ar/', 'https://app.magicbrain.io/']);
-  assert.deepEqual(orgHomesOf(null, ['https://www.magicbrain.com.ar/']), []);
-});

@@ -11,7 +11,7 @@ import { decide, identityKey, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
-import { orgHomesOf, readPages, type ReadTarget } from './page-reader';
+import { readPages, type ReadTarget } from './page-reader';
 import { collectSignals, httpJson, type Signal } from './signals';
 import { safePhotoUrl } from './page-extract';
 import { isMissingColumn } from './contact-refresh';
@@ -252,7 +252,6 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const urlsOf = (x: Item) => [
       ...x.c.evidence.map(e => x.catMap.get(e.source_id)?.url),
       homes.get(x.key),
-      ...orgHomesOf(x.c.organization, [...x.catMap.values()].map(s => s.url)), // the search results already hold the organization's site even when the model did not cite it
       ...x.channels.filter(ch => ch.kind === 'website' || ch.kind === 'contact_form' || ch.kind === 'other' || ch.kind === 'profile').flatMap(ch => [ch.url, ch.source_url]),
     ].filter((u): u is string => !!u);
     const enrichFromPages = async () => {
