@@ -239,3 +239,6 @@ Alcance del daño en la base: 51 de 86 recomendadas abiertas con borrador están
 
 ## 2026-12-12 · borradores en inglés regenerados en español (con permiso del dueño)
 `scripts/regen-drafts.ts` (uso único, no entra en `npm test`): reescribió con `draftForOpportunity` los 50 borradores abiertos en inglés (candidatas sin editar, aprobar ni enviar). 50 regenerados, 0 fallidos; costo ≈0,05–0,15 USD (llamadas `adapt/promote`). Ya no hay borradores abiertos en inglés para destinatarios de Rosario.
+
+## 2026-12-12 · inventario ordenado por cercanía
+El inventario de recomendadas de búsquedas anteriores (misma ciudad) se ordena ahora por franja de distancia (≤30 km o sin distancia primero, luego cada 30 km), después canal directo (email/WhatsApp) y puntaje. Evita ofrecer primero a gente a 200 km para un café. "No me interesa" ya existe: saltar o "no es buena recomendación" marca la fila `skipped` y sale del inventario; "no contactar" la excluye para siempre.

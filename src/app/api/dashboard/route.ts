@@ -40,9 +40,11 @@ export const GET = handle(async (req: Request) => {
     const ids = (prevRuns ?? []).filter(r => target && city(r.profile_snapshot) === target).map(r => r.id);
     if (ids.length) {
       const { data } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).in('run_id', ids).eq('decision', 'selected').eq('status', 'candidate').eq('skipped', false).order('final_score', { ascending: false }).limit(80);
+      // Nearby first: in-person coffee is only realistic close by (≤30 km = band 0; farther or unknown after, nearest first within the band).
+      const band = (o: any) => o.place_km == null || o.place_km <= 30 ? 0 : 1 + Math.min(9, Math.floor(o.place_km / 30));
       const direct = (o: any) => (o.contact_channels ?? []).some((c: any) => c.kind === 'email' || c.kind === 'whatsapp') ? 0 : 1;
       earlier = (data ?? []).filter(o => { const k = normName(o.full_name); if (shown.has(k)) return false; shown.add(k); return true; })
-        .sort((a, c) => direct(a) - direct(c) || c.final_score - a.final_score).slice(0, 10).map(o => ({ ...o, from_earlier_run: true }));
+        .sort((a, c) => band(a) - band(c) || direct(a) - direct(c) || c.final_score - a.final_score).slice(0, 10).map(o => ({ ...o, from_earlier_run: true }));
     }
   }
   opps = [...opps, ...earlier];
