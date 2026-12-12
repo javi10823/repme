@@ -401,3 +401,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · cabeceras confirman: DKIM sin alinear y DMARC en FAIL en el dominio de envío
 - SPF PASS; DKIM firmado con gappssmtp.com (no devlabs.dev); DMARC FAIL. Corrección aditiva propuesta, pendiente de OK del dueño y de su inicio de sesión de admin. Detalle en `docs/VALIDACION-LEADS.md`.
+
+## 2026-12-12 · DKIM y DMARC del dominio de envío corregidos (DNS en Netlify)
+- 2 registros TXT agregados (DKIM `google._domainkey` y `_dmarc` p=none) y DKIM activado en Google Admin; verificado por DNS público. Falta reprobar entregabilidad (Gmail y Outlook). Detalle en `docs/VALIDACION-LEADS.md`.
