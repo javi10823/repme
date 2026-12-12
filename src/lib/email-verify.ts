@@ -60,7 +60,7 @@ export async function verifyMailbox(email: string, deps: { fetcher?: Fetcher; ke
     if (s?.monthly_cap_usd != null && (spend.get('email_verify') ?? 0) >= s.monthly_cap_usd) { log('warn', 'run', 'SOURCE_CAP_REACHED', 'Source email_verify reached its monthly cap', { source: 'email_verify' }); return skip; }
     const res = await (deps.fetcher ?? zbFetch)(`https://api.zerobounce.net/v2/validate?api_key=${encodeURIComponent(key)}&email=${encodeURIComponent(email)}&ip_address=`);
     const st = String(res?.status ?? '').toLowerCase().replace('catch_all', 'catch-all') as MailboxStatus;
-    if (!res || !ZB_STATUSES.includes(st)) return skip;
+    if (!res || !ZB_STATUSES.includes(st)) { log('warn', 'run', 'EMAIL_VERIFY_UNAVAILABLE', 'ZeroBounce gave no usable answer (bad key, no credits, or blocked): the address was kept unverified', { source: 'email_verify' }); return skip; }
     await db.from('repme_email_checks').upsert({ email_hash: hash, domain: email.split('@')[1]?.toLowerCase() ?? '', status: st, sub_status: res.sub_status ?? null, checked_at: new Date().toISOString() });
     return { status: st, cached: false, billed: true, mode };
   } catch { return skip; }

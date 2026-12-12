@@ -352,3 +352,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · se levanta la prohibición del V2; plan del modo Lead generation
 - El dueño habilitó el V2 (CLAUDE.md actualizado). Plan en `docs/PLAN-LEADS.md` (Opus, solo lectura): modo separado `business`, rúbrica propia, señales gratuitas fechadas, solo email `valid`, buzón propio con topes más conservadores, supresión global y pie/baja obligatorios, solo AR y EE. UU. al inicio. Primer paso: prueba de referencia de Networking. Lo legal queda "a confirmar".
+
+## 2026-12-12 · ZeroBounce: aviso cuando no responde
+- `verifyMailbox` ahora deja `EMAIL_VERIFY_UNAVAILABLE` (warn) cuando el servicio no da una respuesta usable (clave mala, sin créditos o bloqueo); antes fallaba en silencio. La clave de `.env.local` tiene 31 caracteres y no tiene el formato que yo suponía (32 hex; sin verificar en la documentación). Consultas a `getcredits` desde la red del dueño y desde el sandbox devuelven 403 de Cloudflare (1020) antes de mirar la clave: no concluyente. Pendiente: una búsqueda real desde producción (con permiso del dueño) para ver si aparece el aviso o hay verificaciones.
