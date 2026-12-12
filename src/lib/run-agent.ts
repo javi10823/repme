@@ -87,7 +87,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   else try {
     research = await callAI({ kind: 'research', userId: profile.user_id, runId, label }, {
       model: AI.model, instructions: wide ? researchPromptWide(area, ((profile as any).run_language as Locale) ?? 'es') : researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es'), input,
-      reasoning: { effort: 'low' }, tools: [webSearchTool(ring, enrich, provided.length > 0)], tool_choice: 'required',
+      reasoning: { effort: 'low' }, tools: [webSearchTool(ring, enrich, provided.length > 0)], tool_choice: 'required', // 'none' was tried 2026-12-12 and reverted: it halves the web searches (docs/MOTOR-LOG.md)
       max_tool_calls: wide ? AI.wideWebCalls : maxWebCallsFor(ring, enrich), include: ['web_search_call.action.sources'], store: false,
       max_output_tokens: wide ? AI.wideResearchMaxTokens : AI.researchMaxTokens,
     }, { signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.researchTimeoutMs)]) });
