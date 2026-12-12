@@ -130,8 +130,8 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   // Mobile: the person (or the "not recommended" list) is a full screen; lock the page behind it.
   useEffect(() => {
     if (!mobileOpen || !window.matchMedia('(max-width: 1023.98px)').matches) return;
-    const o = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = o; };
+    const o = document.body.style.overflow, h = document.documentElement.style.overflow; document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = o; document.documentElement.style.overflow = h; };
   }, [mobileOpen]);
 
   // ---------- notices ----------

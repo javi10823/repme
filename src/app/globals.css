@@ -24,7 +24,16 @@
   color-scheme: dark;
 }
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
-body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+body { background: var(--color-bg); color: var(--color-ink); font-family: var(--font-sans); overflow-x: clip; overscroll-behavior-x: none; touch-action: manipulation; }
+img, svg, video { max-width: 100%; }
+/* Mobile app feel: 16px fields stop iOS from zooming (and shifting the page) on focus; no text-selection on controls. */
+@media (max-width: 1023.98px) {
+  input, textarea, select { font-size: 16px; }
+  button, [role="tab"], summary { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+/* Long fields grow with their text instead of showing a second inner scrollbar. */
+textarea.rm-grow { field-sizing: content; max-height: 70dvh; }
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

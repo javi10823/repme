@@ -177,15 +177,16 @@ export default function App() {
 
       <div className="min-w-0 flex-1">
         {!live && session !== undefined && <div className="bg-warnbg px-4 py-2 text-center text-[12px] font-semibold text-warn">{t('shell.preview')}</div>}
-        <div className="sticky top-0 z-30 flex items-center justify-between bg-side px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white lg:hidden">
-          <div className="flex items-center gap-2 font-bold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint text-onmint">R</span> RepMe</div>
-          <LangSwitch className="ml-auto mr-2" />
+        <div className="sticky top-0 z-30 flex items-center gap-2 bg-side px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white lg:hidden">
+          <div className="flex min-w-0 items-center gap-2 font-bold"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-mint text-onmint">R</span> <span className="truncate">RepMe</span></div>
+          <LangSwitch className="ml-auto shrink-0" />
+          {live && me?.is_owner && <button onClick={() => setScreen('admin')} aria-label={t('admin.nav')} aria-current={screen === 'admin'} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${screen === 'admin' ? 'bg-white/15' : ''}`}><ShieldCheck size={20} aria-hidden /></button>}
           <ThemeSwitch variant="icon" />
-          {live ? <button onClick={signOut} className="min-h-9 text-[13px] font-semibold text-mint">{t('shell.signOut')}</button> : <button onClick={() => setScreen('login')} className="min-h-9 text-[13px] font-semibold text-mint">{t('shell.signIn')}</button>}
+          {live ? <button onClick={signOut} aria-label={t('shell.signOut')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-mint"><LogOut size={20} aria-hidden /></button> : <button onClick={() => setScreen('login')} className="min-h-9 shrink-0 text-[13px] font-semibold text-mint">{t('shell.signIn')}</button>}
         </div>
-        <main className="mx-auto w-full max-w-[1180px] p-4 pb-36 sm:px-6 sm:pt-6 sm:pb-36 lg:pb-10">{content}</main>
-        <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={20} />{k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-onprimary">{oppCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span> {l}</button>)}
+        <main className="mx-auto w-full max-w-[1180px] p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:pb-10">{content}</main>
+        <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
+          {nav.filter(([k]) => k !== 'admin').map(([k, l, I]) => <button key={k} onClick={() => { setScreen(k); window.scrollTo({ top: 0 }); }} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[10.5px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={22} />{k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{oppCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span><span className="block max-w-full truncate">{l}</span></button>)}
         </nav>
       </div>
     </div>

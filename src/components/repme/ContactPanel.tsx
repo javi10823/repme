@@ -347,7 +347,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
             value={shown} rows={useNote ? 5 : 9} maxLength={useNote ? 300 : 2000} disabled={!!busy}
             aria-describedby={`cp-count-${o.id} cp-check-${o.id}`} aria-invalid={over || noteLinks || undefined}
             onChange={e => { if (useNote) { setNote(e.target.value); setNoteTouched(true); } else setBody(e.target.value); }}
-            className={`${fieldCls} p-3 leading-relaxed`}
+            className={`${fieldCls} rm-grow p-3 leading-relaxed`}
           />
         </label>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px]">
@@ -377,13 +377,13 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
       {toastEl}
 
       {/* Barra de acción: una sola primaria */}
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line bg-surface px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-        <button ref={primaryBtn} type="button" className={btnPrimary} onClick={primary} disabled={blocked} aria-busy={busy === 'primary'}>
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-1 gap-y-0 border-t border-line bg-surface px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 shadow-[0_-6px_16px_rgba(0,0,0,0.12)] sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+        <button ref={primaryBtn} type="button" className={`${btnPrimary} max-sm:flex-1`} onClick={primary} disabled={blocked} aria-busy={busy === 'primary'}>
           {busy === 'primary' ? <Spinner /> : action!.id === 'send_gmail' ? <Send size={16} aria-hidden /> : action!.copies ? <Copy size={16} aria-hidden /> : <ExternalLink size={16} aria-hidden />}
           {busy === 'primary' ? t('cp.act.working') : primaryLabel}
           {action!.external && <><span aria-hidden>↗</span><span className="sr-only"> {t('cp.newTab')}</span></>}
         </button>
-        {action!.id !== 'copy' && action!.id !== 'copy_phone' && <button type="button" onClick={copyOnly} disabled={blocked} className={textBtnCls}>{busy === 'copy' ? <Spinner /> : <Copy size={15} aria-hidden />} {t('cp.act.copy')}</button>}
+        {action!.id !== 'copy' && action!.id !== 'copy_phone' && <button type="button" onClick={copyOnly} disabled={blocked} className={textBtnCls}>{busy === 'copy' ? <Spinner /> : <Copy size={15} aria-hidden />} <span className="max-sm:sr-only">{t('cp.act.copy')}</span></button>}
         <button type="button" onClick={alreadySent} disabled={!!busy || blocked} className={textBtnCls}>{busy === 'sent' ? <Spinner /> : <Check size={15} aria-hidden />} {t('cp.sent.already')}</button>
         <button type="button" onClick={skip} disabled={!!busy} className={`${textBtnCls} text-ink2`}>{busy === 'skip' ? <Spinner /> : null} {t('cp.act.skip')}</button>
       </div>
