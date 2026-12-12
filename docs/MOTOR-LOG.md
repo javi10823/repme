@@ -371,3 +371,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · decisiones del dueño sobre el plan de Lead generation
 - (1) Lead = persona que decide + señal fechada; canales email, WhatsApp y LinkedIn (manuales los dos últimos, sin automatizar; solo con dato público citado; LinkedIn sigue sin usarse para descubrir ni raspar). (2) Solo AR y EE. UU. (3) Supresión compartida entre usuarios. (4) Sin revisión legal por ahora; se retoma antes del primer envío real (E6): riesgo asumido. Nada más se construye hasta que el dueño apruebe el plan completo.
+
+## 2026-12-12 · plan completo del motor de leads (borrador v1)
+- `docs/PLAN-LEADS-MOTOR.md`: diseño de Opus (leyó el código) + opinión de OpenAI (`docs/audit/OPENAI-MOTOR-LEADS.md`, ~0,03 USD vía `callAI`, texto cortado en la sección 6). Diferencias: expectativa de viables por corrida (Opus ≥ 3, OpenAI 1–3: se toma 1–3 hasta medir), licitaciones (OpenAI las pondera alto; fuera de V1). Prueba de GDELT del 2026-12-12 rechazada por el límite de 1 consulta cada 5 s. Pendiente: integrar los 3 MD de ChatGPT del dueño. No se construye nada hasta la aprobación del dueño.
