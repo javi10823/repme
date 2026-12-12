@@ -48,3 +48,15 @@ Suplentes: Scheper (Las Parejas), Nino Legal (Córdoba), Interio (Rosario), Muje
 | 5 | Muu | MF | Tibio | personal (válido) | Hostinger | sí | ninguno al enviar | — | — |
 | 6 | esubasta | MA | Tibio | personal (válido) | Google | sí | ninguno al enviar | — | — |
 Retenidas: #7 Luvirma y #8 Depocity (casilla de rol, `do_not_mail`). Seguimiento único: a los 5–7 días hábiles (~18–21/12) en el mismo hilo, con algo nuevo. Próxima revisión de rebotes y respuestas: 2026-12-13.
+
+## Verificación retroactiva con Apollo de la tanda 1 (2026-12-12)
+Se consultó `people_match` por email exacto (6 consultas, hasta 6 créditos; cuenta con ~2659 antes). Apollo **no devolvió el campo `email_status`** en esta respuesta, así que no certifica "verified": solo confirma que la dirección existe en su base y a quién pertenece.
+| # | Empresa | Persona en Apollo | Confianza | Cargo vigente |
+|---|---|---|---|---|
+| 1 | Tree Ingeniería | FF | alta | Director / cofundador |
+| 2 | Satellites on Fire | FRV | alta | Cofundador y CEO |
+| 3 | Tintte | GF | alta | CEO |
+| 4 | ChytaPay | sin apellido ni cargo | **baja** | no confirmado |
+| 5 | Muu | MF | alta | CEO |
+| 6 | Subastas Electrónicas | MA | alta | Owner (también socio de un estudio jurídico) |
+Conclusión: identidad y cargo confirmados en 5 de 6; ChytaPay queda sin confirmar. Para cumplir la regla del dueño (`email_status=verified`) en la tanda 2 hay que obtener ese campo (p. ej. búsqueda de personas o validación de Apollo) antes de enviar.
