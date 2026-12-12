@@ -43,3 +43,12 @@ Enviados desde la cuenta conectada (confirmada) 2 mensajes de prueba con empresa
 **Resultado paso 2 (reportado por el dueño, 2026-12-12):** los dos mensajes llegaron a **Principal** (Gmail externo y casilla del mismo dominio). Salvedad: es una muestra de 2, ambos destinatarios son cuentas del propio dueño que ya tienen historial con el remitente, y Gmail→Gmail es el camino más favorable; no demuestra que un mensaje frío a un desconocido llegue a bandeja. Pendiente: Outlook y Yahoo, y una prueba con un destinatario sin relación previa.
 
 **Paso 2, tercer envío (2026-12-12):** `[PRUEBA-BANDEJA-03]` a una casilla Hotmail/Outlook de una persona conocida del dueño (sin Yahoo disponible). Pendiente: carpeta donde cayó. El mensaje aclara que es una prueba ficticia.
+
+**Resultado `[PRUEBA-BANDEJA-03]` (2026-12-12): cayó en NO DESEADO en Hotmail/Outlook** (destinatario externo sin historial con el remitente). Es la prueba más parecida a un envío en frío real y falló.
+**Diagnóstico de autenticación del dominio de envío (DNS público, consultado por DoH):**
+- SPF: presente (`include:_spf.google.com ~all`), con `~all` (softfail).
+- **DMARC: mal ubicado.** El registro `v=DMARC1; p=none;` está en la raíz del dominio y no en `_dmarc.<dominio>`; la consulta a `_dmarc` devuelve NXDOMAIN. En la práctica el dominio no tiene DMARC.
+- **DKIM: no se ve el selector estándar `google._domainkey`** (NXDOMAIN). Puede haber otro selector, pero lo más probable es que DKIM del dominio no esté activado y Google firme con su dominio genérico (sin alineación).
+- MX: correcto (Google).
+Hipótesis principal del envío a spam: autenticación incompleta (sin DKIM propio alineado ni DMARC efectivo), más reputación nula del dominio como remitente frío en Microsoft. A confirmar con las cabeceras del mensaje recibido (Authentication-Results: spf/dkim/dmarc).
+**Acciones del dueño (DNS y Google Admin, no automatizables por RepMe):** activar DKIM del dominio en Google Admin (Gmail → Autenticar correo) y publicar el TXT generado; crear TXT en `_dmarc` con `v=DMARC1; p=none; rua=mailto:<buzón>`; luego repetir la prueba a Outlook y Gmail antes de cualquier paso 3. Hasta entonces **no se recomienda enviar en frío desde este dominio**.

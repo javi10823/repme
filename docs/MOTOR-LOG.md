@@ -392,3 +392,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · validación paso 2: 2 de 2 en Principal (muestra mínima, destinatarios propios)
 - Gmail externo y casilla del mismo dominio: Principal. No concluyente para envío en frío (historial previo con el remitente, n = 2). Pendiente Outlook/Yahoo y un destinatario sin relación previa.
+
+## 2026-12-12 · validación paso 2: Outlook → no deseado; DKIM y DMARC del dominio de envío sin configurar
+- Prueba a un destinatario Hotmail sin historial: no deseado. Diagnóstico por DNS público: DMARC en la raíz (no cuenta) y sin selector DKIM estándar. Confirma el riesgo de entregabilidad señalado por Opus y OpenAI. Paso 3 bloqueado hasta corregir y repetir la prueba. Detalle en `docs/VALIDACION-LEADS.md`.
