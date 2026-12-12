@@ -266,8 +266,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const budget = Math.min(PAGE_BUDGET_MS - pageMsUsed, AI.runDeadlineMs - elapsed() - PAGE_DEADLINE_MARGIN_MS);
       if (budget < 1_000 || pagesUsed >= PAGE_MAX || deadline.aborted) return;
       const prio: Record<string, number> = { selected: 0, pending_contact: 1, reserve: 2 };
-      const cands = items.filter(x => x.decision !== 'rejected' && !x.direct && !x.pagesRead && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
-        .sort((a, b) => prio[a.decision] - prio[b.decision] || b.base - a.base);
+      // Direct-channel people were never read, so none of them got a photo: recommended ones are read too (photo only; the budget serves people without a channel first).
+      const cands = items.filter(x => x.decision !== 'rejected' && (!x.direct || (x.decision === 'selected' && !x.photo)) && !x.pagesRead && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
+        .sort((a, b) => Number(!!a.direct) - Number(!!b.direct) || prio[a.decision] - prio[b.decision] || b.base - a.base);
       if (!cands.length) return;
       const targets: ReadTarget[] = cands.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x), ...(homes.get(x.key) ? { declared: [homes.get(x.key)!] } : {}) }));
       try {
