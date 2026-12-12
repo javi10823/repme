@@ -39,6 +39,7 @@ Estado: plan (2026-12-12), sin implementar. El dueño levantó la prohibición d
 - **Métricas separadas por modo**: filtrar `mode='networking'` explícitamente en `admin-usage.ts`, estadísticas de Home, `outcomes-report.ts` y la línea de base de calidad.
 - **Prueba de referencia** `scripts/test-mode-networking-golden.ts`: hashes de `researchPrompt`/`evalPromptFor`/`messageStylePrompt` y salida de `decide()` sobre `scripts/fixtures/ai-responses.ts`, tomados antes de tocar nada.
 - **UI**: selector de modo en el encabezado (escritorio y celular), onboarding y misión por modo, textos es/en.
+- **Bandejas separadas por modo (decisión del dueño en conversación, 2026-12-12)**: cada modo tiene su propia bandeja. El selector del encabezado cambia todo el espacio de trabajo (Inicio, Oportunidades, Mis contactos, contador de envíos) al modo elegido; cada fila ya guarda su `mode` (`repme_opportunities.mode`). Las personas de Networking y los leads no se mezclan en la misma lista por defecto, porque tienen otras métricas, otro buzón y topes, otro estilo de mensaje y otras obligaciones legales. En las pantallas donde convivan (por ejemplo «Mis contactos» con la opción «Todos los modos») cada persona lleva una etiqueta de modo («Networking» / «Lead»), igual que hoy la etiqueta de ciudad. Se implementa en E2.
 
 ## 6. Etapas (cada una desplegable)
 1. **E0**: este plan aprobado por el dueño.
