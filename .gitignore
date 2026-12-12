@@ -10,3 +10,4 @@ design-mockup/handoff_claude_code/*.zip
 md-specs
 design-mockup
 BUILD_STATUS.md
+supabase/.temp/

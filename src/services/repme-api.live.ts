@@ -1,7 +1,7 @@
 import { sb } from '@/lib/supabase-browser';
 import type { CvSuggestion } from '@/types/ui';
 import type { ActionResult, GoogleStatus, MeView, InviteView, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
-import type { AdminSettings, DailyView, LogsPage, LogsSummaryView, SummaryView, UserDetailView, UsersView } from '@/types/admin';
+import type { AdminSettings, AdminSourcesView, DailyView, LogsPage, LogsSummaryView, SummaryView, UserDetailView, UsersView } from '@/types/admin';
 import type { AdminExportFile, ProfileEditable, RepmeApi } from './repme-api';
 
 async function call<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<ActionResult<T>> {
@@ -97,6 +97,8 @@ export const liveApi: RepmeApi = {
   })}`),
   getAdminLogsSummary: () => call<LogsSummaryView>('/api/admin/logs/summary'),
   getAdminSettings: () => call<AdminSettings>('/api/admin/settings'),
+  getAdminSources: () => call<AdminSourcesView>('/api/admin/sources'),
+  saveAdminSource: (input) => call<AdminSourcesView>('/api/admin/sources', { method: 'POST', json: input }),
   saveAdminSettings: (input) => call<AdminSettings>('/api/admin/settings', { method: 'POST', json: input }),
   savePricing: (input) => call<AdminSettings>('/api/admin/pricing', { method: 'POST', json: input }),
   exportAdmin: (q) => download(`/api/admin/export${qs(q)}`),

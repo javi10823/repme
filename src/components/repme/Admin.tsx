@@ -5,16 +5,17 @@ import type { RepmeApi } from '@/services/repme-api';
 import { AdminUsage } from './AdminUsage';
 import { AdminLogs } from './AdminLogs';
 import { AdminControls } from './AdminControls';
+import { AdminSources } from './AdminSources';
 
-type Tab = 'usage' | 'logs' | 'controls';
-const TABS: Tab[] = ['usage', 'logs', 'controls'];
+type Tab = 'usage' | 'logs' | 'sources' | 'controls';
+const TABS: Tab[] = ['usage', 'logs', 'sources', 'controls'];
 
 /** Owner-only admin screen. Panels mount on first visit and stay mounted (hidden) so filters survive tab switches. */
 export function Admin({ api }: { api: RepmeApi }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('usage');
   const [seen, setSeen] = useState<Set<Tab>>(() => new Set<Tab>(['usage']));
-  const refs = useRef<Record<Tab, HTMLButtonElement | null>>({ usage: null, logs: null, controls: null });
+  const refs = useRef<Record<Tab, HTMLButtonElement | null>>({ usage: null, logs: null, sources: null, controls: null });
 
   const select = (k: Tab, focus = false) => {
     setTab(k); setSeen(s => (s.has(k) ? s : new Set(s).add(k)));
@@ -26,7 +27,7 @@ export function Admin({ api }: { api: RepmeApi }) {
       : e.key === 'Home' ? TABS[0] : e.key === 'End' ? TABS[TABS.length - 1] : null;
     if (next) { e.preventDefault(); select(next, true); }
   };
-  const label: Record<Tab, string> = { usage: t('admin.tab.usage'), logs: t('admin.tab.logs'), controls: t('admin.tab.controls') };
+  const label: Record<Tab, string> = { usage: t('admin.tab.usage'), logs: t('admin.tab.logs'), sources: t('admin.tab.sources'), controls: t('admin.tab.controls') };
 
   return (
     <div>
@@ -43,7 +44,7 @@ export function Admin({ api }: { api: RepmeApi }) {
       </div>
       {TABS.map(k => (
         <div key={k} id={`admin-panel-${k}`} role="tabpanel" aria-labelledby={`admin-tab-${k}`} hidden={tab !== k} tabIndex={0} className="mt-4 focus-visible:rounded-2xl">
-          {seen.has(k) && (k === 'usage' ? <AdminUsage api={api} /> : k === 'logs' ? <AdminLogs api={api} /> : <AdminControls api={api} />)}
+          {seen.has(k) && (k === 'usage' ? <AdminUsage api={api} /> : k === 'logs' ? <AdminLogs api={api} /> : k === 'sources' ? <AdminSources api={api} /> : <AdminControls api={api} />)}
         </div>
       ))}
     </div>

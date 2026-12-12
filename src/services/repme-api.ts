@@ -3,7 +3,7 @@ import type {
   ProfileView, OpportunityView, DashboardView, ReplyAnalysisView, ProfessionalIdentity, CvSuggestion, ContactChannel
 } from '@/types/ui';
 import type {
-  AdminSettings, DailyView, ExportFormat, ExportType, LogLevel, LogSource, LogsPage, LogsSummaryView, PricingInput,
+  AdminSettings, AdminSourcesView, SourceUpdate, DailyView, ExportFormat, ExportType, LogLevel, LogSource, LogsPage, LogsSummaryView, PricingInput,
   RangeKey, SettingsUpdate, SummaryView, UserDetailView, UsersView
 } from '@/types/admin';
 
@@ -88,6 +88,8 @@ export interface RepmeApi {
   getAdminLogs(params: AdminLogsQuery): Promise<ActionResult<LogsPage>>;
   getAdminLogsSummary(): Promise<ActionResult<LogsSummaryView>>;
   getAdminSettings(): Promise<ActionResult<AdminSettings>>;
+  getAdminSources(): Promise<ActionResult<AdminSourcesView>>;
+  saveAdminSource(input: SourceUpdate): Promise<ActionResult<AdminSourcesView>>;
   saveAdminSettings(input: SettingsUpdate): Promise<ActionResult<AdminSettings>>;
   /** Inserts a new confirmed price row effective now. */
   savePricing(input: PricingInput): Promise<ActionResult<AdminSettings>>;

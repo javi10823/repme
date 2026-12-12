@@ -25,6 +25,7 @@ import { orgTeamSource } from './discovery/orgs';
 import { newsSource } from './discovery/news';
 import { openAlexSource } from './discovery/openalex';
 import { braveSource } from './discovery/brave';
+import { bumpSourceStats, sourceAllowed } from './source-control';
 import { extractNewsPeople } from './discovery/news-extract';
 import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
@@ -202,7 +203,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         text: async (u, sg) => { const r = u.endsWith('/robots.txt') ? await safeFetchText(u, { signal: sg }) : await safeFetchXml(u, { signal: sg, robots: newsRobots }); return r.ok ? r.html : null; },
         extract: discMode === 'on' ? items => extractNewsPeople(items, { userId: profile.user_id, runId, goal: goalText, signal: deadline }) : undefined,
       });
-      if (topics.length) discP = runDiscovery([githubSource(), openAlexSource(), newsFeed, ...(discMode === 'on' && process.env.BRAVE_API_KEY ? [braveSource(pageAdapter)] : []), orgTeamSource(pageAdapter)], { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, reopen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
+      const allowed = new Map<string, boolean>(); for (const id of ['github', 'openalex', 'news_local', 'brave', 'overpass']) allowed.set(id, (await sourceAllowed(id)).ok); // Admin → Fuentes: off / monthly cap
+      const picked = [['github', githubSource()] as const, ['openalex', openAlexSource()] as const, ['news_local', newsFeed] as const, ...(discMode === 'on' && process.env.BRAVE_API_KEY && allowed.get('brave') ? [['brave', braveSource(pageAdapter)] as const] : []), ['overpass', orgTeamSource(pageAdapter)] as const].filter(([id]) => allowed.get(id) !== false).map(([, s]) => s);
+      if (topics.length) discP = runDiscovery(picked, { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, reopen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
     }
     const esc: { from: { sat: number; returned: number; dropped: number } | null } = { from: null };
     const w1: { sat: number | null; nv: number | null } = { sat: null, nv: null };
@@ -303,6 +306,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (discP) {
         const d = await discP;
         if (d) {
+          void bumpSourceStats(profile.user_id, d.stats as never);
           for (const st of d.stats) timings.push({ label: `disc:${st.id}`, research_ms: 0, eval_ms: 0, at_ms: elapsed(), disc: { ...st, mode: discMode, topics: undefined } } as never);
           console.log(`[run ${runId.slice(0, 8)}] discovery ${discMode} ${d.stats.map(st => `${st.id}: leads=${st.leads} kept=${st.after_prefilter} req=${st.requests} ${st.ms}ms${st.error ? ' err=' + st.error : ''}`).join('; ')}`);
           if (discMode === 'on' && d.leads.length && elapsed() < 55_000 && !deadline.aborted) {

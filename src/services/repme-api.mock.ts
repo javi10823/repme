@@ -17,7 +17,7 @@ export const mockApi: RepmeApi = {
   redeemInvite: async () => NOT_ENABLED, completeOnboarding: async () => NOT_ENABLED, exportAccount: async () => NOT_ENABLED, deleteAccount: async () => NOT_ENABLED,
   listInvites: async () => NOT_ENABLED, createInvite: async () => NOT_ENABLED,
   getAdminSummary: async () => NOT_ENABLED, getAdminDaily: async () => NOT_ENABLED, getAdminUsers: async () => NOT_ENABLED, getAdminUserDetail: async () => NOT_ENABLED,
-  getAdminLogs: async () => NOT_ENABLED, getAdminLogsSummary: async () => NOT_ENABLED, getAdminSettings: async () => NOT_ENABLED,
+  getAdminLogs: async () => NOT_ENABLED, getAdminLogsSummary: async () => NOT_ENABLED, getAdminSettings: async () => NOT_ENABLED, getAdminSources: async () => NOT_ENABLED, saveAdminSource: async () => NOT_ENABLED,
   saveAdminSettings: async () => NOT_ENABLED, savePricing: async () => NOT_ENABLED, exportAdmin: async () => NOT_ENABLED,
   getContacts: async () => ({ ok: true, data: { contacts: [], due_count: 0 } }), setStatus: async () => NOT_ENABLED, setNote: async () => NOT_ENABLED, doNotContact: async () => NOT_ENABLED, deleteOpportunity: async () => NOT_ENABLED,
   connectGoogle: async () => NOT_ENABLED, disconnectGoogle: async () => NOT_ENABLED, sendOpportunity: async () => NOT_ENABLED,

@@ -229,3 +229,15 @@ export interface PricingInput {
   web_search_per_1k: number;
   source_url?: string | null;
 }
+
+/** GET/POST /api/admin/sources (owner only). */
+export interface AdminSourcesView {
+  global_mode: 'off' | 'shadow' | 'on';
+  sources: {
+    id: string; paid: boolean; env: string | null; has_key: boolean; status: 'active' | 'shadow' | 'off' | 'planned' | 'needs_key';
+    owner_mode: 'off' | 'shadow' | 'testing' | 'on'; monthly_cap_usd: number | null; unit_usd: number | null;
+    month: { runs: number; requests: number; leads: number; kept: number; selected: number; cost_usd: number };
+    errors_7d: number; runs_7d: number;
+  }[];
+}
+export interface SourceUpdate { source_id: string; mode?: 'off' | 'shadow' | 'testing' | 'on'; monthly_cap_usd?: number | null }
