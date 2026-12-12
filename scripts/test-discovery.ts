@@ -6,6 +6,7 @@ import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
 import { pickUrls } from '../src/lib/page-reader';
 import { orgsFromOverpass, extractTeam, looksLikePersonName } from '../src/lib/discovery/team';
 import { orgTeamSource } from '../src/lib/discovery/orgs';
+import { openAlexSource, searchTerms, isResearchGoal, leadsFromWorks } from '../src/lib/discovery/openalex';
 import { parseNews, selectItems, blocksAI, leadsFromNews, newsSource, outletsFor } from '../src/lib/discovery/news';
 import type { JsonFetcher } from '../src/lib/discovery/types';
 
@@ -98,6 +99,28 @@ await test('newsSource: skips outlets that block AI bots, shadow mode (no extrac
   const blocked = await newsSource({ text: mkText('User-agent: GPTBot\nDisallow: /') }).discover(qq, io); assert.equal(blocked.meta?.selected, 0); assert.ok((blocked.meta?.ai_blocked ?? 0) >= 1);
   const on = await newsSource({ text: mkText(''), extract: async () => [{ index: 0, full_name: 'Ana Pérez', organization: null, role: null, claim: 'lidera una startup de IA' }] }).discover(qq, io);
   assert.equal(on.leads.length, 1); assert.equal(on.leads[0].source, 'news_local');
+});
+await test('openalex: research goals only, search terms in English, full names only, affiliation from structured data', () => {
+  assert.ok(isResearchGoal(['ai', 'agent'])); assert.ok(!isResearchGoal(['panaderia', 'ventas']));
+  assert.equal(searchTerms(['ai', 'machine learning', 'agent']), '"artificial intelligence" OR "machine learning" OR agent');
+  const insts = new Map([['I1', { id: 'I1', name: 'Universidad X', home: null }]]);
+  const w = [{ id: 'https://openalex.org/W1', title: 'Agentes de IA', publication_date: '2026-03-01', doi: 'https://doi.org/10.1/abc', authorships: [
+    { author: { id: 'https://openalex.org/A1', display_name: 'Ana Pérez' }, author_position: 'first', institutions: [{ id: 'https://openalex.org/I1' }] },
+    { author: { id: 'https://openalex.org/A2', display_name: 'J. Gómez' }, institutions: [{ id: 'https://openalex.org/I1' }] },
+    { author: { id: 'https://openalex.org/A3', display_name: 'Luis Ramos' }, institutions: [{ id: 'https://openalex.org/I999' }] },
+    { author: { id: 'https://openalex.org/A4', display_name: 'Eva Lima' }, institutions: [{ id: 'https://openalex.org/I1' }] }] }];
+  const l = leadsFromWorks(w, insts, 'Rosario', n => n === 'Eva Lima');
+  assert.deepEqual(l.map(x => x.name), ['Ana Pérez']); assert.equal(l[0].evidence[0].kind, 'location'); assert.equal(l[0].evidence[1].url, 'https://doi.org/10.1/abc'); assert.equal(l[0].homepage, null);
+});
+await test('openalex source: institutions cached, degrades without network, skips non-research goals', async () => {
+  const store = new Map<string, unknown>(); const cache = { get: async <T,>(k: string) => (store.get(k) as T) ?? null, set: async (k: string, v: unknown) => { store.set(k, v); } };
+  const urls: string[] = [];
+  const json: JsonFetcher = async u => { urls.push(u); return u.includes('/institutions') ? { results: [{ id: 'https://openalex.org/I1', display_name: 'Universidad X', homepage_url: null }] } : { results: [{ id: 'https://openalex.org/W1', title: 'T', publication_date: '2026-03-01', doi: null, authorships: [{ author: { id: 'https://openalex.org/A1', display_name: 'Ana Pérez' }, institutions: [{ id: 'https://openalex.org/I1' }] }] }] }; };
+  const qq = { ...q, center: { lat: 1, lon: 1, country: 'AR' }, topics: ['ai'], excludeNames: new Set<string>(), excludeKeys: new Set<string>() };
+  const r = await openAlexSource().discover(qq, { json, budgetMs: 5000, maxRequests: 10, cache }); assert.equal(r.leads.length, 1); assert.equal(r.requests, 2);
+  const r2 = await openAlexSource().discover(qq, { json, budgetMs: 5000, maxRequests: 10, cache }); assert.equal(r2.requests, 1); // institutions from cache
+  assert.equal((await openAlexSource().discover({ ...qq, topics: ['panaderia'] }, { json, budgetMs: 5000, maxRequests: 10 })).requests, 0);
+  assert.equal((await openAlexSource().discover(qq, { json: async () => null, budgetMs: 5000, maxRequests: 10 })).error, 'openalex_unavailable');
 });
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);

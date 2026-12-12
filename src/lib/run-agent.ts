@@ -23,6 +23,7 @@ import { isDevFixtures } from './dev-fixtures';
 import { cityCenter, expandArea, weeklyCache } from './geo';
 import { orgTeamSource } from './discovery/orgs';
 import { newsSource } from './discovery/news';
+import { openAlexSource } from './discovery/openalex';
 import { extractNewsPeople } from './discovery/news-extract';
 import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
@@ -192,7 +193,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         text: async (u, sg) => { const r = u.endsWith('/robots.txt') ? await safeFetchText(u, { signal: sg }) : await safeFetchXml(u, { signal: sg, robots: newsRobots }); return r.ok ? r.html : null; },
         extract: discMode === 'on' ? items => extractNewsPeople(items, { userId: profile.user_id, runId, goal: goalText, signal: deadline }) : undefined,
       });
-      if (topics.length) discP = runDiscovery([githubSource(), newsFeed, orgTeamSource(async (u, sg) => { const r = await pageFn(u, sg); return r.ok ? { ok: true as const, html: r.html, url: r.url } : { ok: false as const }; })], { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
+      if (topics.length) discP = runDiscovery([githubSource(), openAlexSource(), newsFeed, orgTeamSource(async (u, sg) => { const r = await pageFn(u, sg); return r.ok ? { ok: true as const, html: r.html, url: r.url } : { ok: false as const }; })], { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
     }
     const esc: { from: { sat: number; returned: number; dropped: number } | null } = { from: null };
     const w1: { sat: number | null; nv: number | null } = { sat: null, nv: null };

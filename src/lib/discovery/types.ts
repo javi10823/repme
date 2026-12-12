@@ -15,7 +15,7 @@ export type DiscoveryQuery = {
   excludeNames: Set<string>;    // normName of everyone already seen
   excludeKeys: Set<string>;     // identity keys already seen
   now: number;
-  center?: { lat: number; lon: number }; radiusKm?: number; // city centre (GeoNames) for map-based sources
+  center?: { lat: number; lon: number; country?: string }; radiusKm?: number; // city centre (GeoNames) for map-based sources
 };
 /** Small key/value cache (7-day TTL in production: repme_geo_cache). */
 export type Cache = { get<T>(key: string): Promise<T | null>; set(key: string, v: unknown): Promise<void> };

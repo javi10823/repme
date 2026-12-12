@@ -98,14 +98,14 @@ export async function expandArea(city: string, step: Step, base: ZoneArea | null
 }
 
 /** City centre (lat/lon) from GeoNames, cached 30 days with the other geocodes. null on any failure. */
-export async function cityCenter(city: string): Promise<{ lat: number; lon: number } | null> {
+export async function cityCenter(city: string): Promise<{ lat: number; lon: number; country: string } | null> {
   if (!city.trim()) return null;
   const c = await cached<{ id: number; name: string; admin1: string | null; adminCode1: string | null; country: string; lat: number; lon: number }>(`geocode2:${normPlace(city)}`, async () => {
     const j = await gn('searchJSON', { q: city, featureClass: 'P', maxRows: 1, orderby: 'relevance' });
     const g = j?.geonames?.[0]; if (!g) return null;
     return { id: g.geonameId, name: g.name, admin1: g.adminName1 ?? null, adminCode1: g.adminCode1 ?? null, country: g.countryCode ?? '', lat: Number(g.lat), lon: Number(g.lng) };
   });
-  return c && Number.isFinite(c.lat) && Number.isFinite(c.lon) ? { lat: c.lat, lon: c.lon } : null;
+  return c && Number.isFinite(c.lat) && Number.isFinite(c.lon) ? { lat: c.lat, lon: c.lon, country: c.country } : null;
 }
 
 /** 7-day key/value cache in repme_geo_cache for discovery sources (an Overpass query per city and week, as the plan and Overpass fair use ask). */
