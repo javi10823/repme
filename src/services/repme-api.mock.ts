@@ -13,7 +13,7 @@ export const mockApi: RepmeApi = {
   importCv: async () => OFF, saveProfile: async () => OFF, uploadAvatar: async () => OFF, deleteAvatar: async () => OFF,
   getDashboard: async () => ({ ok: true, data: structuredClone(dash) }),
   getGoogle: async () => ({ ok: true, data: { configured: false, connected: false, email: null, needs_reconnect: false, allowed: false } }),
-  getMe: async () => ({ ok: true, data: { email: null, plan: 'owner', is_owner: true, onboarded: true, terms_accepted: true, terms_version: 'demo', quota: null, limits: { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 } } } }),
+  getMe: async () => ({ ok: true, data: { email: null, plan: 'owner', is_owner: true, onboarded: true, terms_accepted: true, terms_version: 'demo', send: null, quota: null, limits: { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 } } } }),
   redeemInvite: async () => NOT_ENABLED, completeOnboarding: async () => NOT_ENABLED, exportAccount: async () => NOT_ENABLED, deleteAccount: async () => NOT_ENABLED,
   listInvites: async () => NOT_ENABLED, createInvite: async () => NOT_ENABLED,
   getAdminSummary: async () => NOT_ENABLED, getAdminDaily: async () => NOT_ENABLED, getAdminUsers: async () => NOT_ENABLED, getAdminUserDetail: async () => NOT_ENABLED,

@@ -2,6 +2,8 @@ import type { home as es } from '../es/home';
 export const home: Record<keyof typeof es, string> = {
   "home.nav": "Home",
   "home.hello": "Hi, {name}",
+  "home.send.left": "{left}/{limit} emails left today",
+  "home.send.none": "You reached your email limit · frees up at {time}",
   "home.sub": "What needs your attention today.",
   "home.searching.title": "Looking for people for you",
   "home.searching.body": "You can keep browsing; we will let you know when it is done.",

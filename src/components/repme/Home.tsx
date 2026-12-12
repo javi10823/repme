@@ -1,8 +1,8 @@
 'use client';
-import { useMemo } from 'react';
-import { ChevronRight, CircleCheck, Crosshair, MapPin, Search, Target } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import { ChevronRight, CircleCheck, Crosshair, MapPin, Mail, Search, Target } from 'lucide-react';
 import { useI18n } from '@/i18n';
-import type { DashboardView, MeView, OpportunityView, ProfileView } from '@/types/ui';
+import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
 import { Avatar, Btn, Card, ComplementChip, Spinner } from './ui';
 import { isFollowDue, isTodo } from './Queue';
@@ -13,8 +13,15 @@ import { useHomeContacts } from './EmptyHome';
 const focusRing = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
 
 /** Inicio: the dashboard. What needs attention now, this week in numbers, upcoming follow-ups, what to do next. */
-export function Home({ dash, profile, me, api, live, running, onFind, onOpenOpps, onOpenContacts, onOpenMission }: {
-  dash: DashboardView | null; profile: ProfileView; me: MeView | null; api: RepmeApi; live: boolean; running: boolean;
+/** "14:32", or "mañana 14:32"/"tomorrow 14:32"-style day prefix when it is not today (browser time zone). */
+function freeAt(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso); const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? hm : `${d.toLocaleDateString([], { weekday: 'short' })} ${hm}`;
+}
+
+export function Home({ dash, profile, me, google, onMeChange, api, live, running, onFind, onOpenOpps, onOpenContacts, onOpenMission }: {
+  dash: DashboardView | null; profile: ProfileView; me: MeView | null; google?: GoogleStatus | null; onMeChange?: () => void; api: RepmeApi; live: boolean; running: boolean;
   onFind: () => void; onOpenOpps: () => void; onOpenContacts: () => void; onOpenMission: () => void;
 }) {
   const { t } = useI18n();
@@ -30,6 +37,9 @@ export function Home({ dash, profile, me, api, live, running, onFind, onOpenOpps
   const searchIcon = inFlight ? <Spinner /> : <Search size={15} aria-hidden />;
   const preview: OpportunityView[] = queue.slice(0, 3);
   const city = profile.city?.trim();
+  // Frees up when the oldest send in the window expires: refresh then.
+  const freeIso = me?.send?.left === 0 ? me.send.next_free_at : null;
+  useEffect(() => { if (!freeIso || !onMeChange) return; const ms = Date.parse(freeIso) - Date.now() + 1500; if (ms <= 0 || ms > 24 * 3600_000) return; const id = setTimeout(onMeChange, ms); return () => clearTimeout(id); }, [freeIso, onMeChange]);
 
   const metrics: [number, string][] = stats ? [
     [stats.sentWeek, t('home.metric.sent', { count: stats.sentWeek })],
@@ -43,6 +53,11 @@ export function Home({ dash, profile, me, api, live, running, onFind, onOpenOpps
       <header>
         <h1 id="home-title" tabIndex={-1} className="text-[26px] font-bold leading-tight outline-none">{t('home.hello', { name: firstName(profile.display_name || '') })}</h1>
         <p className="mt-1 text-[14px] text-ink2">{t('home.sub')}</p>
+        {live && google?.connected && !google.needs_reconnect && me?.send && (
+          <p className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-semibold ${me.send.left > 0 ? 'border-line text-ink2' : 'border-warn/40 bg-warnbg text-warn'}`}>
+            <Mail size={14} aria-hidden /> {me.send.left > 0 ? t('home.send.left', { left: me.send.left, limit: me.send.limit }) : t('home.send.none', { time: freeAt(me.send.next_free_at) })}
+          </p>
+        )}
       </header>
 
       {/* Lo urgente */}

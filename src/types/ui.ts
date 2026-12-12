@@ -146,6 +146,8 @@ export type QuotaKind = { day_used: number; day_limit: number; month_used: numbe
 export type MeView = {
   email: string | null; plan: 'owner' | 'beta' | 'waitlist'; is_owner: boolean;
   onboarded: boolean; terms_accepted: boolean; terms_version: string;
+  /** Gmail sends left in the rolling 24 h window. */
+  send: { used: number; limit: number; left: number; next_free_at: string | null } | null;
   /** null for the owner (no limits). */
   quota: { run: QuotaKind; cv: QuotaKind } | null;
   limits: { run: { day: number; month: number }; cv: { day: number; month: number } };

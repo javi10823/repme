@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { sendQuotaOf } from '@/lib/send-quota.server';
 import { z } from 'zod';
 import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
@@ -36,10 +37,8 @@ export const POST = handle(async (req: Request) => {
   if (!sendable) throw new ApiError(409, 'NOT_SENDABLE', 'This opportunity cannot be sent');
 
   // daily limit (events of kind 'sent' in the last 24 h)
-  const { data: prof } = await db.from('repme_profiles').select('daily_contact_limit,display_name').eq('user_id', user.id).maybeSingle();
-  const limit = Number(prof?.daily_contact_limit) || 10;
-  const { count } = await db.from('repme_events').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('kind', 'sent').gte('created_at', new Date(Date.now() - 24 * 3600_000).toISOString());
-  if ((count ?? 0) >= limit) throw new ApiError(429, 'DAILY_LIMIT', 'Daily sending limit reached');
+  const { data: prof } = await db.from('repme_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
+  if ((await sendQuotaOf(db, user.id)).left <= 0) throw new ApiError(429, 'DAILY_LIMIT', 'Daily sending limit reached');
 
   const { token, email: from } = await accessTokenFor(user.id);
 

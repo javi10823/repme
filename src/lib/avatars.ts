@@ -23,11 +23,16 @@ export function genderOf(fullName: string): Gender {
 const hash = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 /** Deterministic, no repeats inside one list while the pool lasts. `reserved` = avatar files already in use (e.g. the user's own). */
 export function assignAvatars(people: { id: string; name: string }[], reserved: string[] = []): Record<string, string> {
-  const used = new Set(reserved); const out: Record<string, string> = {};
+  const count = new Map<string, number>(reserved.map(r => [r, 1])); const out: Record<string, string> = {}; const last: Partial<Record<Gender, string>> = {};
   for (const p of people) {
-    const g = genderOf(p.name); const total = AVATAR_COUNT[g]; let i = hash(p.id) % total; let n = 0;
-    while (used.has(avatarFile(g, i + 1)) && n < total) { i = (i + 1) % total; n++; }
-    const f = avatarFile(g, i + 1); used.add(f); out[p.id] = f;
+    const g = genderOf(p.name); const total = AVATAR_COUNT[g]; const start = hash(p.id) % total;
+    // Least-used face of the gender (unused first); ties go from the id's hash, never the same face as the previous person of that gender.
+    let best = -1, bestN = Infinity;
+    for (let k = 0; k < total; k++) {
+      const i = (start + k) % total; const f = avatarFile(g, i + 1); const n = (count.get(f) ?? 0) + (f === last[g] ? 0.5 : 0);
+      if (n < bestN) { bestN = n; best = i; }
+    }
+    const f = avatarFile(g, best + 1); count.set(f, (count.get(f) ?? 0) + 1); last[g] = f; out[p.id] = f;
   }
   return out;
 }

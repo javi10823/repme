@@ -2,6 +2,8 @@
 export const home = {
   "home.nav": "Inicio",
   "home.hello": "Hola, {name}",
+  "home.send.left": "Te quedan {left}/{limit} emails hoy",
+  "home.send.none": "Llegaste a tu límite de emails · se libera a las {time}",
   "home.sub": "Lo que necesita tu atención hoy.",
   "home.searching.title": "Buscando personas para vos",
   "home.searching.body": "Podés seguir mirando el resto; te avisamos cuando termine.",

@@ -1,7 +1,7 @@
 'use client';
 import { ModeBadge } from './ModeBadge';
 import { Logo } from './Logo';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { House, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useI18n, useT } from '@/i18n';
@@ -26,7 +26,7 @@ import { Onboarding } from './Onboarding';
 import { LangSwitch } from './LangSwitch';
 import { Landing } from './Landing';
 import { ContentSkeleton, ShellSkeleton } from './Skeleton';
-import { Avatar, Btn, youSrc } from './ui';
+import { Avatar, AvatarCtx, Btn, assignAvatars, avatarSrc, youSrc } from './ui';
 import { Home as HomeScreen } from './Home';
 import { isFollowDue, isTodo } from './Queue';
 import { uuid } from './util';
@@ -45,6 +45,7 @@ export default function App() {
   const [me, setMe] = useState<MeView | null>(null);
   const [meErr, setMeErr] = useState<string | null>(null);
   const [dueCount, setDueCount] = useState(0);
+  const avatarMap = useMemo(() => assignAvatars((dash?.opportunities ?? []).map(o => ({ id: o.id, name: o.full_name })), profile?.avatar_id ? [avatarSrc(profile.avatar_id)] : []), [dash?.opportunities, profile?.avatar_id]);
   const oppCount = (dash?.opportunities ?? []).filter(o => isTodo(o) || isFollowDue(o)).length;
   const [recovery, setRecovery] = useState(false);
   const [running, setRunning] = useState(false);
@@ -74,6 +75,7 @@ export default function App() {
   }, [api, live]);
 
   /** Plan, onboarding state and quota. A failed refresh never blocks a user who already has `me`; only the first load shows a retryable error. */
+  useEffect(() => { if (screen === 'home' && live) void refreshMe(); }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps -- refresh the sends counter when returning to Home
   const refreshMe = useCallback(async () => {
     const r = await liveApi.getMe();
     if (!alive.current) return;
@@ -130,7 +132,7 @@ export default function App() {
     : screen === 'login' ? <Login onDone={() => setScreen('home')} onCancel={() => setScreen('home')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <ContentSkeleton />
-    : screen === 'home' ? <HomeScreen dash={dash} profile={profile} me={me} api={api} live={live} running={running} onFind={find} onOpenOpps={() => setScreen('opps')} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />
+    : screen === 'home' ? <HomeScreen dash={dash} profile={profile} me={me} google={google} onMeChange={refreshMe} api={api} live={live} running={running} onFind={find} onOpenOpps={() => setScreen('opps')} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />
     : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />
@@ -161,6 +163,7 @@ export default function App() {
   }
 
   return (
+    <AvatarCtx.Provider value={avatarMap}>
     <div className="min-h-dvh lg:flex">
       <aside className="hidden w-52 shrink-0 flex-col overflow-y-auto bg-side p-4 text-onside lg:sticky lg:top-0 lg:flex lg:h-dvh">
         <div className="flex items-center gap-2"><Logo size={32} tile="mint" /><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
@@ -193,5 +196,6 @@ export default function App() {
         </nav>
       </div>
     </div>
+    </AvatarCtx.Provider>
   );
 }

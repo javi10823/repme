@@ -289,3 +289,7 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 - `verifyMailbox` (email-verify.ts): solo para emails personales de las personas SELECCIONADAS, caché 30 días por hash (tabla `repme_email_checks`, migración 018), tope mensual 2 USD (fila `email_verify` en `repme_source_settings`, modo `shadow`), costo provisional 0,009 USD por email. Sin `ZEROBOUNCE_API_KEY` no hace nada. En `shadow`/`testing` solo mide; en `on` descarta invalid/spamtrap/abuse/do_not_mail y baja catch-all a confianza media. `/privacy` menciona el envío de la dirección.
 - Pendiente del dueño: crear la cuenta, cargar la clave en Vercel y confirmar precio real. Luego 2–3 semanas en `shadow`, comparar con los rebotes reales (botón "Rebotó") y pasar a `on` si hay ganancia.
 - Plan de ciudad de búsqueda libre: docs/PLAN-CIUDAD-BUSQUEDA.md (sin implementar).
+
+## 2026-12-12 · contador de envíos en Home y avatares sin repetir
+- Home muestra "Te quedan N/10 emails hoy" (solo con Gmail conectado) y, al llegar a 0, "se libera a las HH:MM" (ventana móvil de 24 h, un solo cálculo compartido en `send-quota.ts` que usa también la ruta de envío). Se refresca al volver a Home y cuando se libera un cupo.
+- Avatares: un único mapa global (App) asigna la cara menos usada de su género, sin repetir mientras alcance el pozo y sin repetir la del anterior; antes Home/Contactos usaban un hash por persona y se repetían. Con más gente que caras (13 hombres, 15 mujeres, 2 neutros) hay repeticiones inevitables: faltan avatares neutros.
