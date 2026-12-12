@@ -84,6 +84,9 @@ export const homeKmOf = (p: object) => Number(((p as { geo?: { home_km?: number 
 export const COFFEE_MAX_KM = 15;
 /** Distance that matters for ONE person: the search city is away from home, or the person's town is far from the search centre (the larger of the two; an upper bound is enough). */
 export const personKm = (p: object, placeKm?: number | null) => Math.max(homeKmOf(p), Number(placeKm) || 0);
+/** Searching this far from where the user lives (abroad): the local-link gate is relaxed (docs/PLAN-CIUDAD-BUSQUEDA.md). */
+export const REMOTE_KM = 1000;
+export const isAbroad = (p: object) => homeKmOf(p) > REMOTE_KM;
 export const isRemoteFor = (p: object, placeKm?: number | null) => personKm(p, placeKm) > COFFEE_MAX_KM;
 
 const CC_NAMES: Record<string, string[]> = {

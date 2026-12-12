@@ -63,7 +63,9 @@ export function placeOf(c: Cand, area: Area | null): { kind: 'city' } | { kind: 
   return (' ' + p + ' ').includes(' ' + centre + ' ') && !area.nearby.some(n => (' ' + p + ' ').includes(' ' + normPlace(n.name) + ' ')) ? { kind: 'city' } : { kind: 'unmatched' };
 }
 
-export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked: boolean, area: Area | null = null): Gate[] {
+/** `remote`: the user searches far from where they live (>1000 km): the meeting is a video call, so the person need not be a documented local. A cited location source naming the city (or the listed town) is enough;
+ *  the evaluator's own `city_supported` flag and the "not company HQ" rule are not required. Evidence is still required: nothing is inferred without a source. */
+export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked: boolean, area: Area | null = null, remote = false): Gate[] {
   const where = placeOf(c, area);
   const locCited = (name: string) => c.evidence.some(e => e.kind === 'location' && catalog.has(e.source_id) && normPlace(e.claim).includes(normPlace(name)));
   const ev = c.evidence;
@@ -80,9 +82,9 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
   return [
     { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => catalog.has(e.source_id) && (e.kind === 'identity' || e.source_id === c.profile_source_id)) && idOk, reason: 'Individual identity backed by a cited source', code: 'identity' },
     where.kind === 'city'
-      ? { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)) && cityOk, reason: 'Documented link to the target city (not inferred from company HQ)', code: 'city' }
+      ? { key: 'local', passed: (remote || c.city_supported) && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)) && cityOk, reason: 'Documented link to the target city (not inferred from company HQ)', code: 'city' }
       : where.kind === 'near'
-        ? { key: 'local', passed: c.city_supported && locCited(where.name), reason: `Documented link to ${where.name}, about ${where.km} km from ${area!.name} (distance computed from the town list, not from the source)`, code: 'near', params: { place: where.name, km: where.km, city: area!.name } }
+        ? { key: 'local', passed: remote ? (locCited(where.name) || (ev.some(e => e.kind === 'location' && catalog.has(e.source_id)) && cityOk)) : c.city_supported && locCited(where.name), reason: `Documented link to ${where.name}, about ${where.km} km from ${area!.name} (distance computed from the town list, not from the source)`, code: 'near', params: { place: where.name, km: where.km, city: area!.name } }
         : { key: 'local', passed: false, reason: 'Location not matched to your search area', code: 'unmatched' },
     { key: 'professional_hook', passed: !!hook, reason: 'A specific professional fact with a cited source', code: 'hook' },
     { key: 'source_ids', passed: idsOk && evIds.size === ev.length, reason: 'All evidence/strategy source IDs exist in the real source catalog', code: 'source_ids' },
@@ -105,13 +107,13 @@ export type Scored = {
  * `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run).
  * `opts.observed`: contact points the server's page reader saw in the person's own/cited pages (provenance 'page'; see validateObserved).
  */
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined } = {}): Scored[] {
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; remote?: boolean; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined } = {}): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
     const key = identityKey(c, catalog);
     const dup = seen.has(key); seen.add(key);
-    const gates = professionalGates(c, catalog, blockedKeys.has(key), area);
+    const gates = professionalGates(c, catalog, blockedKeys.has(key), area, !!opts.remote);
     const where = placeOf(c, area);
     // Complementary candidates (docs/PLAN-COMPLEMENTARIOS.md): same verification as everyone, plus the person's own role/organization/claims must name a chosen discipline.
     const isComp = !!opts.affinity && opts.affinity.mode !== 'same' && c.strategy.key === 'complementary_expertise';

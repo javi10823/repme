@@ -313,3 +313,8 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 - Ciudad libre: 1 corrida (Miami, 0,161 USD): 7 candidatos, 1 seleccionado, borrador en inglés, ninguna persona de Rosario colada. Falta 1 corrida más para decidir (revertir si 0 viables en 2).
 - Resultados reales: 8 contactados, 0 respondieron, 0 reuniones. Muy por debajo de 30 por grupo; no se concluye nada.
 - Costos: 10,90 USD en diciembre (22 % del tope; proyección lineal ≈28 USD, 56 %, bajo el 80 %). Costo medio por búsqueda 0,138 USD en las 79 corridas, pero las últimas 15 promedian ≈0,23 USD (+22 % sobre la referencia 0,19) por las pruebas de modo complementario/ciudad; son corridas de prueba, no uso real.
+
+## 2026-12-12 · búsqueda en el extranjero (>1000 km): puerta de vínculo local relajada
+- Corrección del dueño: el plan de Opus no consideró que la puerta `local` (exige que el evaluador marque `city_supported` y que la fuente no sea la sede de una empresa) rechaza a personas de Miami para una videollamada. En la corrida de Miami, 3 de 7 cayeron por `local`.
+- Cambio: si la ciudad de búsqueda queda a más de 1000 km (`isAbroad`, `REMOTE_KM`), basta una fuente citada de tipo ubicación que nombre la ciudad (o la localidad listada); no se exige `city_supported` ni se descarta la sede. Sin fuente de ubicación sigue rechazando (nunca se infiere); fuera del área listada también. En casa no cambia nada.
+- Efecto estimado sobre la corrida e76edc75 (re-lectura de lo guardado): solo 1 de los rechazados por `local` se recupera (canal LinkedIn, no directo); el bloqueo mayor fue la puerta de identidad (3 de 7). Pendiente: medir con una 2ª corrida real y revisar por qué `identity` rechaza tanto fuera de Argentina.

@@ -4,6 +4,8 @@ import { messageStyle } from '../src/lib/style';
 import { braveLang } from '../src/lib/discovery/brave';
 import { cityIs } from '../src/lib/discovery/github';
 import { foreignHost } from '../src/lib/semantic-gates';
+import { professionalGates } from '../src/lib/opportunity-score';
+import { isAbroad } from '../src/lib/geo-steps';
 
 // search city: empty falls back to the home city (existing profiles behave exactly as before)
 assert.equal(searchCityOf({ city: 'Rosario, Santa Fe', search_city: null }), 'Rosario, Santa Fe');
@@ -38,4 +40,17 @@ assert.equal(homeKmOf({ geo: { home_km: 7100 } }), 7100); assert.equal(homeKmOf(
 // coffee only within ~15 km of where the user lives; farther (other city, or a far town) = video call
 assert.equal(isRemoteFor({ geo: null }, null), false); assert.equal(isRemoteFor({ geo: null }, 10), false); assert.equal(isRemoteFor({ geo: null }, 20), true);
 assert.equal(isRemoteFor({ geo: { home_km: 6850 } }, 5), true); assert.equal(isRemoteFor({ geo: { home_km: 12 } }, 3), false); assert.equal(isRemoteFor({ geo: { home_km: 12 } }, 16), true);
+// abroad (>1000 km): the local gate accepts a cited location source naming the city even if the evaluator did not flag it local; with no location source it still fails
+assert.equal(isAbroad({ geo: { home_km: 6850 } }), true); assert.equal(isAbroad({ geo: { home_km: 300 } }), false); assert.equal(isAbroad({}), false);
+const area = { name: 'Miami', label: 'Miami, Florida, US', radius_km: 25, nearby: [{ name: 'Miami Beach', admin1: 'Florida', km: 5 }] };
+const cat = new Map([['s1', { id: 's1', url: 'https://acme.example/about', title: 'About' }]]) as never;
+const cand = (place: string | null, withLoc: boolean, supported = false) => ({ full_name: 'Ana Perez', organization: 'Acme', place, city_supported: supported, eligible: true, profile_source_id: 's1',
+  evidence: [{ id: 'e1', kind: 'identity', claim: 'Ana Perez lidera Acme', source_id: 's1', relevance: 'x', date: null }, ...(withLoc ? [{ id: 'e2', kind: 'location', claim: 'La organización está ubicada en Miami, Florida.', source_id: 's1', relevance: 'x', date: null }] : [])],
+  strategy: { source_ids: ['s1'], value_we_offer: 'a', value_for_user: 'b', opening_evidence_id: 'e1' }, dimensions: {} }) as never;
+const local = (c: never, remote: boolean) => professionalGates(c, cat, false, area, remote).find(g => g.key === 'local')!.passed;
+assert.equal(local(cand(null, true), false), false);   // at home the strict rule stays (evaluator must support the local link)
+assert.equal(local(cand(null, true), true), true);     // abroad: a cited location naming Miami is enough
+assert.equal(local(cand(null, false), true), false);   // never without a source
+assert.equal(local(cand('Miami Beach', true), true), true);
+assert.equal(local(cand('Fort Lauderdale', true), true), false); // outside the listed area stays out
 console.log('test-search-city ok');

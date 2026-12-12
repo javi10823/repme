@@ -36,7 +36,7 @@ import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
 import { reopens, runDiscovery, toSeeds, type SourceStats } from './discovery';
 import { discoveryJson } from './discovery/fetch';
-import { ZONE_TOKEN, goalHash, neutralizeGoal, homeKmOf, isRemoteFor, regionOf, searchCityOf, searchPlaceOf, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
+import { ZONE_TOKEN, goalHash, neutralizeGoal, homeKmOf, isAbroad, isRemoteFor, regionOf, searchCityOf, searchPlaceOf, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -140,7 +140,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
   if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
   funnel.kept = cands.length;
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs), remote: isAbroad(profile) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[]; engine?: 'A' | 'B'; discovery?: 'off' | 'shadow' | 'on' }) {
@@ -289,7 +289,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const photo = safePhotoUrl(photos.get(k)) ?? x.photo ?? null; // link only, from the person's own page; revalidated here
           const pagesOk = !!x.pagesOk || okKeys.has(k);
           if (!obs?.length) return { ...x, pagesRead: true, pagesOk, photo };
-          const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP });
+          const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP, remote: isAbroad(profile) });
           return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, pagesOk, photo } as Item;
         });
         merge();
