@@ -72,3 +72,11 @@ Regla de código: un nombre del modelo solo vale si aparece literal en el títul
 Pruebas: 19 de descubrimiento (4 nuevas con fetch simulado). Verificación real gratis (sin OpenAI): feeds reales leídos sin fallos; Rosario 3 medios, 130 ítems, 4 relevantes; Córdoba 2 medios, 56 ítems, 9; Mendoza 1 medio, 247 ítems, 5. Ningún medio bloqueado por robots.
 Costo esperado de la extracción: ≈0,003–0,005 USD por corrida (una llamada chica); no medido todavía. Pendiente: detector automático de feeds para otras ciudades, medios sumados por la persona usuaria en Ajustes, Wikidata y la tabla `repme_news_outlets` (migración 013).
 Decisión: queda en `shadow` (mide cuántos ítems relevantes hay, no gasta). Se valida con la próxima corrida paga en `on`.
+
+## 2026-12-11 (noche) · quinta corrida real: GitHub + noticias + Overpass en `on` (Rosario)
+Corrida (d07bcbda…): **0,161 USD** (antes 0,24–0,31), 3 candidatos, 3 viables, 2 seleccionadas, sin escalón geográfico ni anillo 3.
+- **Primera persona de GitHub recomendada con canal:** G. M. quedó seleccionada con email y sitio (el lector leyó su sitio propio; la corrección de `local` y `declared` funcionó). Las otras dos salen de la búsqueda web (N. R. con email y sitio; A. S. solo LinkedIn, en reserva).
+- GitHub: 1 pista, 12 pedidos, 5,0 s; pasada de pistas 0,006 USD.
+- Noticias locales: 3 medios leídos, 130 ítems, **0 relevantes** con los temas de la misión (la prueba gratis con temas más amplios dio 4); no hubo llamada de extracción, costo 0. Los temas del filtro son demasiado estrechos para noticias; revisar (palabras de negocio como "startup", "empresa", "tecnología" ponderadas).
+- Overpass: `overpass_unavailable` otra vez (9 s perdidos en paralelo, sin costo). Sigue sin verificarse en vivo.
+Balance: costo dentro de la meta, 1 persona de GitHub útil, canal por email en 2 de 3. Decisión: mantener. Pendiente: ampliar el filtro de temas de noticias y resolver Overpass (espejo o alternativa).
