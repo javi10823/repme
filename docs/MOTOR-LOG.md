@@ -389,3 +389,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · validación paso 1 (30 empresas de AR, sin Apollo): corte activado
 - Decisor nombrado 14/30 (47 %); correo publicado de esa persona 2/30 (7 %); solo genérico 18/30; señal fechada ≤ 180 días 2/30. Decisor + correo propio 2/30 < corte de 3/30. Salvedad: herramienta de búsqueda con poca cobertura de Argentina. Detalle en `docs/VALIDACION-LEADS.md`. Pasos 2 y 3 (llegada a bandeja, respuestas) siguen pendientes y son del dueño. Decisión sobre Apollo vs correo aportado por el usuario: pendiente.
+
+## 2026-12-12 · validación paso 2: 2 de 2 en Principal (muestra mínima, destinatarios propios)
+- Gmail externo y casilla del mismo dominio: Principal. No concluyente para envío en frío (historial previo con el remitente, n = 2). Pendiente Outlook/Yahoo y un destinatario sin relación previa.

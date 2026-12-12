@@ -39,3 +39,5 @@ Lectura: encontrar a la persona es factible (~47 %); lo que falta es **el correo
 
 ## Paso 2 · envío de prueba (2026-12-12 ~20:42 UTC)
 Enviados desde la cuenta conectada (confirmada) 2 mensajes de prueba con empresa y persona ficticias (plantilla del plan, baja incluida, un enlace al sitio, sin seguimiento): `[PRUEBA-BANDEJA-01]` a una cuenta Gmail del dueño y `[PRUEBA-BANDEJA-02]` a otra casilla del mismo dominio (no mide proveedor externo). **Pendiente del dueño:** anotar en qué carpeta cayó cada uno (principal, promociones, spam) y repetir con una cuenta Outlook y una Yahoo.
+
+**Resultado paso 2 (reportado por el dueño, 2026-12-12):** los dos mensajes llegaron a **Principal** (Gmail externo y casilla del mismo dominio). Salvedad: es una muestra de 2, ambos destinatarios son cuentas del propio dueño que ya tienen historial con el remitente, y Gmail→Gmail es el camino más favorable; no demuestra que un mensaje frío a un desconocido llegue a bandeja. Pendiente: Outlook y Yahoo, y una prueba con un destinatario sin relación previa.
