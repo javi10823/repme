@@ -380,3 +380,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · corrección: lo del dueño es configuración de usuario, no del motor
 - El dueño aclaró que sus 3 MD son SU plan (oferta, ciudades, ICP, estilo) y que cada usuario cambia esas cosas; para el motor sirven como patrón. `docs/PLAN-LEADS-MOTOR.md` §11 ahora separa en una tabla "es del motor" vs "es del usuario"; la rúbrica pasa a dimensiones generales con pesos editables por campaña (25/20/20/15/10/10 solo como valor por defecto); la tabla de propuestas por vertical queda como ejemplo para fixtures; la meta ~20–30 % de canal apto se marca como alerta con n pequeño. `docs/PLAN-LEADS-MISION.md`: todos los ejemplos son ilustrativos.
+
+## 2026-12-12 · revisión adversarial del plan de leads (Opus + OpenAI)
+- Ambos recomiendan frenar desde E2 hasta una validación barata: 0 respuestas de 23 contactos, el 20 % de correos aptos vino de Apollo, frenos de reputación sin señales visibles, lo legal condiciona estructuras previas, UI antes del motor. Opus además verificó (y yo confirmé en el código) que la ruta de envío no consulta ZeroBounce y que `email_verify` es una clave global. Detalle en `docs/audit/OPUS-ADVERSARIAL-LEADS.md` y `docs/audit/OPENAI-ADVERSARIAL-LEADS.md`. Costo de la parte OpenAI ≈ 0,03–0,05 USD (no medido). Decisión pendiente del dueño.

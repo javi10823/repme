@@ -66,3 +66,8 @@ Pendientes de la recomendación de Opus que no se discutieron: envío solo a ema
 
 ## Primer paso concreto
 La prueba de referencia de Networking (E1) antes de cualquier refactor: no cuesta nada y protege lo que ya está en uso.
+
+
+## Revisión adversarial (2026-12-12): Opus y OpenAI coinciden en frenar antes de E2
+Detalle en `docs/audit/OPUS-ADVERSARIAL-LEADS.md` y `docs/audit/OPENAI-ADVERSARIAL-LEADS.md`. Ambos: veredicto **frenar la construcción a partir de E2** hasta validar con una prueba barata; coinciden en (1) no hay evidencia de demanda (0 respuestas de 23 contactos), (2) entregabilidad sin señales visibles (quejas y rebotes que RepMe no ve), (3) lo legal diferido condiciona estructuras que se construyen antes, (4) hallar al decisor y su correo con datos públicos rinde menos de lo estimado y el 20 % de la sección 11 se midió con Apollo, (5) la UI va antes que el motor.
+**Recomendación pendiente de aprobación del dueño:** E1 queda; E2 pasa después del motor mínimo; antes se ejecuta una validación manual de 2–3 semanas sin código (medir 30 empresas sin Apollo, prueba de llegada a bandeja con cuentas propias, reintentar la campaña pausada) con criterio de abandono explícito. Metas del plan (≥ 80 % de email válido, ≥ 3 viables) quedan **suspendidas** hasta esa medición.
