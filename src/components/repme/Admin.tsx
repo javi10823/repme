@@ -32,7 +32,7 @@ export function Admin({ api }: { api: RepmeApi }) {
     <div>
       <h1 className="text-[22px] font-bold sm:text-[28px]">{t('admin.title')}</h1>
       <p className="mt-1 text-[14px] text-ink2">{t('admin.intro')}</p>
-      <div role="tablist" aria-label={t('admin.tabs.label')} onKeyDown={onKey} className="mt-4 flex gap-2 overflow-x-auto pb-1">
+      <div role="tablist" aria-label={t('admin.tabs.label')} onKeyDown={onKey} className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
         {TABS.map(k => (
           <button key={k} ref={el => { refs.current[k] = el; }} id={`admin-tab-${k}`} role="tab" type="button" aria-selected={tab === k} aria-controls={`admin-panel-${k}`} tabIndex={tab === k ? 0 : -1}
             onClick={() => select(k)}

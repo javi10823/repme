@@ -178,7 +178,7 @@ function DailyTable({ pts }: { pts: DailyPoint[] }) {
   const th = 'px-2 py-2 text-left text-[12px] font-semibold text-ink2';
   const td = 'px-2 py-2 text-[13px]';
   return (
-    <div className="max-h-96 overflow-auto rounded-xl border border-line">
+    <div className="overflow-x-auto rounded-xl border border-line sm:max-h-96 sm:overflow-auto">
       <table className="w-full min-w-[520px]">
         <caption className="sr-only">{t('admin.daily.title')}</caption>
         <thead className="sticky top-0 bg-surface"><tr>

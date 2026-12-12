@@ -151,3 +151,4 @@ button { transition: transform .12s ease, background-color .16s ease, box-shadow
   .sp-sweep, .sp-spin-slow, .sp-dot-in, .sp-seg, .sp-fade, .sp-hi, .sp-pop, .sp-write, .sp-look, .sp-cheer-off, .sp-cheer-shake, .sp-beacon, .sp-tip { animation: none !important; }
   .sp-pos, .sp-state, .sp-eyes, .sp-bar { transition: none !important; }
 }
+.overflow-x-auto { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }

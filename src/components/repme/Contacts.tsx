@@ -215,10 +215,10 @@ export function Contacts({ api, live, onDueChange }: { api: RepmeApi; live: bool
               <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('contacts.search')} aria-label={t('contacts.search')}
                 className="min-h-11 w-full rounded-xl border border-input bg-surface pl-9 pr-3 text-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" />
             </div>
-            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t('contacts.filters')}>
+            <div className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={t('contacts.filters')}>
               {FILTERS.map(k => (
                 <button key={k} type="button" onClick={() => setF(k)} aria-pressed={f === k}
-                  className={`min-h-11 rounded-full border px-3 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${f === k ? 'border-ink bg-ink text-bg' : 'border-input bg-surface'}`}>
+                  className={`min-h-11 shrink-0 rounded-full border px-3 text-[13px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${f === k ? 'border-ink bg-ink text-bg' : 'border-input bg-surface'}`}>
                   {t(`contacts.f.${k}` as never)} <span className="opacity-70">{count(k)}</span>
                 </button>
               ))}
