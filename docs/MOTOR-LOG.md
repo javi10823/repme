@@ -410,3 +410,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · Validación de 3 semanas: modalidad decidida
 - El dueño aprueba cada tanda antes de enviar; emails publicados + ZeroBounce; tope 10 USD (OpenAI + ZeroBounce). Registro en `docs/VALIDACION-TANDAS.md`.
+
+## 2026-12-12 · Apollo como complemento opcional (plan)
+- Decisión recomendada y registrada en `docs/PLAN-LEADS-MOTOR.md` como E4.4b: Apollo opcional, cuenta del propio usuario, nunca obligatorio ni pagado por RepMe. Conector de Apollo conectado en esta sesión para la validación; sin uso de créditos todavía.
