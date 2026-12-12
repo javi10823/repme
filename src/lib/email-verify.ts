@@ -46,7 +46,7 @@ const zbFetch: Fetcher = async url => {
 
 /** mode: 'on' enforces (the caller drops bad mailboxes); 'shadow'/'testing' only record. An absent settings row counts as shadow. A monthly cap stops the spend. */
 export async function verifyMailbox(email: string, deps: { fetcher?: Fetcher; key?: string | undefined; now?: number } = {}): Promise<MailboxResult> {
-  const key = deps.key ?? process.env.ZEROBOUNCE_API_KEY;
+  const key = (deps.key ?? process.env.ZEROBOUNCE_API_KEY ?? '').trim();
   const { rows, spend } = await sourceControl();
   const s = rows.get('email_verify');
   const mode = s?.mode === 'on' ? 'on' : s?.mode === 'testing' ? 'testing' : 'shadow';
