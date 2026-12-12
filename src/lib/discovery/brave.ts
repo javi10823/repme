@@ -83,17 +83,19 @@ export const braveSource = (page: PageFn): DiscoverySource => ({
   id: 'brave',
   async discover(q, io): ReturnType<DiscoverySource['discover']> {
     const queries = braveQueries(q.city, q.topics); if (!queries.length) return { leads: [], requests: 0, error: null };
+    const api = { n: 0 }; // real Brave API calls (the source's `requests` also counts page fetches of company sites, which are free)
+    const json: typeof io.json = (u, sg) => { if (u.startsWith('https://api.search.brave.com')) api.n++; return io.json(u, sg); };
     const t0 = Date.now(); const left = () => io.budgetMs - (Date.now() - t0);
     let requests = 0; let truncated = false; const hits: BraveHit[] = []; let failed = 0;
     for (const query of queries) {
       if (requests >= io.maxRequests || left() < 3000 || io.signal?.aborted) { truncated = true; break; }
       requests++;
       const cc = q.center?.country?.toUpperCase();
-      const j = await io.json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=10&search_lang=es${cc ? `&country=${cc}` : ''}`, io.signal) as { web?: { results?: { url?: string; title?: string }[] } } | null;
+      const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=10&search_lang=es${cc ? `&country=${cc}` : ''}`, io.signal) as { web?: { results?: { url?: string; title?: string }[] } } | null;
       if (!j) { failed++; continue; }
       for (const r of j.web?.results ?? []) if (r.url) hits.push({ url: r.url, title: r.title ?? '' });
     }
-    if (!hits.length) return { leads: [], requests, error: failed ? 'brave_unavailable' : null, truncated, meta: { results: 0 } };
+    if (!hits.length) return { leads: [], requests, error: failed ? 'brave_unavailable' : null, truncated, meta: { results: 0, api_calls: api.n } };
     const orgs = sitesFromResults(hits).filter(o => !q.excludeKeys.has(o.host));
     const leads: Lead[] = [];
     await Promise.all(orgs.map(async org => {
@@ -106,13 +108,13 @@ export const braveSource = (page: PageFn): DiscoverySource => ({
     const top = [...leads].sort((x, y) => y.score - x.score).slice(0, 4);
     await Promise.all(top.map(async l => {
       if (left() < 3500 || io.signal?.aborted || requests >= io.maxRequests) { truncated = true; return; }
-      const r = await locateWithBrave(l, q, io.json, page, io.signal); requests += r.requests;
+      const r = await locateWithBrave(l, q, json, page, io.signal); requests += r.requests;
       if (r.evidence) {
         l.evidence.push(r.evidence); l.score += 3; located++;
         // Only for people whose city is already verified: a dated page that names them is the "why now" the team page lacks.
-        if (left() > 2500 && requests < io.maxRequests) { const act = await activityWithBrave(l, q, io.json, page, io.signal); requests += act.requests; if (act.evidence) { l.evidence.push(act.evidence); l.score += 2; active++; } }
+        if (left() > 2500 && requests < io.maxRequests) { const act = await activityWithBrave(l, q, json, page, io.signal); requests += act.requests; if (act.evidence) { l.evidence.push(act.evidence); l.score += 2; active++; } }
       }
     }));
-    return { leads: leads.slice(0, 8), requests, truncated, error: null, meta: { results: hits.length, sites: orgs.length, located, active } };
+    return { leads: leads.slice(0, 8), requests, truncated, error: null, meta: { results: hits.length, sites: orgs.length, located, active, api_calls: api.n } };
   },
 });

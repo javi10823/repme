@@ -59,11 +59,11 @@ export function tallyOutcomes(items: { name: string; decision: string }[], by: M
 }
 
 /** One call per source at the end of discovery. Never breaks the search. */
-export async function bumpSourceStats(userId: string, stats: { id: string; leads: number; after_prefilter: number; requests: number; error?: string | null }[]): Promise<void> {
+export async function bumpSourceStats(userId: string, stats: { id: string; leads: number; after_prefilter: number; requests: number; error?: string | null; meta?: { api_calls?: number } }[]): Promise<void> {
   const day = new Date().toISOString().slice(0, 10);
   for (const st of stats) {
     try {
-      const cost = Math.round(st.requests * (SOURCE_UNIT_USD[st.id] ?? 0) * 1e5) / 1e5;
+      const cost = Math.round((st.meta?.api_calls ?? st.requests) * (SOURCE_UNIT_USD[st.id] ?? 0) * 1e5) / 1e5;
       const { error } = await admin().rpc('bump_source_stats', { p_day: day, p_source: st.id, p_user: userId, p_requests: st.requests, p_errors: st.error ? 1 : 0, p_leads: st.leads, p_kept: st.after_prefilter, p_viable: 0, p_selected: 0, p_cost: cost });
       if (error) log('warn', 'run', 'SOURCE_STATS_FAILED', 'Could not save source stats', { source: st.id });
     } catch { /* ignore */ }
