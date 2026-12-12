@@ -98,19 +98,19 @@ const TREAT: Record<Treatment, string> = {
   en: 'natural American English; contractions are fine',
 };
 const EXAMPLE: Record<Treatment, string> = {
-  vos: `Asunto: agentes en producción, de rosarino a rosarino
+  vos: `Asunto: ¿Un café sobre agentes de IA en Rosario?
 Hola Martín,
 
 Leí que estás armando agentes de IA para automatizar procesos en empresas de la zona. Yo estoy en algo parecido: llevo flujos de negocio a sistemas con IA que funcionan en producción.
 
 ¿Te copa un café de media hora para contarnos qué nos está funcionando y qué no? Si no es buen momento, ningún problema.`,
-  tu: `Asunto: agentes en producción, una charla corta
+  tu: `Asunto: ¿Una charla sobre agentes de IA en tu ciudad?
 Hola Martín,
 
 Leí que estás armando agentes de IA para automatizar procesos en empresas de tu ciudad. Yo trabajo en algo parecido: llevo flujos de negocio a sistemas con IA que funcionan en producción.
 
 ¿Te interesa una llamada de media hora para contarnos qué nos está funcionando y qué no? Si no es buen momento, no hay problema.`,
-  en: `Subject: whatsapp agents in rosario
+  en: `Subject: Coffee about WhatsApp agents in Rosario?
 Hi Agustin,
 
 Your work on WhatsApp API agents caught my eye. I'm building similar orchestration for clients, and the hard part for me has been keeping it reliable in production.
@@ -122,7 +122,7 @@ Up for a 30-minute coffee to compare what breaks and what holds? No worries if n
 export function messageStylePrompt(lang: MsgLang, treatment: Treatment): string {
   return `ESTILO DEL MENSAJE (obligatorio; escribilo como lo escribiría una persona real, no un asistente):
 - Idioma del subject, greeting y paragraphs: ${lang === 'es' ? 'español' : 'inglés'}. Tratamiento: ${TREAT[treatment]}. Usá UN solo tratamiento en todo el mensaje.
-- Email: asunto de 3 a 6 palabras, en minúscula natural (no Title Case) y específico del tema concreto (no "reunión" ni "café para conversar"). Cuerpo de 60 a 100 palabras, SIN campo body: devolvé "greeting" (solo el saludo con el nombre de pila, p. ej. "Hola Ana,") y "paragraphs" con exactamente DOS strings, cada uno un párrafo corto sin saltos de línea: (1) un hecho concreto y verificable de la persona, tomado de una evidencia citada, y por qué le escribís; (2) una propuesta chica y concreta (un café o llamada de 30 minutos sobre ese tema puntual) con una salida fácil. NO escribas despedida, firma ni tu nombre: el servidor las agrega.
+- Email: asunto con esta forma, empezando con mayúscula y como pregunta corta: "¿Un café sobre <tema concreto de la persona> en <ciudad>?" (inglés: "Coffee about <topic> in <city>?"); 4 a 8 palabras, tema específico (no "reunión" ni "conversar"), sin Title Case. Cuerpo de 60 a 100 palabras, SIN campo body: devolvé "greeting" (solo el saludo con el nombre de pila, p. ej. "Hola Ana,") y "paragraphs" con exactamente DOS strings, cada uno un párrafo corto sin saltos de línea: (1) un hecho concreto y verificable de la persona, tomado de una evidencia citada, y por qué le escribís; (2) una propuesta chica y concreta (un café o llamada de 30 minutos sobre ese tema puntual) con una salida fácil. NO escribas despedida, firma ni tu nombre: el servidor las agrega.
 - Otros canales (sin asunto, subject=null, sin firma, tono entre colegas): WhatsApp 25 a 45 palabras; LinkedIn, X o Instagram máx. 280 caracteres en total contando el saludo, sin enlaces; formulario, sitio u otros 35 a 80 palabras. "greeting" corto o null y "paragraphs" con 1 o 2 strings.
 - Si eligible=false o no hay canal: subject=null, greeting=null y paragraphs=[].
 - Hablá de lo que la persona HACE con sus palabras concretas (un proyecto, una charla, un producto), no de categorías genéricas. Un solo hecho específico, sin lista de halagos.

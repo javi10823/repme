@@ -8,8 +8,10 @@ for (const l of readFileSync('.env.local', 'utf8').split('\n')) { const m = l.ma
   const { draftForOpportunity } = await import('../src/lib/draft');
   const db = admin(); const limit = Number(process.argv[2] ?? 1000);
   const { data: rows } = await db.from('repme_opportunities').select('*').eq('decision', 'selected').eq('status', 'candidate').eq('skipped', false).is('sent_at', null).is('approved_version', null).order('created_at', { ascending: false }).limit(500);
+  const subjectsMode = process.argv[3] === 'subjects'; // rewrite email drafts whose subject is not in the new "¿Un café sobre … en …?" form
   const english = (b: string) => /^\s*(Hi|Hello|Hey|Dear)\b/.test(b) || /\b(would you|I saw|coffee in)\b/i.test(b);
-  const todo = (rows ?? []).filter(r => r.body && (r.draft_version ?? 1) <= 1 && english(String(r.body))).slice(0, limit);
+  const badSubject = (r: any) => r.recommended_channel === 'email' && !/^[¿¡]?\p{Lu}/u.test(String(r.subject ?? '').trim());
+  const todo = (rows ?? []).filter(r => r.body && (r.draft_version ?? 1) <= 1 && (subjectsMode ? badSubject(r) : english(String(r.body)))).slice(0, limit);
   console.log(`a regenerar: ${todo.length}`);
   let ok = 0, fail = 0, es = 0;
   for (const r of todo) {

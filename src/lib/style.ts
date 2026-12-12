@@ -40,14 +40,20 @@ const sentences = (s: string) => s.match(/[^.!?\n]+[.!?]?/g)?.map(x => x.trim())
 export const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
 /** Subject in natural sentence case (models love Title Case). Proper nouns, acronyms and digits are kept. */
-export function humanSubject(subject: string, keep: string[] = []): string {
-  const k = new Set(keep.flatMap(x => x.split(/\s+/)).map(x => x.toLowerCase()).filter(x => x.length > 2));
+export function humanSubject(subject: string, keep: string[] = [], lang: MsgLang = 'es'): string {
+  const kw = keep.flatMap(x => x.split(/\s+/)).filter(x => x.length > 2); const k = new Set(kw.map(x => x.toLowerCase())); const proper = new Map(kw.map(x => [x.toLowerCase(), x === x.toLowerCase() ? x[0].toUpperCase() + x.slice(1) : x])); // typed in lowercase ("rosario"): still a proper noun
   const words = subject.replace(/[—–]/g, ',').replace(EMOJI, '').trim().replace(/[.]+$/, '').split(/\s+/);
   const out = words.map(w => {
-    if (/[A-Z]{2,}|\d/.test(w) || k.has(w.toLowerCase().replace(/[^\p{L}]/gu, ''))) return w;
+    const bare = w.toLowerCase().replace(/[^\p{L}]/gu, '');
+    if (/[A-Z]{2,}|\d/.test(w)) return w;
+    if (k.has(bare)) return w.replace(/\p{L}+/u, proper.get(bare) ?? w);
     return w.toLowerCase();
   });
-  return out.join(' ').slice(0, 120);
+  let s = out.join(' ').slice(0, 120).trim();
+  // Sentence case: the first letter is always a capital; a Spanish question gets its opening mark.
+  s = s.replace(/^[¿¡]?\s*(\p{L})/u, (m, c: string) => (m.startsWith('¿') || m.startsWith('¡') ? m[0] : '') + c.toUpperCase());
+  if (lang === 'es' && s.endsWith('?') && !s.includes('¿')) s = `¿${s}`;
+  return s;
 }
 
 export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[] };
@@ -100,7 +106,7 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
       b = [greeting, ss.join(' ')].filter(Boolean).join('\n\n');
     }
   }
-  return { subject: subject && o.channel === 'email' ? humanSubject(subject, o.keep) : null, body: b };
+  return { subject: subject && o.channel === 'email' ? humanSubject(subject, o.keep, o.lang) : null, body: b };
 }
 
 /** A first message that sells instead of proposing to complement (also flagged for same-field messages: neither should quote prices or offer services). */
