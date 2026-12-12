@@ -1,4 +1,5 @@
 'use client';
+import { MapPin } from 'lucide-react';
 import { createContext, useContext, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { initials } from './util';
 import { assignAvatars, fallbackAvatar } from '@/lib/avatars';
@@ -14,6 +15,15 @@ export function Btn({ v = 'secondary', className = '', ...p }: ButtonHTMLAttribu
 const TONES = { green: 'bg-okbg text-ok', amber: 'bg-warnbg text-warn', red: 'bg-errbg text-err', gray: 'bg-neutral text-ink3', blue: 'bg-provbg text-prov', mint: 'bg-tint text-primary border border-tintline' };
 export function Chip({ tone = 'gray', children, className = '' }: { tone?: keyof typeof TONES; children: ReactNode; className?: string }) {
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TONES[tone]} ${className}`}>{children}</span>;
+}
+
+/** Where the person is: their town when it is not the search city, else the search city (so a list with people from several cities is readable). */
+export function PlaceChip({ o }: { o: { place?: string | null; place_km?: number | null; city?: string | null } }) {
+  const t = useT();
+  const name = (o.place || o.city || '').split(',')[0].trim();
+  if (!name) return null;
+  const title = o.place && o.place_km != null && o.city ? t('place.from', { place: o.place, km: o.place_km, city: o.city }) : undefined;
+  return <Chip tone="gray" className="shrink-0"><span title={title} className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{name}</span></Chip>;
 }
 
 /** Marks a person whose work complements the user's instead of matching it (strategy key set by the evaluator). */

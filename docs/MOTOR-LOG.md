@@ -328,3 +328,7 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 - Causa del "cap": `rank` tenía un tope fijo `Math.min(batchSize, 2)`; el selector de "hasta 5" nunca funcionó. Corregido a 1–5 (test en test-search-city.ts). Con la misma corrida habrían sido hasta 5 seleccionados.
 - Asunto con "miami" en minúscula: `humanSubject` no limpiaba la puntuación de los nombres propios ("Miami,"); corregido con test. Rechazo restante por `local`: 1 (canal LinkedIn).
 - Decisión: mantener la ciudad de búsqueda libre. Criterio de reversión (0 viables en 2 corridas) descartado: 2 corridas, 1 y 7 viables.
+
+## 2026-12-12 · tercera corrida real en Miami (5 a seleccionar) y etiqueta de ciudad
+- Corrida f2091b6a (Miami, 25 km, batch 5): costo 0,155 USD, 8 candidatos, 6 viables, 5 seleccionados (todos con mensaje en inglés y el enlace para agendar; 3 con email directo, 2 con LinkedIn + email). Serie Miami: viables 1 → 7 → 6; seleccionados 1 → 2 → 5. Los candidatos devueltos por corrida son ~8 (tope de la evaluación): lo que subió fue la tasa de aprobación (puerta local relajada) y el tope de selección, no la cantidad de candidatos hallados.
+- UI: etiqueta de ciudad en cada persona de los listados (Inicio, Oportunidades, Contactos y panel): la localidad si no es la ciudad de búsqueda, si no la ciudad. Columna `repme_opportunities.city` (migración 021, con retro-relleno desde el snapshot de cada corrida).

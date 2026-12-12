@@ -446,7 +446,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const openOk = !!c.strategy.opening_evidence_id && c.evidence.some(e => e.id === c.strategy.opening_evidence_id);
       return {
         user_id: uid, run_id: runId, identity_key: s.key, mode: 'networking',
-        full_name: cleanName(c.full_name), organization: c.organization, role: c.role, place: s.place ?? null, place_km: s.place_km ?? null,
+        full_name: cleanName(c.full_name), organization: c.organization, role: c.role, place: s.place ?? null, place_km: s.place_km ?? null, city: searchCityOf(profile).split(',')[0].trim() || null,
         profile_url: c.profile_source_id ? catMap.get(c.profile_source_id)?.url ?? null : null,
         ...(safePhotoUrl(s.photo) ? { photo_url: safePhotoUrl(s.photo) } : {}), // only when found: rows insert fine before migration 012 if nobody has one
         email: email?.value ?? null, email_status: email ? 'published' : 'unavailable',

@@ -78,7 +78,7 @@ export type OpportunityView = {
   recommended_channel: ContactKind | 'profile' | null;
   skipped: boolean; public_profile_links: PublicProfileLink[];
   /** Nearby town (from the search-radius list) and its distance in km, computed by RepMe. */
-  place?: string | null; place_km?: number | null;
+  place?: string | null; place_km?: number | null; city?: string | null;
   draft_trace_valid: boolean; own_whatsapp_snapshot: string | null;
   gates: { key: string; passed: boolean; reason: string; code?: string; params?: Record<string, string | number> }[];
   source_mode: 'web' | 'provided' | 'fixture'; evidence: EvidenceView[];
