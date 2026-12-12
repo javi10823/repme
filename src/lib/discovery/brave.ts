@@ -51,6 +51,34 @@ export async function locateWithBrave(lead: Lead, q: { city: string; center?: { 
   return { evidence: null, requests };
 }
 
+/** Publication date of a page, from its own metadata only (never guessed from text): article:published_time, itemprop datePublished, JSON-LD datePublished, first <time datetime>. */
+export function pageDate(html: string): string | null {
+  const pats = [/<meta[^>]+(?:property|name)=["'](?:article:published_time|og:article:published_time|datePublished)["'][^>]*content=["']([^"']+)["']/i, /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']article:published_time["']/i,
+    /itemprop=["']datePublished["'][^>]*(?:content|datetime)=["']([^"']+)["']/i, /"datePublished"\s*:\s*"([^"]+)"/i, /<time[^>]+datetime=["']([^"']+)["']/i];
+  for (const p of pats) { const m = p.exec(html); if (!m) continue; const t = Date.parse(m[1]); if (Number.isFinite(t)) return new Date(t).toISOString().slice(0, 10); }
+  return null;
+}
+const titleOf = (h: string) => strip(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(h)?.[1] ?? '').slice(0, 110);
+
+/** One Brave query per located person ("Name" + the mission's first topic): a DATED page, fetched by our reader, that names them in the last 24 months is the professional hook the team page lacks. */
+export async function activityWithBrave(lead: Lead, q: { topics: string[]; now: number; center?: { country?: string } }, json: JsonFetcher, page: PageFn, signal?: AbortSignal): Promise<{ evidence: Lead['evidence'][number] | null; requests: number }> {
+  const topic = braveQueries('', q.topics)[0]?.replace(/^empresa\s+/, '').trim(); if (!topic) return { evidence: null, requests: 0 };
+  const cc = q.center?.country?.toUpperCase();
+  const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(`"${lead.name}" ${topic}`)}&count=6&search_lang=es${cc ? `&country=${cc}` : ''}`, signal) as { web?: { results?: { url?: string }[] } } | null;
+  let requests = 1;
+  const used = new Set(lead.evidence.map(e => e.url));
+  const urls = (j?.web?.results ?? []).map(r => r.url ?? '').filter(u => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return u.startsWith('https://') && !used.has(u) && !SKIP.some(s => h === s || h.endsWith('.' + s)); } catch { return false; } }).slice(0, 3);
+  for (const u of urls) {
+    requests++; const p = await page(u, signal); if (!p.ok) continue;
+    const date = pageDate(p.html); if (!date) continue;
+    const age = q.now - Date.parse(date); if (!(age >= -86400_000 && age <= 24 * 30 * 86400_000)) continue;
+    const toks = norm(lead.name).split(/[^a-z0-9]+/).filter(x => x.length >= 2); const t = norm(strip(p.html));
+    if (toks.length < 2 || !toks.every(x => t.includes(x))) continue;
+    return { evidence: { url: p.url, title: titleOf(p.html) || `Página que nombra a ${lead.name}`, claim: `Página fechada (${date}) que nombra a ${lead.name}: "${titleOf(p.html)}".`, date, kind: 'professional_hook' }, requests };
+  }
+  return { evidence: null, requests };
+}
+
 export const braveSource = (page: PageFn): DiscoverySource => ({
   id: 'brave',
   async discover(q, io): ReturnType<DiscoverySource['discover']> {
@@ -74,13 +102,17 @@ export const braveSource = (page: PageFn): DiscoverySource => ({
       requests += r.requests; truncated = truncated || r.truncated; leads.push(...r.leads);
     }));
     // Location by code: the company site does not prove where the PERSON is. One query per person (best 4), and only a page our reader fetched that names them next to the city counts.
-    let located = 0;
+    let located = 0; let active = 0;
     const top = [...leads].sort((x, y) => y.score - x.score).slice(0, 4);
     await Promise.all(top.map(async l => {
       if (left() < 3500 || io.signal?.aborted || requests >= io.maxRequests) { truncated = true; return; }
       const r = await locateWithBrave(l, q, io.json, page, io.signal); requests += r.requests;
-      if (r.evidence) { l.evidence.push(r.evidence); l.score += 3; located++; }
+      if (r.evidence) {
+        l.evidence.push(r.evidence); l.score += 3; located++;
+        // Only for people whose city is already verified: a dated page that names them is the "why now" the team page lacks.
+        if (left() > 2500 && requests < io.maxRequests) { const act = await activityWithBrave(l, q, io.json, page, io.signal); requests += act.requests; if (act.evidence) { l.evidence.push(act.evidence); l.score += 2; active++; } }
+      }
     }));
-    return { leads: leads.slice(0, 8), requests, truncated, error: null, meta: { results: hits.length, sites: orgs.length, located } };
+    return { leads: leads.slice(0, 8), requests, truncated, error: null, meta: { results: hits.length, sites: orgs.length, located, active } };
   },
 });

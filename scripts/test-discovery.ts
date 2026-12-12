@@ -7,7 +7,7 @@ import { pickUrls } from '../src/lib/page-reader';
 import { orgsFromOverpass, extractTeam, looksLikePersonName } from '../src/lib/discovery/team';
 import { orgTeamSource } from '../src/lib/discovery/orgs';
 import { identityKey } from '../src/lib/opportunity-score';
-import { braveSource, braveQueries, sitesFromResults, nameNearCity, locateWithBrave } from '../src/lib/discovery/brave';
+import { braveSource, braveQueries, sitesFromResults, nameNearCity, locateWithBrave, pageDate, activityWithBrave } from '../src/lib/discovery/brave';
 import { openAlexSource, searchTerms, isResearchGoal, leadsFromWorks } from '../src/lib/discovery/openalex';
 import { parseNews, selectItems, blocksAI, leadsFromNews, newsSource, outletsFor } from '../src/lib/discovery/news';
 import type { JsonFetcher } from '../src/lib/discovery/types';
@@ -158,6 +158,24 @@ await test('people on the same team page get distinct source URLs and identity k
   const k = (id: string) => identityKey({ full_name: 'x', organization: null, profile_source_id: id } as never, cat as never);
   assert.notEqual(k('d1'), k('d2')); assert.ok(k('d1').startsWith('acme.example/equipo#rm='));
   const gh = toSeeds([{ ...mk('Ana Pérez'), source: 'github' }]); assert.equal(gh.catalog[0].url, 'https://acme.example/equipo'); // other sources keep their URL
+});
+await test('brave activity: only a page with its OWN date, in the last 24 months, naming the person counts as the professional hook', async () => {
+  assert.equal(pageDate('<meta property="article:published_time" content="2026-11-05T10:00:00Z">'), '2026-11-05'); assert.equal(pageDate('<script type="application/ld+json">{"datePublished":"2026-10-01"}</script>'), '2026-10-01');
+  assert.equal(pageDate('<p>Publicado hace poco</p>'), null);
+  const now = Date.parse('2026-12-12'); const lead = { source: 'brave', key: 'a/b', name: 'Carla Ruiz', org: 'Acme', bio: null, place: 'Rosario', homepage: null, evidence: [], score: 3 };
+  const pages: Record<string, string> = {
+    'https://viejo.example/n': '<title>Charla</title><meta property="article:published_time" content="2020-01-01"><p>Carla Ruiz habló de agentes</p>',
+    'https://sinfecha.example/n': '<title>Nota</title><p>Carla Ruiz lidera agentes</p>',
+    'https://otra.example/n': '<title>Otra persona</title><meta property="article:published_time" content="2026-11-05"><p>Beto Díaz habló</p>',
+    'https://bien.example/n': '<title>Carla Ruiz presentó su plataforma de agentes</title><meta property="article:published_time" content="2026-11-05"><p>Carla Ruiz presentó su plataforma.</p>' };
+  const json: JsonFetcher = async () => ({ web: { results: Object.keys(pages).map(url => ({ url })) } });
+  const page = async (u: string) => (pages[u] ? { ok: true as const, html: pages[u], url: u } : { ok: false as const });
+  // only 3 pages are read per person; order them so the good one is third to prove the others are skipped for the right reason
+  const r = await activityWithBrave(lead, { topics: ['ai'], now }, json, page);
+  assert.equal(r.evidence, null); // viejo, sinfecha, otra: none qualifies within the 3 read
+  const json2: JsonFetcher = async () => ({ web: { results: [{ url: 'https://viejo.example/n' }, { url: 'https://bien.example/n' }] } });
+  const r2 = await activityWithBrave(lead, { topics: ['ai'], now }, json2, page);
+  assert.equal(r2.evidence?.url, 'https://bien.example/n'); assert.equal(r2.evidence?.date, '2026-11-05'); assert.equal(r2.evidence?.kind, 'professional_hook');
 });
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);
