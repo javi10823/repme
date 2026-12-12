@@ -355,3 +355,8 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · ZeroBounce: aviso cuando no responde
 - `verifyMailbox` ahora deja `EMAIL_VERIFY_UNAVAILABLE` (warn) cuando el servicio no da una respuesta usable (clave mala, sin créditos o bloqueo); antes fallaba en silencio. La clave de `.env.local` tiene 31 caracteres y no tiene el formato que yo suponía (32 hex; sin verificar en la documentación). Consultas a `getcredits` desde la red del dueño y desde el sandbox devuelven 403 de Cloudflare (1020) antes de mirar la clave: no concluyente. Pendiente: una búsqueda real desde producción (con permiso del dueño) para ver si aparece el aviso o hay verificaciones.
+
+## 2026-12-12 · 4ª corrida real en Miami (con la clave de ZeroBounce ya cargada)
+- Corrida 2a081f3a (Miami, 25 km, batch 5; servidor local con la clave correcta): costo 0,243 USD (antes 0,155–0,161: +55 %, más llamadas ring1 porque el pozo de Miami ya está gastado: las personas vistas se excluyen), 8 candidatos, 1 viable, 1 seleccionado (solo LinkedIn, sin email). Rechazos: 5 por puertas, 1 por umbral, 1 sin canal.
+- ZeroBounce: 0 verificaciones en esta corrida porque la única seleccionada no tiene email (solo se verifica a las seleccionadas con email personal). No hay avisos `EMAIL_VERIFY_UNAVAILABLE`. Medición inconclusa: la clave responde (100 créditos) pero todavía no se probó en una corrida con emails seleccionados.
+- Lectura: repetir la misma ciudad agota candidatos y sube el costo; para medir ZeroBounce conviene una ciudad con candidatos nuevos o la verificación de los emails ya seleccionados. Perfil devuelto a Rosario.
