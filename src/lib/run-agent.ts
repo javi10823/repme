@@ -26,6 +26,7 @@ import { newsSource } from './discovery/news';
 import { openAlexSource } from './discovery/openalex';
 import { braveSource } from './discovery/brave';
 import { isRunDate } from './semantic-gates';
+import { relatedTopics } from './related-topics';
 import { bumpSourceStats, recordOutcomes, sourceAllowed } from './source-control';
 import { extractNewsPeople } from './discovery/news-extract';
 import { safeFetchText, safeFetchXml } from './safe-fetch';
@@ -81,9 +82,10 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const area = areaOf(profile);
   const nearbyBlock = area ? `<nearby_places radius_km="${area.radius_km}">\n${area.nearby.map(n => `${n.name}${n.admin1 ? ' (' + n.admin1 + ')' : ''}`).join('; ')}\n</nearby_places>\n` : '';
   const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
+  const related = relatedTopics(`${profile.goal ?? ''} ${((pi as { specialties?: string[] }).specialties ?? []).join(' ')}`); // same-field vocabulary widens the pool
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
-    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
+    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}${related.length ? `\nVocabulario del mismo campo (también cuenta como el mismo tema; buscá a quienes trabajan en cualquiera de estos temas, sin alejarte del campo): ${related.join(', ')}.` : ''}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
   let research: any; const tR0 = Date.now();
   if (seeds) research = { output_text: seeds.text, output: [], usage: {} }; // seeds: facts from open APIs, no web search to pay for
   else try {
