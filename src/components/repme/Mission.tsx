@@ -26,9 +26,16 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     display_name: profile.display_name, headline: pi.headline ?? '', city: profile.city, years: pi.years_experience?.toString() ?? '', bio: profile.bio,
     value_offer: pi.value_offer ?? '', specialties: pi.specialties.join(', '), skills: pi.skills.join(', '), industries: pi.industries.join(', '),
     linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '',
-    signature: pi.signature ?? '', goal: profile.goal, batch: Math.min(5, Math.max(1, profile.batch_size || 2)), radius: profile.search_radius_km ?? 0,
+    signature: pi.signature ?? '', goal: profile.goal, batch: Math.min(5, Math.max(1, profile.batch_size || 2)), radius: profile.search_radius_km ?? 0, searchCity: profile.search_city ?? '',
     aff: parsePrefs(profile.affinity_prefs), daily: Math.min(10, Math.max(1, profile.daily_contact_limit || 10)),
   });
+  const [sugg, setSugg] = useState<{ name: string; label: string }[]>([]);
+  const suggTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suggest = (q: string) => {
+    if (suggTimer.current) clearTimeout(suggTimer.current);
+    if (q.trim().length < 2) { setSugg([]); return; }
+    suggTimer.current = setTimeout(async () => { const r = await api.suggestCities(q.trim()); if (r.ok) setSugg(r.data.suggestions); }, 300);
+  };
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(p => ({ ...p, [k]: v }));
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -46,7 +53,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     const input: ProfileEditable = {
       display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url),
       professional_identity: identity, avatar_id: profile.avatar_id, whatsapp_number: profile.whatsapp_number, whatsapp_confirmed: profile.whatsapp_confirmed,
-      whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: f.daily, frequency: 'manual', search_radius_km: f.radius, affinity_prefs: parsePrefs(f.aff),
+      whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: f.daily, frequency: 'manual', search_radius_km: f.radius, search_city: f.searchCity.trim() || null, affinity_prefs: parsePrefs(f.aff),
     };
     const r = await api.saveProfile(input);
     setBusy(null);
@@ -190,9 +197,14 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
             </fieldset>
             <fieldset className="mt-4">
               <legend className="text-[13px] font-semibold">{t('mission.radius.legend')}</legend>
-              <div className="mt-2 flex flex-wrap gap-2">{([[0, t('mission.radius.city')], [25, '25 km'], [50, '50 km'], [100, '100 km'], [200, '200 km']] as const).map(([km, l]) => <button key={km} type="button" disabled={dis} aria-pressed={f.radius === km} onClick={() => set('radius', km)} className={`min-h-11 rounded-xl border px-4 font-semibold ${f.radius === km ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{l}</button>)}</div>
+              <label className="mt-2 block text-[12px] font-semibold">{t('mission.searchCity.label')}
+                <input className={`${inp} mt-1`} maxLength={160} disabled={dis} list="search-city-list" placeholder={f.city || t('mission.searchCity.ph')} value={f.searchCity} onChange={e => { set('searchCity', e.target.value); void suggest(e.target.value); }} autoComplete="off" />
+                <datalist id="search-city-list">{sugg.map(s => <option key={s.label} value={s.label} />)}</datalist>
+              </label>
+              <p className="mt-1 text-[12px] text-ink2">{f.searchCity.trim() ? t('mission.searchCity.other', { city: f.city || '—' }) : t('mission.searchCity.home')}{f.searchCity.trim() && <button type="button" disabled={dis} onClick={() => set('searchCity', '')} className="ml-2 font-semibold text-primary underline-offset-2 hover:underline">{t('mission.searchCity.reset')}</button>}</p>
+              <div className="mt-3 flex flex-wrap gap-2">{([[0, t('mission.radius.city')], [10, '10 km'], [25, '25 km'], [50, '50 km'], [100, '100 km'], [200, '200 km']] as const).map(([km, l]) => <button key={km} type="button" disabled={dis} aria-pressed={f.radius === km} onClick={() => set('radius', km)} className={`min-h-11 rounded-xl border px-4 font-semibold ${f.radius === km ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{l}</button>)}</div>
               <p className="mt-1 text-[12px] text-ink2">{t('mission.radius.hint')}</p>
-              {profile.geo && (profile.search_radius_km ?? 0) > 0 && <p className="mt-1 text-[12px] font-semibold text-primary">{t('mission.radius.searching', { label: profile.geo.label, n: profile.geo.nearby.length, km: profile.geo.radius_km })}</p>}
+              {profile.geo && ((profile.search_radius_km ?? 0) > 0 || !!profile.search_city) && <p className="mt-1 text-[12px] font-semibold text-primary">{t('mission.radius.searching', { label: profile.geo.label, n: profile.geo.nearby.length, km: profile.geo.radius_km })}</p>}
               {!profile.geo && (profile.search_radius_km ?? 0) > 0 && <p className="mt-1 text-[12px] font-semibold text-warn">{t('mission.radius.noGeo')}</p>}
             </fieldset>
           </Card>

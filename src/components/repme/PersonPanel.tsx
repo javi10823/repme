@@ -1,4 +1,5 @@
 'use client';
+import { searchCityOf } from '@/lib/geo-steps';
 import { useEffect, useRef, useState } from 'react';
 import { Ban, ChevronLeft, ChevronRight, MoreHorizontal, NotebookPen, SkipForward, ThumbsDown, Trash2, Undo2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
@@ -92,7 +93,7 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
   const showNote = noteOpen || !!o.note;
   const noteDirty = note !== (o.note ?? '');
   const ring = ringLabel(t, o);
-  const place = placeLabel(t, o, you.city);
+  const place = placeLabel(t, o, searchCityOf(you));
   const s = o.strategy;
   const sentence = selected ? (s?.opening_angle || s?.why_this_person || decisionReason(t, o)) : decisionReason(t, o);
   const fmtDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(locale === 'es' ? 'es' : 'en-US', { dateStyle: 'medium' }) : '');

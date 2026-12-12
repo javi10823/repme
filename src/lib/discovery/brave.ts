@@ -39,9 +39,12 @@ export function nameNearCity(text: string, name: string, city: string, win = 220
 }
 
 /** One Brave query per person ("Name" City): the pages that name them with the city, verified by OUR reader (Brave's snippets are never used as evidence). */
+const ES_CC = new Set(['AR', 'UY', 'CL', 'MX', 'CO', 'PE', 'ES', 'BO', 'PY', 'VE', 'EC', 'CR', 'PA', 'GT', 'HN', 'SV', 'NI', 'CU', 'DO', 'PR']);
+/** Search language from the search country: Spanish-speaking countries (and unknown, as before) search in Spanish; the rest in English. */
+export const braveLang = (cc?: string) => (!cc || ES_CC.has(cc.toUpperCase()) ? 'es' : 'en');
 export async function locateWithBrave(lead: Lead, q: { city: string; center?: { country?: string } }, json: JsonFetcher, page: PageFn, signal?: AbortSignal): Promise<{ evidence: Lead['evidence'][number] | null; requests: number }> {
   const cc = q.center?.country?.toUpperCase();
-  const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(`"${lead.name}" ${q.city}`)}&count=6&search_lang=es${cc ? `&country=${cc}` : ''}`, signal) as { web?: { results?: { url?: string; title?: string }[] } } | null;
+  const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(`"${lead.name}" ${q.city}`)}&count=6&search_lang=${braveLang(cc)}${cc ? `&country=${cc}` : ''}`, signal) as { web?: { results?: { url?: string; title?: string }[] } } | null;
   let requests = 1;
   const urls = (j?.web?.results ?? []).map(r => r.url ?? '').filter(u => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return u.startsWith('https://') && !SKIP.some(s => h === s || h.endsWith('.' + s)); } catch { return false; } }).slice(0, 3);
   for (const u of urls) {
@@ -64,7 +67,7 @@ const titleOf = (h: string) => strip(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(h)?
 export async function activityWithBrave(lead: Lead, q: { topics: string[]; now: number; center?: { country?: string } }, json: JsonFetcher, page: PageFn, signal?: AbortSignal): Promise<{ evidence: Lead['evidence'][number] | null; requests: number }> {
   const topic = braveQueries('', q.topics)[0]?.replace(/^empresa\s+/, '').trim(); if (!topic) return { evidence: null, requests: 0 };
   const cc = q.center?.country?.toUpperCase();
-  const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(`"${lead.name}" ${topic}`)}&count=6&search_lang=es${cc ? `&country=${cc}` : ''}`, signal) as { web?: { results?: { url?: string }[] } } | null;
+  const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(`"${lead.name}" ${topic}`)}&count=6&search_lang=${braveLang(cc)}${cc ? `&country=${cc}` : ''}`, signal) as { web?: { results?: { url?: string }[] } } | null;
   let requests = 1;
   const used = new Set(lead.evidence.map(e => e.url));
   const urls = (j?.web?.results ?? []).map(r => r.url ?? '').filter(u => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return u.startsWith('https://') && !used.has(u) && !SKIP.some(s => h === s || h.endsWith('.' + s)); } catch { return false; } }).slice(0, 3);
@@ -91,7 +94,7 @@ export const braveSource = (page: PageFn): DiscoverySource => ({
       if (requests >= io.maxRequests || left() < 3000 || io.signal?.aborted) { truncated = true; break; }
       requests++;
       const cc = q.center?.country?.toUpperCase();
-      const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=10&search_lang=es${cc ? `&country=${cc}` : ''}`, io.signal) as { web?: { results?: { url?: string; title?: string }[] } } | null;
+      const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=10&search_lang=${braveLang(cc)}${cc ? `&country=${cc}` : ''}`, io.signal) as { web?: { results?: { url?: string; title?: string }[] } } | null;
       if (!j) { failed++; continue; }
       for (const r of j.web?.results ?? []) if (r.url) hits.push({ url: r.url, title: r.title ?? '' });
     }

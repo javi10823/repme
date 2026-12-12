@@ -1,4 +1,5 @@
 'use client';
+import { searchCityOf } from '@/lib/geo-steps';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleCheck, ClipboardPaste, Search, Undo2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
@@ -195,7 +196,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   const zeroCard = zeroState && (
     <Card>
       <h2 className="text-[20px] font-bold">{t(`opps.zero.${zeroState}.title` as TKey)}</h2>
-      <p className="mt-1 text-[14px] text-ink2">{t(`opps.zero.${zeroState}.body` as TKey, { city: profile.city })}</p>
+      <p className="mt-1 text-[14px] text-ink2">{t(`opps.zero.${zeroState}.body` as TKey, { city: searchCityOf(profile) })}</p>
       <p className="mt-2 text-[13px] text-ink2">{t('opps.zero.tips')}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         {nOthers > 0 && <Btn onClick={openOthers}>{t('opps.zero.viewAll', { count: nOthers })}</Btn>}
@@ -256,7 +257,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
       </div>
 
       {!dash && !inFlight && <p className="mt-6 text-[14px] text-ink2">{t('opps.loading')}</p>}
-      {inFlight && <SearchingPanel goal={profile.goal} city={profile.city} stage={runStage} />}
+      {inFlight && <SearchingPanel goal={profile.goal} city={searchCityOf(profile)} stage={runStage} />}
       {dash && !run && !inFlight && (
         <Card className="mt-4 text-center"><h2 className="text-[20px] font-bold">{t('opps.noqueue.title')}</h2><p className="mt-1 text-[14px] text-ink2">{t('opps.noqueue.body')}</p></Card>
       )}

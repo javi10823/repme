@@ -1,4 +1,5 @@
 'use client';
+import { searchCityOf } from '@/lib/geo-steps';
 import { useEffect, useMemo } from 'react';
 import { ChevronRight, CircleCheck, Crosshair, MapPin, Mail, Search, Target } from 'lucide-react';
 import { useI18n } from '@/i18n';
@@ -36,7 +37,7 @@ export function Home({ dash, profile, me, google, onMeChange, api, live, running
   const canSearch = live && !inFlight && !blocked;
   const searchIcon = inFlight ? <Spinner /> : <Search size={15} aria-hidden />;
   const preview: OpportunityView[] = queue.slice(0, 3);
-  const city = profile.city?.trim();
+  const city = searchCityOf(profile).split(',')[0].trim() || undefined;
   // Frees up when the oldest send in the window expires: refresh then.
   const freeIso = me?.send?.left === 0 ? me.send.next_free_at : null;
   useEffect(() => { if (!freeIso || !onMeChange) return; const ms = Date.parse(freeIso) - Date.now() + 1500; if (ms <= 0 || ms > 24 * 3600_000) return; const id = setTimeout(onMeChange, ms); return () => clearTimeout(id); }, [freeIso, onMeChange]);

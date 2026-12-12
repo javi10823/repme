@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { searchCityOf } from '@/lib/geo-steps';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { ringOf } from '@/lib/affinity';
@@ -34,7 +35,7 @@ export const GET = handle(async (req: Request) => {
   const current = opps.length; const shown = new Set(opps.map(o => normName(o.full_name)));
   let earlier: any[] = [];
   if (run) {
-    const city = (c: unknown) => normName((c as { city?: string } | null)?.city ?? '');
+    const city = (c: unknown) => normName(searchCityOf((c ?? {}) as { city?: string; search_city?: string }));
     const target = city(run.profile_snapshot);
     const { data: prevRuns } = await db.from('repme_runs').select('id,profile_snapshot').eq('user_id', user.id).eq('mode', mode).neq('id', run.id).order('started_at', { ascending: false }).limit(60);
     const ids = (prevRuns ?? []).filter(r => target && city(r.profile_snapshot) === target).map(r => r.id);

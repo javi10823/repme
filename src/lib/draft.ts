@@ -1,4 +1,5 @@
 import 'server-only';
+import { homeKmOf, searchCityOf, searchPlaceOf } from './geo-steps';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { AI } from './ai';
@@ -15,7 +16,7 @@ type Opp = Record<string, any>;
 /** One short draft for ONE person the user chose to contact (e.g. promoted from reserve). Uses only facts already saved with the opportunity (strategy + cited evidence); nothing new is researched. */
 export async function draftForOpportunity(profile: Profile, o: Opp, channelKind: string | null): Promise<{ subject: string | null; body: string } | null> {
   const ui = (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en';
-  const st = messageStyle(`${profile.city ?? ''} ${(profile.geo as { label?: string } | null)?.label ?? ''}`, ui);
+  const st = messageStyle(searchPlaceOf(profile as never), ui);
   const channel = msgChannelOf(channelKind);
   const s = (o.strategy ?? {}) as Record<string, any>;
   const evid = (Array.isArray(o.evidence) ? o.evidence : []) as { id: string; claim: string }[];
@@ -28,7 +29,7 @@ Canal del mensaje: ${channel}${limit ? ` (máx. ${limit} caracteres en total)` :
 Usá SOLO los hechos de "persona.hechos_citados" y del perfil del usuario; no inventes nada. El servidor agrega la despedida y la firma.${s.key === 'complementary_expertise' ? `
 ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explorar cómo complementarse o trabajar en equipo (qué pone cada uno), en tono de colegas. Prohibido ofrecer servicios, precios, cotizaciones o propuestas comerciales; no la trates como cliente ni como proveedor.` : ''}`;
   const input = JSON.stringify({
-    usuario: { nombre: profile.display_name, bio: String(profile.bio ?? '').slice(0, 600), titular: pi.headline ?? null, objetivo: profile.goal, ciudad: profile.city },
+    usuario: { nombre: profile.display_name, bio: String(profile.bio ?? '').slice(0, 600), titular: pi.headline ?? null, objetivo: profile.goal, ciudad: searchCityOf(profile as never), ...(homeKmOf(profile as never) > 100 ? { modalidad: 'videollamada de 30 minutos (la persona está lejos: no propongas café presencial; asunto "¿Una videollamada sobre <tema>?")' } : {}) },
     persona: { nombre: o.full_name, cargo: o.role, organizacion: o.organization, afinidad: s.key === 'complementary_expertise' ? 'complementaria' : 'mismo_campo', por_que_encaja: s.why_this_person ?? null, angulo_de_apertura: s.opening_angle ?? null, hechos_citados: evid.slice(0, 4).map(e => e.claim), hecho_de_apertura: opening.claim },
   });
   const r = await callAI({ kind: 'adapt', userId: profile.user_id, runId: o.run_id ?? null, label: 'promote' }, {
@@ -39,6 +40,6 @@ ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explor
   if (!d || r.status === 'incomplete') return null;
   const raw = [d.greeting?.trim(), ...d.paragraphs.slice(0, 3).map(p => p.trim())].filter((x): x is string => !!x).join('\n\n');
   if (!raw) return null;
-  const p = polishDraft(channel === 'email' ? d.subject : null, raw, { channel, lang: st.lang, signature: signatureFor(profile as never), keep: [o.full_name, o.organization ?? '', String(profile.city ?? '')] });
+  const p = polishDraft(channel === 'email' ? d.subject : null, raw, { channel, lang: st.lang, signature: signatureFor(profile as never), keep: [o.full_name, o.organization ?? '', String(profile.city ?? ''), searchCityOf(profile as never)] });
   return { subject: channel === 'email' ? p.subject : null, body: p.body };
 }

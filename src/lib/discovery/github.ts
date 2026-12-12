@@ -36,21 +36,21 @@ const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const MONTHS24 = 24 * 30 * 86400_000;
 
 /** The location names this city as its place: first part before any comma is exactly the city ("Rosario, Santa Fe", "Rosario - Argentina"); every alternative after "/" must say so too. */
-export function cityIs(location: string, city: string): boolean {
-  const c = norm(city).trim(); const ok = new Set(['argentina', 'ar', 'arg', 'santa fe', 'sf', 'republica argentina']);
+export function cityIs(location: string, city: string, region?: string[]): boolean {
+  const c = norm(city).trim(); const ok = new Set(region?.length ? region : ['argentina', 'ar', 'arg', 'santa fe', 'sf', 'republica argentina']);
   const seg = (x: string) => { const parts = norm(x).split(/[,\-–·|]/).map(p => p.replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean); return parts[0] === c && parts.slice(1).every(p => ok.has(p) || p === c); };
   const alts = norm(location).split('/').map(x => x.trim()).filter(Boolean);
   return alts.length > 0 && alts.every(seg);
 }
 
 /** Deterministic checks that turn a GitHub user into a lead, or reject it. Exported for tests. */
-export function toLead(u: GhUser, repos: GhRepo[], q: { city: string; country: string | null; topics: string[]; now: number }): Lead | null {
+export function toLead(u: GhUser, repos: GhRepo[], q: { city: string; country: string | null; region?: string[]; topics: string[]; now: number }): Lead | null {
   if (!u.login || !LOGIN.test(u.login) || u.type !== 'User') return null;
   const name = (u.name ?? '').trim();
   if (nameTokens(name).length < 2) return null;                           // full name only: no handles, no first names
   const loc = norm(u.location ?? '');
-  if (!cityIs(loc, q.city)) return null; // the profile itself must say the city, as THE place ("Villa del Rosario" and "Rosario / Albuquerque" are not Rosario)
-  if (OTHER_COUNTRIES.some(c => loc.includes(c))) return null;            // "Rosario, Colombia" is not Rosario, Argentina
+  if (!cityIs(loc, q.city, q.region)) return null; // the profile itself must say the city, as THE place ("Villa del Rosario" and "Rosario / Albuquerque" are not Rosario)
+  if (OTHER_COUNTRIES.some(c => loc.includes(c) && !(q.region ?? []).includes(c))) return null;            // "Rosario, Colombia" is not Rosario, Argentina
   const url = httpsUrl(u.html_url); if (!url) return null;
   const updated = iso(u.updated_at); const upMs = updated ? Date.parse(updated) : 0;
   const fresh = repos.filter(r => !r.fork && r.pushed_at && q.now - Date.parse(r.pushed_at) <= MONTHS24);

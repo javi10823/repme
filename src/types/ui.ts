@@ -43,9 +43,11 @@ export type ProfileView = {
   avatar_path: string | null; avatar_url: string | null;
   /** Search radius around `city` in km (0 = city only) and the area resolved from it. */
   search_radius_km?: number;
+  /** Where to search when it is not the home city (null/empty = around `city`). */
+  search_city?: string | null;
   /** Who to meet: same field / complementary / both (docs/PLAN-COMPLEMENTARIOS.md). */
   affinity_prefs?: { mode: 'same' | 'both' | 'complementary'; topics: string[]; extra?: string };
-  geo?: { label: string; radius_km: number; name: string; nearby: { name: string; admin1: string | null; km: number }[] } | null;
+  geo?: { label: string; radius_km: number; name: string; home_km?: number; nearby: { name: string; admin1: string | null; km: number }[] } | null;
 };
 export type SourceView = {
   id: string; title: string; url: string | null;

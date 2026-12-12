@@ -36,7 +36,7 @@ import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
 import { reopens, runDiscovery, toSeeds, type SourceStats } from './discovery';
 import { discoveryJson } from './discovery/fetch';
-import { ZONE_TOKEN, goalHash, neutralizeGoal, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
+import { ZONE_TOKEN, goalHash, neutralizeGoal, homeKmOf, regionOf, searchCityOf, searchPlaceOf, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -71,7 +71,11 @@ function buildCatalog(resp: any): Source[] {
 
 type Pass = { funnel?: { sources: number; returned: number; dropped_name: number; dropped_identity: number; kept: number }; catalog: Source[]; research: string; scored: ReturnType<typeof decide>; catMap: Map<string, Source>; inTok: number; outTok: number; tResearchMs: number; tEvalMs: number; label: string };
 
-const msgStyleOf = (profile: Profile) => messageStyle(`${profile.city ?? ''} ${(profile.geo as { label?: string } | null)?.label ?? ''}`, (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en');
+/** The search city is far from where the user lives (>100 km): an in-person coffee is unrealistic, so the message proposes a short video call. */
+const virtualNote = (p: object) => homeKmOf(p) > 100
+  ? `MODALIDAD: el usuario vive a ${homeKmOf(p)} km de esa ciudad. NO propongas un café presencial: proponé una videollamada de 30 minutos. En emails el asunto es "¿Una videollamada sobre <tema concreto>?" (inglés: "Video call about <topic>?"); en el cuerpo, "una videollamada de 30 minutos". No menciones la ciudad del usuario.\n`
+  : '';
+const msgStyleOf = (profile: Profile) => messageStyle(searchPlaceOf(profile), (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en');
 const signatureOf = (profile: Profile) => signatureFor(profile as never);
 
 const areaOf = (profile: Profile): Area | null => {
@@ -91,7 +95,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const related = compPass ? [] : relatedTopics(`${profile.goal ?? ''} ${((pi as { specialties?: string[] }).specialties ?? []).join(' ')}`); // same-field vocabulary widens the pool
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
-    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}${compPass ? `\n${complementBrief(aff, (((profile as any).run_language as Locale) ?? 'es') === 'en' ? 'en' : 'es')}` : ''}${related.length ? `\nVocabulario del mismo campo (también cuenta como el mismo tema; buscá a quienes trabajan en cualquiera de estos temas, sin alejarte del campo): ${related.join(', ')}.` : ''}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
+    `Ciudad objetivo: ${searchCityOf(profile)}. Objetivo: ${profile.goal}${compPass ? `\n${complementBrief(aff, (((profile as any).run_language as Locale) ?? 'es') === 'en' ? 'en' : 'es')}` : ''}${related.length ? `\nVocabulario del mismo campo (también cuenta como el mismo tema; buscá a quienes trabajan en cualquiera de estos temas, sin alejarte del campo): ${related.join(', ')}.` : ''}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
   let research: any; const tR0 = Date.now();
   if (seeds) research = { output_text: seeds.text, output: [], usage: {} }; // seeds: facts from open APIs, no web search to pay for
   else try {
@@ -112,6 +116,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const evalInput = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     `<source_catalog>\n${JSON.stringify(catalog.map(s => ({ id: s.id, title: s.title, url: s.url })))}\n</source_catalog>\n` +
     `<research untrusted="true">\n${research.output_text}\n</research>\n` +
+    virtualNote(profile) +
     `contact_url aportada: ${profile.contact_url ?? 'ninguna'}. Máximo ${seeds ? 4 : wide ? AI.wideCandidates : 3} candidatos.` +
     (wide ? ' NO redactes correo: subject, greeting y paragraphs siempre null (el borrador se escribe después solo para los elegidos). Cada razón y cada campo de strategy, en UNA frase corta.' : '');
   let parsed; const tE0 = Date.now();
@@ -177,15 +182,16 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const batch = Math.min(Number(profile.batch_size) || 2, 5);
     // Geographic escalation (docs/PLAN-DESCUBRIMIENTO.md §B): when the close zone is exhausted for this city+goal, start wider. `wp` is the profile the research model sees:
     // same person, but with the wider zone list and the goal stripped of place names (the zone decides WHERE; the goal only says WHO). The saved profile is untouched.
-    const cityName = String(profile.city ?? '').split(',')[0].trim();
+    const cityName = searchCityOf(profile).split(',')[0].trim();
+    const homeName = String(profile.city ?? '').split(',')[0].trim(); const homeExtra = homeName && homeName !== cityName ? [homeName] : []; // the home city in the goal must not contradict another search city
     const affP = parsePrefs((profile as any).affinity_prefs);
     const gHash = goalHash(String(profile.goal ?? '') + (affP.mode === 'same' ? '' : ` #aff:${affP.mode}:${[...affP.topics].sort().join(',')}`));
     let step: Step = 0; let wp: Profile = profile;
     const widenTo = async (to: Step): Promise<boolean> => {
-      const z = await expandArea(String(profile.city ?? ''), to, areaOf(profile)).catch(() => null);
+      const z = await expandArea(searchCityOf(profile), to, areaOf(profile)).catch(() => null);
       if (!z || z.nearby.length <= (areaOf(wp)?.nearby.length ?? 0)) return false;
-      const g = neutralizeGoal(String(profile.goal ?? ''), cityName, z.nearby.map(n => n.name));
-      wp = { ...profile, goal: g.text, city: `localidades cercanas a ${cityName} (zona ampliada)`, geo: { ...z, escalated: true } } as Profile; step = to; return true;
+      const g = neutralizeGoal(String(profile.goal ?? ''), cityName, [...z.nearby.map(n => n.name), ...homeExtra]);
+      wp = { ...profile, goal: g.text, city: `localidades cercanas a ${cityName} (zona ampliada)`, search_city: null, geo: { ...z, escalated: true } } as Profile; step = to; return true;
     };
     if (!fx && provided.length === 0) {
       try {
@@ -204,11 +210,11 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     if (!fx && provided.length === 0 && discMode !== 'off' && cityName) {
       const pi0 = (profile.professional_identity ?? {}) as Record<string, unknown>;
       const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-      const topics = topicsOf({ specialties: strs(pi0.specialties), skills: strs(pi0.skills), headline: typeof pi0.headline === 'string' ? pi0.headline : null, goal: neutralizeGoal(String(profile.goal ?? ''), cityName).text.split(ZONE_TOKEN).join(' ') }, 3);
-      const center = await cityCenter(String(profile.city ?? '')).catch(() => null);
+      const topics = topicsOf({ specialties: strs(pi0.specialties), skills: strs(pi0.skills), headline: typeof pi0.headline === 'string' ? pi0.headline : null, goal: neutralizeGoal(String(profile.goal ?? ''), cityName, homeExtra).text.split(ZONE_TOKEN).join(' ') }, 3);
+      const center = await cityCenter(searchCityOf(profile)).catch(() => null);
       const pageFn = createFetcher();
       const newsRobots = new Map<string, string | null>(); // robots cache shared by the feed fetches of this run
-      const goalText = neutralizeGoal(String(profile.goal ?? ''), cityName).text.split(ZONE_TOKEN).join(' ');
+      const goalText = neutralizeGoal(String(profile.goal ?? ''), cityName, homeExtra).text.split(ZONE_TOKEN).join(' ');
       const pageAdapter = async (u: string, sg?: AbortSignal) => { const r = await pageFn(u, sg); return r.ok ? { ok: true as const, html: r.html, url: r.url } : { ok: false as const }; };
       const newsFeed = newsSource({
         text: async (u, sg) => { const r = u.endsWith('/robots.txt') ? await safeFetchText(u, { signal: sg }) : await safeFetchXml(u, { signal: sg, robots: newsRobots }); return r.ok ? r.html : null; },
@@ -216,7 +222,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       });
       const allowed = new Map<string, boolean>(); for (const id of ['github', 'openalex', 'news_local', 'brave', 'overpass']) allowed.set(id, (await sourceAllowed(id)).ok); // Admin → Fuentes: off / monthly cap
       const picked = [['github', githubSource()] as const, ['openalex', openAlexSource()] as const, ['news_local', newsFeed] as const, ...(discMode === 'on' && process.env.BRAVE_API_KEY && allowed.get('brave') ? [['brave', braveSource(pageAdapter)] as const] : []), ['overpass', orgTeamSource(pageAdapter)] as const].filter(([id]) => allowed.get(id) !== false).map(([, s]) => s);
-      if (topics.length) discP = runDiscovery(picked, { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, reopen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
+      if (topics.length) discP = runDiscovery(picked, { city: cityName, country: null, region: regionOf((profile.geo as { label?: string } | null)?.label).tokens, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, reopen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
     }
     const esc: { from: { sat: number; returned: number; dropped: number } | null } = { from: null };
     const w1: { sat: number | null; nv: number | null } = { sat: null, nv: null };
@@ -373,7 +379,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     // Public signals (GitHub, Wikidata, news, OpenStreetMap): dated evidence for the best few, strict name+corroboration matching, no keys, never fails the search.
     if (!fx && !deadline.aborted && AI.runDeadlineMs - elapsed() > 6_000) {
       try {
-        const cityOf = String(profile.city ?? '').split(',')[0].trim() || null;
+        const cityOf = searchCityOf(profile).split(',')[0].trim() || null;
         const prioS: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2 };
         const pick = items.filter(x => x.decision !== 'rejected' && x.gates.find(g => g.key === 'identity')?.passed).sort((a, b) => prioS[a.decision] - prioS[b.decision] || b.base - a.base).slice(0, 4);
         if (pick.length) {

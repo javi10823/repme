@@ -74,7 +74,7 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
   // Content checks (audit M1): the cited pages, not only the evaluator's claims, must tie the person to the city and name them.
   const lite: EvLite[] = ev.map(e => ({ kind: e.kind, claim: e.claim, url: catalog.get(e.source_id)?.url ?? null, title: catalog.get(e.source_id)?.title ?? null }));
   const parts = area ? area.label.split(',').slice(1).map(x => x.trim()).filter(Boolean) : [];
-  const country = parts.some(x => normPlace(x) === 'ar' || normPlace(x) === 'argentina') ? 'ar' : null;
+  const lastPart = parts[parts.length - 1] ?? ''; const country = /^[A-Za-z]{2}$/.test(lastPart) ? lastPart.toLowerCase() : parts.some(x => normPlace(x) === 'argentina') ? 'ar' : null;
   const cityOk = !area || cityEvidenceOk(lite, area.name, country, parts);
   const idOk = identityOk(lite, c.full_name, c.organization);
   return [

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile, signedAvatar } from '@/lib/profile';
-import { resolveArea } from '@/lib/geo';
+import { cityCenter, haversineKm, resolveArea } from '@/lib/geo';
 
 export const runtime = 'nodejs';
 const CAPS = { research: true, cvImport: true, publicProfiles: false, replyAnalysis: false, business: false, learning: false, apollo: false, emailTest: false, scheduler: false };
@@ -23,7 +23,7 @@ const Body = z.object({
   professional_identity: Identity.optional(), avatar_id: z.number().int().min(1).max(10).nullable().optional(),
   whatsapp_number: z.string().max(30).nullable().optional(), whatsapp_confirmed: z.boolean().optional(),
   whatsapp_share_enabled: z.boolean().optional(),
-  search_radius_km: z.number().int().min(0).max(200).optional(),
+  search_radius_km: z.number().int().min(0).max(200).optional(), search_city: z.string().max(160).nullable().optional(),
   affinity_prefs: z.object({ mode: z.enum(['same', 'both', 'complementary']), topics: z.array(z.string().max(40)).max(3), extra: z.string().max(60).optional() }).optional(),
   mode: z.literal('networking'), batch_size: z.number().int().min(1).max(5),
   daily_contact_limit: z.number().int().min(1).max(10).optional(), frequency: z.literal('manual').optional(),
@@ -48,8 +48,13 @@ export const POST = handle(async (req: Request) => {
   if (d.whatsapp_share_enabled && !d.whatsapp_confirmed) throw new ApiError(422, 'INVALID_INPUT', 'Confirm the WhatsApp number before enabling sharing');
   // Resolve the search area once, at save time (cached 30 days). Any failure => no area => the engine searches the typed city only.
   const radius = d.search_radius_km ?? (current as any).search_radius_km ?? 0;
-  const geo = radius > 0 ? await resolveArea(d.city, radius).catch(() => null) : null;
-  const { data, error } = await admin().from('repme_profiles').update({ ...d, ...(d.affinity_prefs ? { affinity_prefs: parsePrefs(d.affinity_prefs) } : {}), search_radius_km: radius, geo }).eq('user_id', user.id).select('*').single();
+  const searchCity = d.search_city === undefined ? String((current as any).search_city ?? '').trim() : String(d.search_city ?? '').trim();
+  const target = searchCity || d.city;
+  let geo = await resolveArea(target, Math.max(radius, 1)).catch(() => null);
+  // A search city somewhere else must resolve: falling back silently to the home city would search the wrong place.
+  if (searchCity && !geo) throw new ApiError(422, 'INVALID_INPUT', 'search_city: could not locate that city');
+  if (geo) { const hc = await cityCenter(d.city).catch(() => null); geo = { ...geo, radius_km: radius, nearby: radius > 0 ? geo.nearby : [], ...(hc && searchCity ? { home_km: Math.round(haversineKm(hc.lat, hc.lon, geo.lat, geo.lon)) } : {}) } as typeof geo; }
+  const { data, error } = await admin().from('repme_profiles').update({ ...d, search_city: searchCity || null, ...(d.affinity_prefs ? { affinity_prefs: parsePrefs(d.affinity_prefs) } : {}), search_radius_km: radius, geo: radius > 0 || searchCity ? geo : null }).eq('user_id', user.id).select('*').single();
   if (error) throw new ApiError(503, 'DB_ERROR', 'Could not save profile');
   return NextResponse.json({ profile: await view(data), capabilities: CAPS });
 });

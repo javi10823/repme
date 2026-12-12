@@ -4,7 +4,7 @@ import { widen, type Step, type ZoneArea, type Place } from './geo-steps';
 
 /** Search radius support: GeoNames resolves the city and lists nearby towns; WE compute every distance (haversine), the model never does. */
 export type Nearby = { name: string; admin1: string | null; km: number };
-export type Geo = { id: number; name: string; lat: number; lon: number; label: string; radius_km: number; nearby: Nearby[] };
+export type Geo = { id: number; name: string; lat: number; lon: number; label: string; radius_km: number; nearby: Nearby[]; /** km from the user's home city to the search city (only when they differ) */ home_km?: number };
 
 const TTL_MS = 30 * 24 * 3600 * 1000;
 export const normPlace = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
@@ -116,3 +116,20 @@ export const weeklyCache = {
   },
   async set(key: string, v: unknown): Promise<void> { await admin().from('repme_geo_cache').upsert({ key, payload: v as never, fetched_at: new Date().toISOString() }); },
 };
+
+/** City suggestions for the "search around" field: GeoNames name-prefix search, most populated first, cached 30 days. [] on any failure (the field then just accepts typed text). */
+export type CitySuggestion = { name: string; label: string };
+export async function suggestCities(q: string): Promise<CitySuggestion[]> {
+  const term = q.trim().slice(0, 60); if (term.length < 2) return [];
+  const r = await cached<CitySuggestion[]>(`suggest:${normPlace(term)}`, async () => {
+    const j = await gn('searchJSON', { name_startsWith: term, featureClass: 'P', maxRows: 8, orderby: 'population', lang: 'es', style: 'MEDIUM' });
+    if (!j?.geonames) return null;
+    const out: CitySuggestion[] = []; const seen = new Set<string>();
+    for (const g of j.geonames as any[]) {
+      const label = [g.name, g.adminName1, g.countryCode].filter(Boolean).join(', '); if (seen.has(label)) continue; seen.add(label);
+      out.push({ name: g.name, label });
+    }
+    return out;
+  }).catch(() => null);
+  return r ?? [];
+}

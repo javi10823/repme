@@ -10,6 +10,7 @@ export const msgChannelOf = (kind: string | null | undefined): Channel =>
 
 const ES_COUNTRIES = /argentina|uruguay|chile|m[eé]xico|colombia|per[uú]|espa[nñ]a|spain|bolivia|paraguay|venezuela|ecuador|costa rica|panam[aá]|guatemala|honduras|el salvador|nicaragua|cuba|dominicana|puerto rico/i;
 const ES_CODES = new Set(['AR', 'UY', 'CL', 'MX', 'CO', 'PE', 'ES', 'BO', 'PY', 'VE', 'EC', 'CR', 'PA', 'GT', 'HN', 'SV', 'NI', 'CU', 'DO', 'PR']);
+const EN_CODES = new Set(['US', 'GB', 'CA', 'AU', 'IE', 'NZ']);
 const VOS_CODES = new Set(['AR', 'UY', 'PY']);
 const VOS_COUNTRIES = /argentina|uruguay|paraguay/i;
 
@@ -19,7 +20,8 @@ export function messageStyle(place: string, uiLang: MsgLang): { lang: MsgLang; t
   // Our geo label ends in an ISO country code ("Rosario, Santa Fe, AR"), not the country name: read it too, or the draft falls back to the UI language.
   const codes = place.split(/[,;|/]/).map(x => x.trim().toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x));
   const esCode = codes.some(c => ES_CODES.has(c)); const vosCode = codes.some(c => VOS_CODES.has(c));
-  const lang: MsgLang = ES_COUNTRIES.test(place) || esCode ? 'es' : EN_COUNTRIES.test(place) ? 'en' : uiLang;
+  const enCode = codes.some(c => EN_CODES.has(c));
+  const lang: MsgLang = ES_COUNTRIES.test(place) || esCode ? 'es' : EN_COUNTRIES.test(place) || enCode ? 'en' : uiLang;
   return { lang, treatment: lang === 'en' ? 'en' : VOS_COUNTRIES.test(place) || vosCode ? 'vos' : 'tu' };
 }
 

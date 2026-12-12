@@ -4,7 +4,7 @@ import { normPlace } from './geo';
  *  Pure and free: the same functions run in `decide` and in the offline replay (scripts/replay-saved.ts). */
 export type EvLite = { kind: string; claim: string; url: string | null; title?: string | null };
 
-const FOREIGN_CC: Record<string, string[]> = { ar: ['co', 'mx', 'cl', 'uy', 'pe', 'br', 'es', 've', 'ec', 'bo', 'py', 'cu', 'cr', 'gt', 'pa', 'do', 'pt', 'uk', 'fr', 'de', 'it'] };
+const FOREIGN_CC: Record<string, string[]> = { us: ['ar', 'co', 'mx', 'cl', 'uy', 'pe', 'br', 've', 'ec', 'bo', 'py', 'es', 'pt', 'uk', 'fr', 'de', 'it', 'in', 'ca', 'au', 'cn', 'jp', 'ru'], ar: ['co', 'mx', 'cl', 'uy', 'pe', 'br', 'es', 've', 'ec', 'bo', 'py', 'cu', 'cr', 'gt', 'pa', 'do', 'pt', 'uk', 'fr', 'de', 'it'] };
 const hostOf = (u: string | null) => { try { return u ? new URL(u).hostname.toLowerCase() : ''; } catch { return ''; } };
 
 /** Host under a country-code domain of ANOTHER country than the search's (e.g. urosario.edu.co for a search in Argentina). */

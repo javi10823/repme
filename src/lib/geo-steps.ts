@@ -71,3 +71,25 @@ export function neutralizeGoal(goal: string, cityName: string, places: string[] 
   for (const n of names) { const r = rx(n); if (r.test(text)) { found.push(n); text = text.replace(rx(n), ZONE_TOKEN); } }
   return { text: text.replace(/(\[zona de búsqueda\]\s*(,|y|e|o|u)?\s*){2,}/giu, `${ZONE_TOKEN} `).replace(/\s+/g, ' ').trim(), found };
 }
+
+/** The city the search is centred on: the user's chosen search city, or the city they live in. */
+export const searchCityOf = (p: { city?: unknown; search_city?: unknown }) => String((typeof p.search_city === 'string' && p.search_city.trim()) || p.city || '').trim();
+
+/** Text the message style reads to pick language and treatment: the SEARCH place only (the message is for someone there), never the user's home country. */
+export const searchPlaceOf = (p: { city?: unknown; search_city?: unknown; geo?: unknown }) => `${searchCityOf(p)} ${(p.geo as { label?: string } | null)?.label ?? ''}`;
+
+/** km from the user's home city to the search city (0 when they are the same place or unknown). */
+export const homeKmOf = (p: object) => Number(((p as { geo?: { home_km?: number } | null }).geo)?.home_km) || 0;
+
+const CC_NAMES: Record<string, string[]> = {
+  AR: ['argentina', 'republica argentina', 'arg'], US: ['usa', 'united states', 'estados unidos', 'eeuu', 'us'], UY: ['uruguay'], CL: ['chile'], MX: ['mexico'], CO: ['colombia'], PE: ['peru'], BR: ['brasil', 'brazil'],
+  ES: ['spain', 'espana'], GB: ['united kingdom', 'uk', 'england'], CA: ['canada'], DE: ['germany', 'alemania'], FR: ['france', 'francia'], IT: ['italy', 'italia'], PT: ['portugal'], PA: ['panama'], PY: ['paraguay'], BO: ['bolivia'], EC: ['ecuador'], VE: ['venezuela'],
+};
+const strip = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+/** Country code (lowercase ISO-2) and the words a location may use for the region, from our geo label ("Miami, Florida, US"). Pure. */
+export function regionOf(label: string | null | undefined): { cc: string | null; tokens: string[] } {
+  const parts = String(label ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  const last = parts[parts.length - 1] ?? ''; const cc = /^[A-Za-z]{2}$/.test(last) ? last.toUpperCase() : null;
+  const tokens = [...parts.slice(1).map(strip), ...(cc ? [cc.toLowerCase(), ...(CC_NAMES[cc] ?? [])] : [])].filter(Boolean);
+  return { cc: cc ? cc.toLowerCase() : null, tokens: [...new Set(tokens)] };
+}

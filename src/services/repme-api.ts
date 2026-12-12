@@ -21,6 +21,7 @@ export type ProfileEditable = {
   daily_contact_limit: number;
   frequency: 'manual' | 'daily' | 'weekdays';
   search_radius_km?: number;
+  search_city?: string | null;
   affinity_prefs?: { mode: 'same' | 'both' | 'complementary'; topics: string[]; extra?: string };
 };
 
@@ -72,6 +73,7 @@ export interface RepmeApi {
   sendOpportunity(input: { id: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
   /** Plan (beta/waitlist/owner), onboarding state and remaining quota. */
   getMe(): Promise<ActionResult<MeView>>;
+  suggestCities(q: string): Promise<ActionResult<{ suggestions: { name: string; label: string }[] }>>;
   /** Beta is invite-only: redeem a code to leave the waitlist. */
   redeemInvite(code: string): Promise<ActionResult<{ plan: 'owner' | 'beta' | 'waitlist' }>>;
   completeOnboarding(input: { accept_terms: true; locale?: 'es' | 'en' }): Promise<ActionResult<{ ok: true }>>;

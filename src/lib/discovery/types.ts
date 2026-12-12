@@ -11,6 +11,7 @@ export type Lead = {
 export type DiscoveryQuery = {
   city: string;                 // city name without province ("Rosario")
   country: string | null;       // "Argentina" when known
+  region?: string[];            // words a profile location may use for the search region (state, country code and names), from the search area's label
   topics: string[];             // from specialties/skills/goal, WITHOUT place names
   excludeNames: Set<string>;    // normName of everyone already seen
   excludeKeys: Set<string>;     // identity keys already seen

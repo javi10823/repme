@@ -73,6 +73,7 @@ export const liveApi: RepmeApi = {
   disconnectGoogle: () => call<{ ok: true }>('/api/google', { method: 'DELETE' }),
   sendOpportunity: (input) => call<OpportunityView>('/api/opportunity/send', { method: 'POST', json: input }),
   getMe: () => call<MeView>('/api/me'),
+  suggestCities: (q) => call<{ suggestions: { name: string; label: string }[] }>(`/api/geo/suggest?q=${encodeURIComponent(q)}`),
   redeemInvite: (code) => call<{ plan: 'owner' | 'beta' | 'waitlist' }>('/api/invite/redeem', { method: 'POST', json: { code } }),
   completeOnboarding: (input) => call<{ ok: true }>('/api/onboarding/complete', { method: 'POST', json: input }),
   exportAccount: async () => {
