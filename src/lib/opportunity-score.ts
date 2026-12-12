@@ -120,12 +120,13 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     const failedThr = failedThrs[0];
     const profileUrl = c.profile_source_id ? catalog.get(c.profile_source_id)?.url ?? null : null;
     const fromProfile = profilePoint(profileUrl, c.profile_source_id);
-    const passesAll = !failedPro && !failedThr && !!c.body?.trim();
+    // Owner's rule: a missing email/WhatsApp never blocks a person (only ranks them last); only having NO way at all to reach them (no site, no public profile) does. The draft is written afterwards for the selected, so it is not required here.
+    const passesPro = !failedPro && !failedThr;
     // The identity source itself is a real catalog URL: when it is a social profile (LinkedIn /in/…), it is a channel too.
     // Without any other channel it is only used, as before, for a person who passes everything and has a draft (else: pending contact).
-    if (fromProfile && fromProfile.kind !== 'profile' && (channels.length || passesAll)) channels = sortPoints([...channels, fromProfile]);
+    if (fromProfile && fromProfile.kind !== 'profile' && (channels.length || passesPro)) channels = sortPoints([...channels, fromProfile]);
     // Legacy fallback: no channel at all, but a verified person with a public (non-social) page; the USER contacts them by hand from it.
-    if (!channels.length && passesAll && fromProfile) channels = [fromProfile];
+    if (!channels.length && passesPro && fromProfile) channels = [fromProfile];
     // Near miss: exactly one score threshold failed, by NEAR_MISS points or less, and every identity/location/source gate passed.
     const gap = (g: Gate) => Number(g.params?.min ?? 0) - Number(g.params?.v ?? 0);
     const nearMiss = !failedPro && failedThrs.length === 1 && failedThr.key !== 'threshold_goal' && gap(failedThr) <= NEAR_MISS && (ringOf(c.dimensions.goal.value) ?? 9) <= 2 && !!c.body?.trim() && isHttps(profileUrl);
@@ -140,7 +141,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     if (failedPro) { decision = 'rejected'; reason = `Failed gate "${failedPro.key}": ${failedPro.reason}`; rc = 'failed_gate'; rp = { gate: failedPro.key }; }
     else if (nearMiss) { decision = 'rejected'; reason = `Almost: ${failedThr.reason}`; rc = 'near_miss'; rp = { gate: failedThr.key }; }
     else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; rc = 'below_threshold'; rp = { gate: failedThr.key }; }
-    else if (!channels.length) { decision = 'pending_contact'; reason = 'Passes all professional gates but no direct professional channel with a source was found'; rc = 'pending'; }
+    else if (!channels.length) { decision = 'rejected'; reason = 'Passes every professional gate but there is no way to reach them: no email, WhatsApp, site or public profile'; rc = 'failed_gate'; rp = { gate: 'direct_channel' }; }
     else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; rc = 'valid'; }
     scored.push({ c, key, gates: all, channels, base, decision, manual, direct, near_miss: nearMiss, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
   }

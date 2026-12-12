@@ -60,6 +60,18 @@ async function main() {
     const s = decide(batch.candidates.map(withBody), new Map(catalog.map(c => [c.id, c])), new Set(), 2, null, { researchText: text });
     assert.equal(s.find(x => x.c.full_name.startsWith('Ana'))!.channels.some(ch => ch.kind === 'email'), false);
   });
+  await test('owner rule: no email/WhatsApp and no draft yet does NOT block a person with a public profile (ranked last); with no way to reach them at all → rejected', async () => {
+    const { research, catalog, batch } = await pass('ring1', 'Ciudad objetivo: Rosario.');
+    const text = String(research.output_text).replace(/ana@[^\s"]+/g, 'x');
+    const mk = (over: Record<string, unknown>) => batch.candidates.filter(c => c.full_name.startsWith('Ana')).map(c => withBody({ ...c, greeting: null, paragraphs: [], ...over } as never));
+    const cat = new Map(catalog.map(c => [c.id, c]));
+    const withProfile = decide(mk({ contact_channels: [], recommended_channel: null }), cat, new Set(), 2, null, { researchText: text })[0];
+    assert.notEqual(withProfile.decision, 'pending_contact');
+    if (withProfile.gates.every(g => g.key === 'direct_channel' || g.passed)) { assert.ok(withProfile.channels.length > 0); assert.ok(['selected', 'reserve'].includes(withProfile.decision)); }
+    const nowhere = decide(mk({ contact_channels: [], recommended_channel: null, profile_source_id: null }), cat, new Set(), 2, null, { researchText: text })[0];
+    assert.notEqual(nowhere.decision, 'pending_contact'); assert.equal(nowhere.channels.length, 0);
+    assert.ok(nowhere.decision === 'rejected');
+  });
   await test('excluded names → next suffix (every dev search brings new fictional people)', async () => {
     const { batch } = await pass('ring1', 'Exclusiones: no incluyas a estas personas ya evaluadas: Ana Ficticia (dev 1), Bruno Ficticio (dev 1).');
     assert.ok(batch.candidates.every(c => c.full_name.endsWith('(dev 2)')));
