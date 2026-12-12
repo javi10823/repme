@@ -14,7 +14,8 @@ Estado: diseño (2026-12-12), sin implementar. Decisión del dueño (versión fi
 5. Un rebote o una caída de salud en un buzón **no** frena al otro, pero sí cuenta para el total. Es la razón de separar: el lead generation rebota y recibe más quejas que el networking; así no contamina el buzón con el que contactás personas y postulás.
 6. Siempre uno por uno, aprobado por la persona. Sin envío en tanda ni rotación automática.
 7. Se puede usar el mismo dominio o dos `@gmail.com` distintos (cada buzón tiene su reputación). Para Lead generation se recomienda un dominio propio y no tu Gmail personal.
-8. **Lead generation todavía no existe** y CLAUDE.md prohíbe el V2: asignar buzón a ese grupo queda deshabilitado hasta que el dueño levante la prohibición. Mientras tanto se construye la asignación por grupo y solo `networking` está activo.
+8. Ver `docs/PLAN-LEADS.md`: Lead generation **no envía desde el buzón de Networking**; sin buzón propio del modo solo redacta, y su buzón empieza más conservador (3/día 14 días, luego 5, máx. 10).
+9. **Lead generation todavía no existe** y CLAUDE.md prohíbe el V2: asignar buzón a ese grupo queda deshabilitado hasta que el dueño levante la prohibición. Mientras tanto se construye la asignación por grupo y solo `networking` está activo.
 
 ## Datos (migración 023)
 - `repme_google_accounts`: pasar la PK a `id uuid`; `unique (user_id, email)`; columnas `mode_group text check (mode_group in ('networking','leads')) default 'networking'`; `unique (user_id, mode_group)`, `domain text`, `send_cap_admin int null` (se mueve acá desde el perfil; el del perfil queda como respaldo), `connected_at` ya existe. Relleno: la cuenta actual pasa a `networking`.

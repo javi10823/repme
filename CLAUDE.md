@@ -1,6 +1,6 @@
 # CLAUDE.md — RepMe
 
-Representante personal con IA (V1 = solo Networking; V2 prohibido). Beta cerrada por invitación. Este archivo manda sobre `md-specs/CLAUDE.md` (documento viejo del Builder Day, desactualizado).
+Representante personal con IA (V1 = Networking, ya en uso; V2 = modo Lead generation, habilitado por el dueño el 2026-12-12: se planifica en `docs/PLAN-LEADS.md` y se construye por etapas, con permiso del dueño para cada corrida real). Beta cerrada por invitación. Este archivo manda sobre `md-specs/CLAUDE.md` (documento viejo del Builder Day, desactualizado).
 
 ## Reglas permanentes
 - Responder al dueño en español. Decidir las dudas abiertas con criterio propio y recomendar; no devolver decisiones.
