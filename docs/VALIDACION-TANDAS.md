@@ -37,3 +37,14 @@ Suplentes: Scheper (Las Parejas), Nino Legal (Córdoba), Interio (Rosario), Muje
 - **Válidos (6):** #1 a #6, todos email personal; proveedores observados: Google Workspace y Hostinger (ninguno Microsoft).
 - **`do_not_mail` por casilla de rol (2):** #7 (ventas@) y #8 (info@). Quedan **retenidas**: ZeroBounce las desaconseja y rinden menos.
 - Apollo no se usó (0 créditos). Pendiente: OK del dueño al mensaje de ejemplo antes de enviar.
+
+### Tanda 1 · ENVIADA (2026-12-12, aprobada por el dueño; desde javier@devlabs.dev, texto plano, sin enlaces, con línea de baja)
+| # | Empresa | Iniciales | Grupo | Email | Proveedor destino | Enviado | Rebote | Respuesta | Reunión |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | Tree Ingeniería | FF | Caliente | personal (ZeroBounce válido) | Hostinger | sí | ninguno al enviar | — | — |
+| 2 | Satellites on Fire | FRV | Caliente | personal (válido) | Google | sí | ninguno al enviar | — | — |
+| 3 | Tintte | GF | Caliente | personal (válido) | Google | sí | ninguno al enviar | — | — |
+| 4 | ChytaPay | AD | Tibio | personal (válido) | Hostinger | sí | ninguno al enviar | — | — |
+| 5 | Muu | MF | Tibio | personal (válido) | Hostinger | sí | ninguno al enviar | — | — |
+| 6 | esubasta | MA | Tibio | personal (válido) | Google | sí | ninguno al enviar | — | — |
+Retenidas: #7 Luvirma y #8 Depocity (casilla de rol, `do_not_mail`). Seguimiento único: a los 5–7 días hábiles (~18–21/12) en el mismo hilo, con algo nuevo. Próxima revisión de rebotes y respuestas: 2026-12-13.
