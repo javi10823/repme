@@ -284,3 +284,8 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 - Cuántas oportunidades seleccionar: hasta 5 (antes 2; migración del check, tope de filas guardadas = máx(6, lote+3)). El dueño quedó en 5. Ojo: seleccionar más no crea candidatos; si pocos cumplen los filtros, serán menos (sin relleno).
 - Evidencia citada y motivos de las dimensiones que estaban en inglés se tradujeron (`scripts/translate-evidence.ts`, uso único); las nuevas corridas usan el idioma de la interfaz.
 - 2026-12-12: borrados a pedido del dueño los 24 registros de uso de usuarios eliminados (1,01 USD, 6 búsquedas); el gasto total del período baja en ese monto.
+
+## 2026-12-12 · ZeroBounce (verificación de buzón) listo, apagado hasta tener clave
+- `verifyMailbox` (email-verify.ts): solo para emails personales de las personas SELECCIONADAS, caché 30 días por hash (tabla `repme_email_checks`, migración 018), tope mensual 2 USD (fila `email_verify` en `repme_source_settings`, modo `shadow`), costo provisional 0,009 USD por email. Sin `ZEROBOUNCE_API_KEY` no hace nada. En `shadow`/`testing` solo mide; en `on` descarta invalid/spamtrap/abuse/do_not_mail y baja catch-all a confianza media. `/privacy` menciona el envío de la dirección.
+- Pendiente del dueño: crear la cuenta, cargar la clave en Vercel y confirmar precio real. Luego 2–3 semanas en `shadow`, comparar con los rebotes reales (botón "Rebotó") y pasar a `on` si hay ganancia.
+- Plan de ciudad de búsqueda libre: docs/PLAN-CIUDAD-BUSQUEDA.md (sin implementar).

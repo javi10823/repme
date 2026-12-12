@@ -26,6 +26,7 @@ export const SOURCES: SourceDef[] = [
   { id: 'wikidata', kind: 'discovery', paid: false, base: 'planned', terms: 'Wikidata Query Service, CC0' },
   { id: 'openalex', kind: 'discovery', paid: false, env: 'OPENALEX_API_KEY', base: 'active', follows: 'discovery_mode', terms: 'OpenAlex (CC0 data); works without a key on a small shared daily budget, a free key gives its own; research goals only' },
   { id: 'brave', kind: 'search', paid: true, env: 'BRAVE_API_KEY', base: 'active', follows: 'discovery_mode', terms: 'Brave Search API; results are not stored, only pages the reader confirmed' },
+  { id: 'email_verify', kind: 'contact', paid: true, env: 'ZEROBOUNCE_API_KEY', base: 'active', terms: 'ZeroBounce API: only the email address is sent, to check that the mailbox exists; cached 30 days; monthly cap in Admin → Fuentes' },
   { id: 'exa', kind: 'search', paid: true, env: 'EXA_API_KEY', base: 'planned', terms: 'Exa; only if Brave does not reach the target' },
   { id: 'places', kind: 'discovery', paid: true, env: 'GOOGLE_PLACES_API_KEY', base: 'planned', terms: 'Google Places, leads mode only' },
   { id: 'currents', kind: 'discovery', paid: false, env: 'CURRENTS_API_KEY', base: 'planned', terms: 'Currents API free tier, measured in shadow against GDELT' },

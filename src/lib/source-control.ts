@@ -7,7 +7,7 @@ import { normName } from './norm';
  *  The global REPME_DISCOVERY mode and the 50 USD global budget still rule above this. Reads degrade to "everything allowed" if the table is missing. */
 export type SourceSetting = { source_id: string; mode: 'off' | 'shadow' | 'testing' | 'on'; monthly_cap_usd: number | null };
 /** Provisional unit prices (USD per request) for sources that bill per call; checked against the provider panel in the cost review. */
-export const SOURCE_UNIT_USD: Record<string, number> = { brave: 0.005 };
+export const SOURCE_UNIT_USD: Record<string, number> = { brave: 0.005, email_verify: 0.009 };
 
 let cache: { at: number; rows: Map<string, SourceSetting>; spend: Map<string, number> } | null = null;
 export const clearSourceCache = () => { cache = null; };

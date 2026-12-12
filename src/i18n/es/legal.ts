@@ -44,6 +44,7 @@ export const legal = {
   "legal.privacy.s4.l2": "Supabase: base de datos, autenticación y almacenamiento de archivos.",
   "legal.privacy.s4.l3": "Vercel: alojamiento de la aplicación.",
   "legal.privacy.s4.l4": "GeoNames: nombres de lugares. Solo se envía la ciudad.",
+  "legal.privacy.s4.l6": "ZeroBounce (verificación de emails): solo la dirección de correo de la persona recomendada, para comprobar que el buzón exista. No se envía nada más.",
   "legal.privacy.s4.l5": "Google: solo si conectas Gmail. Se pide únicamente el permiso de enviar, los tokens se guardan cifrados y RepMe nunca lee tu bandeja de entrada.",
   "legal.privacy.s5.h": "5. Conservación",
   "legal.privacy.s5.p1": "Como política, las personas que encontró RepMe y que no apruebas se eliminan después de 90 días. Tus datos de cuenta y perfil se conservan mientras tengas la cuenta.",

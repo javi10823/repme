@@ -12,8 +12,8 @@ import { decide, identityKey, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
-import { checkEmailDomain } from './email-verify';
-import { hasDirect } from './contact-points';
+import { checkEmailDomain, verifyMailbox, BAD_MAILBOX } from './email-verify';
+import { hasDirect, isGenericEmail } from './contact-points';
 import { readPages, type ReadTarget } from './page-reader';
 import { collectSignals, httpJson, type Signal } from './signals';
 import { safePhotoUrl } from './page-extract';
@@ -411,6 +411,22 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       for (const ch of s.channels) { if (ch.kind === 'email' && (await checkEmailDomain(ch.value)) === 'no_mx') { obsLog('warn', 'run', 'EMAIL_DOMAIN_NO_MX', 'Email dropped: its domain has no mail server', { run_id: runId, user_id: uid }); continue; } keep.push(ch); }
       if (keep.length !== s.channels.length) { s.channels = keep; s.direct = hasDirect(keep); }
     }));
+    // Paid mailbox check (ZeroBounce) only for the people actually selected and only personal addresses (a shared mailbox is already marked). Off without a key; 'shadow'/'testing' only measure; 'on' drops dead mailboxes.
+    if (!fx) {
+      let billed = 0, checked = 0, bad = 0;
+      for (const s of items.filter(x => x.decision === 'selected')) {
+        const keep: typeof s.channels = [];
+        for (const ch of s.channels) {
+          if (ch.kind !== 'email' || isGenericEmail(ch)) { keep.push(ch); continue; }
+          const v = await verifyMailbox(ch.value);
+          if (v.status !== 'skipped') { checked++; if (v.billed) billed++; if (BAD_MAILBOX.has(v.status)) bad++; }
+          if (v.mode === 'on' && BAD_MAILBOX.has(v.status)) { obsLog('warn', 'run', 'EMAIL_MAILBOX_INVALID', 'Email dropped: mailbox verifier says it cannot receive mail', { run_id: runId, user_id: uid }); continue; }
+          keep.push(v.mode === 'on' && v.status === 'catch-all' ? { ...ch, confidence: 'medium' } : ch);
+        }
+        if (keep.length !== s.channels.length) { s.channels = keep; s.direct = hasDirect(keep); }
+      }
+      if (checked) void bumpSourceStats(profile.user_id, [{ id: 'email_verify', leads: checked, after_prefilter: checked - bad, requests: billed, meta: { api_calls: billed } }]);
+    }
     const rows = items.map(s => {
       const c = s.c; const catMap = s.catMap;
       const selected = s.decision === 'selected';

@@ -44,6 +44,7 @@ export const legal: Record<keyof typeof es, string> = {
   "legal.privacy.s4.l2": "Supabase: database, authentication and file storage.",
   "legal.privacy.s4.l3": "Vercel: application hosting.",
   "legal.privacy.s4.l4": "GeoNames: place names. Only the city is sent.",
+  "legal.privacy.s4.l6": "ZeroBounce (email verification): only the email address of the recommended person, to check that the mailbox exists. Nothing else is sent.",
   "legal.privacy.s4.l5": "Google: only if you connect Gmail. Only the permission to send is requested, tokens are stored encrypted, and RepMe never reads your inbox.",
   "legal.privacy.s5.h": "5. Retention",
   "legal.privacy.s5.p1": "As a matter of policy, people RepMe found and that you do not approve are deleted after 90 days. Your account and profile data are kept while you have the account.",

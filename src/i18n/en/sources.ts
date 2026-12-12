@@ -42,6 +42,8 @@ export const sources: Record<keyof typeof es, string> = {
   "src.openalex.what": "Researchers by their institution's city, for academic goals.",
   "src.brave.name": "Brave Search (API)",
   "src.brave.what": "A cheaper alternative web search per query. Pending a trial.",
+  "src.email_verify.name": "Email verification (ZeroBounce)",
+  "src.email_verify.what": "Checks that an email mailbox exists before recommending it, to avoid bounces. Only the address is sent. In test mode it only measures.",
   "src.exa.name": "Exa (API)",
   "src.exa.what": "Semantic people search. Only if Brave does not reach the target.",
   "src.places.name": "Google Places (API)",

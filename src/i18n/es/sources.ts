@@ -42,6 +42,8 @@ export const sources = {
   "src.openalex.what": "Investigadores según la ciudad de su institución, para objetivos académicos.",
   "src.brave.name": "Brave Search (API)",
   "src.brave.what": "Búsqueda web alternativa y más barata por consulta. Pendiente de prueba.",
+  "src.email_verify.name": "Verificación de emails (ZeroBounce)",
+  "src.email_verify.what": "Comprueba que el buzón de un email exista antes de recomendarlo, para evitar rebotes. Solo se envía la dirección. En modo prueba solo mide.",
   "src.exa.name": "Exa (API)",
   "src.exa.what": "Búsqueda semántica de personas. Solo si Brave no alcanza la meta.",
   "src.places.name": "Google Places (API)",
