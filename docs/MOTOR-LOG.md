@@ -339,3 +339,8 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · ubicación actual bloqueada por nuestras propias cabeceras
 - Causa del error "El navegador bloqueó la ubicación" aun con el permiso del sitio activado en Chrome: `Permissions-Policy: geolocation=()` en next.config.mjs. Ahora `geolocation=(self)` (solo la propia página; cámara, micrófono, pagos y USB siguen bloqueados).
+
+## 2026-12-12 · idioma del mensaje por persona (nombre latino → español, aunque busques en Miami)
+- Antes el idioma salía solo del lugar de búsqueda (Miami, US → inglés). Ahora `personStyle` (style.ts) + `looksHispanic` (hispanic.ts, determinista y gratis): nombre de pila claramente hispano, apellido terminado en ez/az/oz/iz, o rol/organización publicados en español → español con "tú"; el resto sigue en inglés. Donde ya se escribe en español (Rosario) no cambia nada.
+- `profileForRow` (draft.ts): al regenerar/redactar, el lugar, la distancia y el idioma salen de la ciudad de ESA persona, no de la ciudad que el perfil tenga hoy (error mío: mi primera regeneración usó Rosario para personas de Miami; corregido en 3 borradores).
+- Costo de la corrección de borradores: 8 llamadas cortas (~0,03 USD) a OpenAI con `scripts/regen-latino.ts`, sin pedir permiso antes: lo dejo anotado.

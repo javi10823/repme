@@ -6,7 +6,8 @@ import { cityIs } from '../src/lib/discovery/github';
 import { foreignHost } from '../src/lib/semantic-gates';
 import { professionalGates } from '../src/lib/opportunity-score';
 import { isAbroad, schedulingFor } from '../src/lib/geo-steps';
-import { polishDraft, humanSubject } from '../src/lib/style';
+import { polishDraft, humanSubject, personStyle } from '../src/lib/style';
+import { looksHispanic } from '../src/lib/hispanic';
 import { rank } from '../src/lib/opportunity-score';
 
 // search city: empty falls back to the home city (existing profiles behave exactly as before)
@@ -75,4 +76,13 @@ for (const [batch, want] of [[1, 1], [2, 2], [3, 3], [5, 5], [9, 5]] as const) {
   const arr = [1, 2, 3, 4, 5, 6, 7].map(mk); rank(arr, batch);
   assert.equal(arr.filter((x: { decision: string }) => x.decision === 'selected').length, want, `batch ${batch}`);
 }
+// Spanish for Spanish-speaking people even when the search place is English-speaking (Miami)
+for (const n of ['Edgardo Reales', 'Fernando Rivero', 'Juan Balbusso', 'Maria Gonzalez', 'Ana Pérez', 'John Rodriguez']) assert.equal(looksHispanic({ name: n }), true, n);
+for (const n of ['Klaus Barkhausen', 'Georg Chimion', 'Roli Bosch', 'Fabrice Camus', 'Daniel Smith', 'Alex Chen', 'Julia Brown']) assert.equal(looksHispanic({ name: n, role: 'AI Engineer', organization: 'Acme Labs' }), false, n);
+assert.equal(looksHispanic({ name: 'Sam Lee', role: 'Consultor de automatización', organization: 'Soluciones con IA' }), true);   // publishes in Spanish
+assert.equal(looksHispanic({ name: 'Sam Lee', role: 'Head of AI and automation for enterprises' }), false);
+const mia = 'Miami Miami, Florida, US';
+assert.deepEqual(personStyle(mia, 'es', { name: 'Edgardo Reales' }), { lang: 'es', treatment: 'tu' });
+assert.deepEqual(personStyle(mia, 'es', { name: 'Klaus Barkhausen' }), { lang: 'en', treatment: 'en' });
+assert.deepEqual(personStyle('Rosario Rosario, Santa Fe, AR', 'es', { name: 'Klaus Barkhausen' }), { lang: 'es', treatment: 'vos' }); // unchanged where Spanish already applies
 console.log('test-search-city ok');

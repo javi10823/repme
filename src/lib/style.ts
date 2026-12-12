@@ -1,3 +1,4 @@
+import { looksHispanic } from './hispanic';
 /** Message style: shared by the generator (server) and the editor (client). No server-only imports. */
 export type MsgLang = 'es' | 'en';
 export type Treatment = 'vos' | 'tu' | 'en';
@@ -23,6 +24,12 @@ export function messageStyle(place: string, uiLang: MsgLang): { lang: MsgLang; t
   const enCode = codes.some(c => EN_CODES.has(c));
   const lang: MsgLang = ES_COUNTRIES.test(place) || esCode ? 'es' : EN_COUNTRIES.test(place) || enCode ? 'en' : uiLang;
   return { lang, treatment: lang === 'en' ? 'en' : VOS_COUNTRIES.test(place) || vosCode ? 'vos' : 'tu' };
+}
+
+/** Like messageStyle, but per person: in an English-speaking place, someone who looks Spanish-speaking (name, surname or what they publish) gets the message in Spanish with "tú". */
+export function personStyle(place: string, uiLang: MsgLang, person: { name: string; role?: string | null; organization?: string | null }): { lang: MsgLang; treatment: Treatment } {
+  const base = messageStyle(place, uiLang);
+  return base.lang === 'en' && looksHispanic(person) ? { lang: 'es', treatment: 'tu' } : base;
 }
 
 /** Whole-sentence clichés: safe to delete. */

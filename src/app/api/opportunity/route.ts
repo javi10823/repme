@@ -11,7 +11,7 @@ import { isMissingColumn, rereadContacts, withChannelGate } from '@/lib/contact-
 import { safePhotoUrl } from '@/lib/page-extract';
 import { createFetcher } from '@/lib/safe-fetch';
 import { log } from '@/lib/log';
-import { messageStyle, msgChannelOf, polishDraft, signatureFor } from '@/lib/style';
+import { personStyle, msgChannelOf, polishDraft, signatureFor } from '@/lib/style';
 import type { User } from '@supabase/supabase-js';
 
 export const runtime = 'nodejs';
@@ -137,7 +137,7 @@ export const PATCH = handle(async (req: Request) => {
     const better = recommendedOf(row.contact_channels as never);
     if (row.decision === 'selected' && better && better !== row.recommended_channel && (row.status === 'candidate' || row.status === 'approved') && row.body) {
       const profile = await getOrCreateProfile(user) as Record<string, any>;
-      const st = messageStyle(searchPlaceOf(profile as never), (profile.run_language === 'en' ? 'en' : 'es'));
+      const st = personStyle(searchPlaceOf(profile as never), (profile.run_language === 'en' ? 'en' : 'es'), { name: row.full_name, role: row.role, organization: row.organization });
       const p = polishDraft(better === 'email' ? row.subject : null, row.body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: schedulingFor(profile as never, row.place_km) });
       const { data: upd } = await db.from('repme_opportunities').update({
         recommended_channel: better, subject: better === 'email' ? p.subject : null, body: p.body,

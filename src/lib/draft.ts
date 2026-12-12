@@ -1,10 +1,11 @@
 import 'server-only';
+import { cityCenter, haversineKm, normPlace } from './geo';
 import { isRemoteFor, schedulingFor, searchCityOf, searchPlaceOf } from './geo-steps';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { AI } from './ai';
 import { callAI } from './usage';
-import { messageStyle, msgChannelOf, polishDraft, signatureFor, CHAR_LIMIT } from './style';
+import { personStyle, msgChannelOf, polishDraft, signatureFor, CHAR_LIMIT } from './style';
 import { messageStylePrompt } from './prompts';
 import type { Locale } from '@/i18n/core';
 
@@ -14,9 +15,20 @@ type Profile = Record<string, any> & { user_id: string };
 type Opp = Record<string, any>;
 
 /** One short draft for ONE person the user chose to contact (e.g. promoted from reserve). Uses only facts already saved with the opportunity (strategy + cited evidence); nothing new is researched. */
-export async function draftForOpportunity(profile: Profile, o: Opp, channelKind: string | null): Promise<{ subject: string | null; body: string } | null> {
+/** The profile as it was for THIS person: if they were found in another city than the profile searches in today (the owner switched cities since), the place, language and distance come from their own city. */
+export async function profileForRow(profile: Profile, o: Opp): Promise<Profile> {
+  const rowCity = String(o.city ?? '').split(',')[0].trim();
+  if (!rowCity || normPlace(rowCity) === normPlace(searchCityOf(profile as never).split(',')[0])) return profile;
+  const [there, home] = await Promise.all([cityCenter(rowCity).catch(() => null), profile.device_lat != null && profile.device_lon != null ? Promise.resolve({ lat: Number(profile.device_lat), lon: Number(profile.device_lon) }) : cityCenter(String(profile.city ?? '')).catch(() => null)]);
+  if (!there) return profile;
+  const homeKm = home ? Math.round(haversineKm(home.lat, home.lon, there.lat, there.lon)) : 0;
+  return { ...profile, search_city: rowCity, geo: { label: `${rowCity}, ${there.country}`, home_km: homeKm } };
+}
+
+export async function draftForOpportunity(profile0: Profile, o: Opp, channelKind: string | null): Promise<{ subject: string | null; body: string } | null> {
+  const profile = await profileForRow(profile0, o);
   const ui = (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en';
-  const st = messageStyle(searchPlaceOf(profile as never), ui);
+  const st = personStyle(searchPlaceOf(profile as never), ui, { name: String(o.full_name ?? ''), role: o.role, organization: o.organization });
   const channel = msgChannelOf(channelKind);
   const s = (o.strategy ?? {}) as Record<string, any>;
   const evid = (Array.isArray(o.evidence) ? o.evidence : []) as { id: string; claim: string }[];
