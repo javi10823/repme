@@ -18,3 +18,21 @@ Solo si el paso 2 llega a bandeja: retomar la campaña pausada con el mensaje de
 - **Reabrir Apollo / correo aportado:** B < 10 %.
 - **Revisar oferta o segmento (no el motor):** llega a bandeja pero 0 respuestas positivas en 60–100 envíos. Con 100 envíos y < 2 positivas se congela el modo.
 - Registrar el resultado en `docs/MOTOR-LOG.md` (fecha, cifras, decisión).
+
+## Resultado del paso 1 (2026-12-12, medido por Claude con web pública, costo 0)
+Muestra: 30 empresas de Argentina de la planilla del dueño (12 Rosario, 10 CABA, 8 Córdoba + 2 de Rosario), en 3 lotes revisados por agentes independientes, **sin ver los datos de Apollo**, sin LinkedIn, sin adivinar correos, sin OpenAI. Solo cifras agregadas (sin personas).
+
+| Medida | Resultado |
+|---|---|
+| A · decisor nombrado en fuente pública | 14 de 30 (47 %) |
+| B · correo publicado de esa persona | 2 de 30 (7 %), ambos con reservas |
+| B · solo correo genérico (info@, ventas@…) | 18 de 30 |
+| B · solo formulario o WhatsApp | 3 de 30 |
+| B · ninguno | 7 de 30 |
+| C · señal fechada ≤ 180 días | 2 de 30 (7 %; 3 si se cuenta una feria) |
+| A y B juntos (decisor + correo suyo) | **2 de 30 (7 %)** |
+| A + correo genérico de la empresa | 10 de 30 (33 %) |
+
+**Corte fijado: < 3 de 30 con decisor y correo publicado → el diseño actual no alcanza.** Resultado 2 de 30: **el corte se activa** (por poco y con casos dudosos).
+Salvedades: (1) mi herramienta de búsqueda web trae poca prensa de Argentina y no ve sitios hechos con JavaScript, así que A y C pueden estar subestimados; RepMe usa más fuentes (news_local, web_search de OpenAI, GDELT) que esta prueba; (2) una muestra de 30 de un solo usuario y un solo país es una alerta, no una constante; (3) no se midió catch-all ni llegada a bandeja (pasos 2 y 3 siguen pendientes y son del dueño).
+Lectura: encontrar a la persona es factible (~47 %); lo que falta es **el correo directo**, que casi nunca está publicado. Para este segmento, RepMe rendiría sobre todo por LinkedIn/WhatsApp manual o con un correo que aporte el usuario.
