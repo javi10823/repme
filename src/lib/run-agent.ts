@@ -6,9 +6,11 @@ import { AI, BatchSchema, withBody, type Cand } from './ai';
 import { callAI } from './usage';
 import { log as obsLog } from './log';
 import { complementBrief, complementOk, parsePrefs, type AffinityPrefs } from './complement';
-import { evalPromptFor, researchPrompt, researchPromptWide, type Area } from './prompts';
+import type { Area } from './prompts';
+import { modeSpec } from './modes';
+import type { ObjectiveMode } from '@/types/ui';
 import { draftForOpportunity } from './draft';
-import { decide, identityKey, rank, type Source } from './opportunity-score';
+import { identityKey, type decide, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
@@ -100,7 +102,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   if (seeds) research = { output_text: seeds.text, output: [], usage: {} }; // seeds: facts from open APIs, no web search to pay for
   else try {
     research = await callAI({ kind: 'research', userId: profile.user_id, runId, label }, {
-      model: AI.model, instructions: wide ? researchPromptWide(area, ((profile as any).run_language as Locale) ?? 'es') : researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es', compPass ? aff : null), input,
+      model: AI.model, instructions: wide ? modeOf(profile).prompts.researchWide(area, ((profile as any).run_language as Locale) ?? 'es') : modeOf(profile).prompts.research(ring, area, ((profile as any).run_language as Locale) ?? 'es', compPass ? aff : null), input,
       reasoning: { effort: 'low' }, tools: [webSearchTool(ring, enrich, provided.length > 0)], tool_choice: 'required', // 'none' was tried 2026-12-12 and reverted: it halves the web searches (docs/MOTOR-LOG.md)
       max_tool_calls: wide ? AI.wideWebCalls : maxWebCallsFor(ring, enrich), include: ['web_search_call.action.sources'], store: false,
       max_output_tokens: wide ? AI.wideResearchMaxTokens : AI.researchMaxTokens,
@@ -122,7 +124,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   let parsed; const tE0 = Date.now();
   try {
     parsed = await callAI({ kind: 'evaluation', userId: profile.user_id, runId, label }, {
-      model: AI.model, instructions: evalPromptFor(area, ((profile as any).run_language as Locale) ?? 'es', msgStyleOf(profile), parsePrefs((profile as any).affinity_prefs)), input: evalInput, reasoning: { effort: 'none' }, store: false,
+      model: AI.model, instructions: modeOf(profile).prompts.evaluate(area, ((profile as any).run_language as Locale) ?? 'es', msgStyleOf(profile), parsePrefs((profile as any).affinity_prefs)), input: evalInput, reasoning: { effort: 'none' }, store: false,
       max_output_tokens: wide ? AI.wideDecisionMaxTokens : AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
     }, { parse: true, signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
   } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
@@ -140,8 +142,11 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
   if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
   funnel.kept = cands.length;
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs), remote: isAbroad(profile) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
+  return { catalog, research: String(research.output_text ?? ''), scored: modeOf(profile).scoring.decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs), remote: isAbroad(profile) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
+
+/** The spec of the mode this profile runs in (today always Networking; docs/PLAN-LEADS.md). */
+const modeOf = (profile: unknown) => modeSpec(((profile as { mode?: string } | null)?.mode as ObjectiveMode | undefined) ?? 'networking');
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[]; engine?: 'A' | 'B'; discovery?: 'off' | 'shadow' | 'on' }) {
   const { runId, profile, provided } = opts;
@@ -240,7 +245,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         if (!cur || val(it) < val(cur) || (val(it) === val(cur) && it.base > cur.base)) byName.set(k, it);
       }
       items = [...byName.values()].map(x => ({ ...x, decision: x.decision === 'selected' ? 'reserve' : x.decision }) as Item);
-      rank(items, batch);
+      modeOf(profile).scoring.rank(items, batch);
     };
     const nSel = () => items.filter(x => x.decision === 'selected').length;
     /** Recommended people who have a published email/WhatsApp (not just a profile, site or form). */
@@ -289,7 +294,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const photo = safePhotoUrl(photos.get(k)) ?? x.photo ?? null; // link only, from the person's own page; revalidated here
           const pagesOk = !!x.pagesOk || okKeys.has(k);
           if (!obs?.length) return { ...x, pagesRead: true, pagesOk, photo };
-          const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP, remote: isAbroad(profile) });
+          const [s] = modeOf(profile).scoring.decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP, remote: isAbroad(profile) });
           return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, pagesOk, photo } as Item;
         });
         merge();

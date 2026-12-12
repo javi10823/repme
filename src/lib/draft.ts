@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { AI } from './ai';
 import { callAI } from './usage';
 import { personStyle, msgChannelOf, polishDraft, signatureFor, CHAR_LIMIT } from './style';
-import { messageStylePrompt } from './prompts';
+import { modeSpec } from './modes';
+import type { ObjectiveMode } from '@/types/ui';
 import type { Locale } from '@/i18n/core';
 
 const DraftSchema = z.object({ subject: z.string().nullable(), greeting: z.string().nullable(), paragraphs: z.array(z.string()) });
@@ -36,7 +37,7 @@ export async function draftForOpportunity(profile0: Profile, o: Opp, channelKind
   if (!opening) return null; // nothing cited to base the message on: do not invent
   const pi = (profile.professional_identity ?? {}) as Record<string, any>;
   const limit = CHAR_LIMIT[channel];
-  const instructions = `Redactá UN mensaje de primer contacto del usuario hacia la persona indicada. ${messageStylePrompt(st.lang, st.treatment)}
+  const instructions = `Redactá UN mensaje de primer contacto del usuario hacia la persona indicada. ${modeSpec(((profile as { mode?: string }).mode as ObjectiveMode | undefined) ?? 'networking').prompts.messageStyle(st.lang, st.treatment)}
 Canal del mensaje: ${channel}${limit ? ` (máx. ${limit} caracteres en total)` : ''}. ${channel === 'email' ? 'Con asunto.' : 'Sin asunto: subject=null.'}
 Usá SOLO los hechos de "persona.hechos_citados" y del perfil del usuario; no inventes nada. El servidor agrega la despedida y la firma.${s.key === 'complementary_expertise' ? `
 ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explorar cómo complementarse o trabajar en equipo (qué pone cada uno), en tono de colegas. Prohibido ofrecer servicios, precios, cotizaciones o propuestas comerciales; no la trates como cliente ni como proveedor.` : ''}`;
