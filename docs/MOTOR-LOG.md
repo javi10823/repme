@@ -322,3 +322,9 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 ## 2026-12-12 · enlace para agendar y ubicación actual opcional
 - Campo nuevo de perfil `scheduling_url` (Calendly/Cal.com, migración 020). Cuando la reunión es por videollamada (persona a >15 km), el SERVIDOR agrega al mensaje "Si te queda cómodo, podés elegir un horario acá: <link>" antes del cierre (el modelo tiene prohibido escribir links). En canales con límite de caracteres solo si cabe. Solo https.
 - Ubicación actual opcional (botón en Perfil y misión → radio de búsqueda): se guardan coordenadas redondeadas a ~1 km (`device_lat/lon`), se mide la distancia a la ciudad de búsqueda desde ahí en vez de desde la ciudad del perfil, y se puede desactivar. Mencionado en /privacy. Los mensajes ya generados no se reescriben.
+
+## 2026-12-12 · segunda corrida real en Miami (25 km) + tope de selección
+- Corrida adbad135 (Miami, 25 km, con la puerta de vínculo local relajada y el enlace para agendar): costo 0,157 USD, 8 candidatos, 7 viables, 2 seleccionados (ambos con email, mensajes en inglés, asunto "Video call about …?" y el link de Calendly agregado por el servidor). Antes (e76edc75): 7 candidatos, 1 viable. Los 5 viables restantes quedaron en reserva "cap".
+- Causa del "cap": `rank` tenía un tope fijo `Math.min(batchSize, 2)`; el selector de "hasta 5" nunca funcionó. Corregido a 1–5 (test en test-search-city.ts). Con la misma corrida habrían sido hasta 5 seleccionados.
+- Asunto con "miami" en minúscula: `humanSubject` no limpiaba la puntuación de los nombres propios ("Miami,"); corregido con test. Rechazo restante por `local`: 1 (canal LinkedIn).
+- Decisión: mantener la ciudad de búsqueda libre. Criterio de reversión (0 viables en 2 corridas) descartado: 2 corridas, 1 y 7 viables.

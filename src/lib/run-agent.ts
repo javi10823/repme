@@ -460,7 +460,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const cb = c.body === DRAFT_PENDING ? null : c.body;
           if (!selected || !cb) return { subject: null, body: selected ? cb : null };
           const st = msgStyleOf(profile);
-          const p = polishDraft(c.subject, cb, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')], scheduling: schedulingFor(profile, s.place_km) });
+          const p = polishDraft(c.subject, cb, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? ''), searchCityOf(profile)], scheduling: schedulingFor(profile, s.place_km) });
           return { subject: rec === 'email' ? p.subject : null, body: p.body };
         })(),
         review_status: 'needs_review', draft_version: 1, approved_version: null, status: 'candidate',

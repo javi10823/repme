@@ -43,7 +43,7 @@ export const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length
 
 /** Subject in natural sentence case (models love Title Case). Proper nouns, acronyms and digits are kept. */
 export function humanSubject(subject: string, keep: string[] = [], lang: MsgLang = 'es'): string {
-  const kw = keep.flatMap(x => x.split(/\s+/)).filter(x => x.length > 2); const k = new Set(kw.map(x => x.toLowerCase())); const proper = new Map(kw.map(x => [x.toLowerCase(), x === x.toLowerCase() ? x[0].toUpperCase() + x.slice(1) : x])); // typed in lowercase ("rosario"): still a proper noun
+  const kw = keep.flatMap(x => x.split(/\s+/)).map(x => x.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')).filter(x => x.length > 2); const k = new Set(kw.map(x => x.toLowerCase())); const proper = new Map(kw.map(x => [x.toLowerCase(), x === x.toLowerCase() ? x[0].toUpperCase() + x.slice(1) : x])); // typed in lowercase ("rosario"): still a proper noun
   const words = subject.replace(/[—–]/g, ',').replace(EMOJI, '').trim().replace(/[.]+$/, '').split(/\s+/);
   const out = words.map(w => {
     const bare = w.toLowerCase().replace(/[^\p{L}]/gu, '');

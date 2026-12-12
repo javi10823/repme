@@ -174,7 +174,7 @@ export function rank(scored: Scored[], batchSize: number) {
     Math.floor(b.base / 5) - Math.floor(a.base / 5) || // scores within the same 5-point band count as similar: then prefer the person with an own site (more likely to publish an email)
     Number(hasOwnSite(b)) - Number(hasOwnSite(a)) ||
     b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || (a.place_km ?? 0) - (b.place_km ?? 0) || a.key.localeCompare(b.key));
-  const top = Math.min(batchSize, 2); let n = 0;
+  const top = Math.min(Math.max(1, batchSize), 5); let n = 0; // the owner's "how many to select" setting (1-5)
   for (const s of valid) {
     const ring = ringOf(s.c.dimensions.goal.value) ?? 3;
     if (ring <= 2 && n < top) { n++; s.decision = 'selected'; s.reason = `Selected #${n}: ${RING_LABEL[ring as 1 | 2]} (topic fit ${s.c.dimensions.goal.value}), score ${s.base}, direct channel with source`; s.reason_code = s.manual ? 'selected_manual' : 'selected'; s.reason_params = { n, ring, goal: s.c.dimensions.goal.value, base: s.base }; }

@@ -6,7 +6,8 @@ import { cityIs } from '../src/lib/discovery/github';
 import { foreignHost } from '../src/lib/semantic-gates';
 import { professionalGates } from '../src/lib/opportunity-score';
 import { isAbroad, schedulingFor } from '../src/lib/geo-steps';
-import { polishDraft } from '../src/lib/style';
+import { polishDraft, humanSubject } from '../src/lib/style';
+import { rank } from '../src/lib/opportunity-score';
 
 // search city: empty falls back to the home city (existing profiles behave exactly as before)
 assert.equal(searchCityOf({ city: 'Rosario, Santa Fe', search_city: null }), 'Rosario, Santa Fe');
@@ -66,4 +67,12 @@ const pe = polishDraft('Video call about agents?', body, { channel: 'email', lan
 assert.ok(pe.body.includes(`pick a time here: ${cal}`)); assert.ok(pe.body.indexOf('pick a time') < pe.body.indexOf('Best,'));
 assert.ok(!polishDraft('x', body, { channel: 'email', lang: 'en', signature: 'Javier' }).body.includes('calendly'));
 assert.ok(polishDraft('x', body, { channel: 'email', lang: 'es', signature: 'Javier', scheduling: cal }).body.includes(`podés elegir un horario acá: ${cal}`));
+// proper nouns with punctuation in the profile ("Miami, Florida, US") keep their capital in subjects
+assert.equal(humanSubject('video call about agentic ai in miami?', ['Miami, Florida, US'], 'en'), 'Video call about agentic ai in Miami?');
+// the "how many to select" setting really goes up to 5 (it used to be capped at 2 inside rank)
+const mk = (i: number) => ({ key: 'k' + i, decision: 'reserve', base: 80 - i, channels: [{ kind: 'email', value: `p${i}@x${i}.com` }], manual: false, place_km: null, c: { dimensions: { goal: { value: 100 }, evidence: { value: 50 } } }, gates: [] }) as never;
+for (const [batch, want] of [[1, 1], [2, 2], [3, 3], [5, 5], [9, 5]] as const) {
+  const arr = [1, 2, 3, 4, 5, 6, 7].map(mk); rank(arr, batch);
+  assert.equal(arr.filter((x: { decision: string }) => x.decision === 'selected').length, want, `batch ${batch}`);
+}
 console.log('test-search-city ok');
