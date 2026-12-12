@@ -25,6 +25,7 @@ import { orgTeamSource } from './discovery/orgs';
 import { newsSource } from './discovery/news';
 import { openAlexSource } from './discovery/openalex';
 import { braveSource } from './discovery/brave';
+import { isRunDate } from './semantic-gates';
 import { bumpSourceStats, recordOutcomes, sourceAllowed } from './source-control';
 import { extractNewsPeople } from './discovery/news-extract';
 import { safeFetchText, safeFetchXml } from './safe-fetch';
@@ -402,7 +403,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const rec = s.channels[0]?.kind ?? null;
       const email = s.channels.find(x => x.kind === 'email');
       const sigEv = (s.signals ?? []).map((g, i) => ({ id: `sig-${i + 1}`, source_id: `sig-src-${i + 1}`, claim: g.claim, date: g.date, relevance: 'public_signal', kind: g.kind, source: { id: `sig-src-${i + 1}`, title: g.source, url: g.url } }));
-      const evidence = [...c.evidence.map(e => ({ ...e, source: catMap.get(e.source_id) ?? null })), ...sigEv];
+      const todayIso = new Date().toISOString(); // a model with no real date writes today's: that is not evidence of recency (audit M1)
+      const evidence = [...c.evidence.map(e => ({ ...e, date: isRunDate((e as { date?: string | null }).date, todayIso) ? null : (e as { date?: string | null }).date ?? null, source: catMap.get(e.source_id) ?? null })), ...sigEv];
       const hasBody = !!(s.draft || (c.body && c.body !== DRAFT_PENDING));
       const openOk = !!c.strategy.opening_evidence_id && c.evidence.some(e => e.id === c.strategy.opening_evidence_id);
       return {

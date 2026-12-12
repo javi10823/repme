@@ -235,7 +235,7 @@ function cand(name: string, o: Partial<Cand> = {}): Cand {
     full_name: name, role: 'Directora', organization: 'Estudio Norte', profile_source_id: 's2', city_supported: true, place: null,
     contact_channels: [], recommended_channel: null,
     evidence: [
-      { id: 'e1', source_id: 's2', claim: 'Directora de Estudio Norte', date: null, relevance: 'r', kind: 'identity' },
+      { id: 'e1', source_id: 's2', claim: `${name}, directora de Estudio Norte`, date: null, relevance: 'r', kind: 'identity' },
       { id: 'e2', source_id: 's1', claim: 'Trabaja en Rosario', date: null, relevance: 'r', kind: 'location' },
       { id: 'e3', source_id: 's1', claim: 'Dio una charla sobre diseño de servicios', date: null, relevance: 'r', kind: 'professional_hook' },
     ],
@@ -261,7 +261,7 @@ test('decide: no model channel, LinkedIn identity source → typed linkedin chan
   assert.equal(s.channels[0].kind, 'linkedin'); assert.equal(s.channels[0].url, 'https://ar.linkedin.com/in/ana-perez-example');
 });
 test('decide: legacy fallback — identity source is an article → profile channel, selected_manual', () => {
-  const c = cand('Ana Pérez', { profile_source_id: 's10', evidence: cand('x').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's10' } : e)) });
+  const c = cand('Ana Pérez', { profile_source_id: 's10', evidence: cand('Ana Pérez').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's10' } : e)) });
   const s = decideOne(c);
   assert.equal(s.decision, 'selected'); assert.equal(s.reason_code, 'selected_manual');
   assert.deepEqual(s.channels.map(x => x.kind), ['profile']); assert.equal(s.gates.find(g => g.key === 'direct_channel')!.code, 'profile');
@@ -274,7 +274,7 @@ test('decide: email in research beats LinkedIn; email not in research is dropped
   assert.match(String(bad.gates.find(g => g.key === 'direct_channel')!.params!.why), /not published literally/);
 });
 test('decide: passes gates, no email/WhatsApp and no draft yet → NOT blocked: public profile as a hand channel, ranked last (owner rule)', () => {
-  const s = decideOne(cand('Ana Pérez', { profile_source_id: 's10', body: null, subject: null, greeting: null, paragraphs: [], evidence: cand('x').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's10' } : e)) }));
+  const s = decideOne(cand('Ana Pérez', { profile_source_id: 's10', body: null, subject: null, greeting: null, paragraphs: [], evidence: cand('Ana Pérez').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's10' } : e)) }));
   assert.notEqual(s.decision, 'pending_contact'); assert.equal(s.channels.length, 1); assert.equal(s.gates.find(g => g.key === 'direct_channel')!.passed, true); assert.equal(s.direct, false);
 });
 test('decide: no email, no site, no public profile at all → rejected (nothing to reach them with)', () => {
@@ -291,9 +291,9 @@ test('decide: near miss keeps a channel from the identity source', () => {
   assert.equal(s.channels[0].kind, 'linkedin');
 });
 test('decide: real channel first in ranking, then LinkedIn-only, then hand-contact pages', () => {
-  const withEmail = cand('Carla Ríos', { profile_source_id: 's17', dimensions: dims(80), contact_channels: [rp('email', 'ana.perez@estudionorte.example', 's1')], evidence: cand('x').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's17' } : e)) });
+  const withEmail = cand('Carla Ríos', { profile_source_id: 's17', dimensions: dims(80), contact_channels: [rp('email', 'ana.perez@estudionorte.example', 's1')], evidence: cand('Carla Ríos').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's17' } : e)) });
   const liOnly = cand('Ana Pérez', { dimensions: dims(95) });
-  const manual = cand('Bruno Sosa', { profile_source_id: 's10', dimensions: dims(99), evidence: cand('x').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's10' } : e)), organization: 'Otra' });
+  const manual = cand('Bruno Sosa', { profile_source_id: 's10', dimensions: dims(99), evidence: cand('Bruno Sosa').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's10' } : e)), organization: 'Otra' });
   const r = decide([manual, liOnly, withEmail], CAT, new Set(), 2, null, { researchText: TEXT });
   const by = (n: string) => r.find(x => x.c.full_name === n)!;
   assert.equal(by('Carla Ríos').decision, 'selected'); assert.equal(by('Carla Ríos').reason_params!.n, 1);

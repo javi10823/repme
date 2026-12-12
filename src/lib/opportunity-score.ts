@@ -1,3 +1,4 @@
+import { cityEvidenceOk, identityOk, type EvLite } from './semantic-gates';
 import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
 import { normPlace } from './geo';
@@ -69,10 +70,16 @@ export function professionalGates(c: Cand, catalog: Map<string, Source>, blocked
     (c.profile_source_id === null || catalog.has(c.profile_source_id));
   const evIds = new Set(ev.map(e => e.id));
   const hook = ev.find(e => e.kind === 'professional_hook' && catalog.has(e.source_id));
+  // Content checks (audit M1): the cited pages, not only the evaluator's claims, must tie the person to the city and name them.
+  const lite: EvLite[] = ev.map(e => ({ kind: e.kind, claim: e.claim, url: catalog.get(e.source_id)?.url ?? null, title: catalog.get(e.source_id)?.title ?? null }));
+  const parts = area ? area.label.split(',').slice(1).map(x => x.trim()).filter(Boolean) : [];
+  const country = parts.some(x => normPlace(x) === 'ar' || normPlace(x) === 'argentina') ? 'ar' : null;
+  const cityOk = !area || cityEvidenceOk(lite, area.name, country, parts);
+  const idOk = identityOk(lite, c.full_name, c.organization);
   return [
-    { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => catalog.has(e.source_id) && (e.kind === 'identity' || e.source_id === c.profile_source_id)), reason: 'Individual identity backed by a cited source', code: 'identity' },
+    { key: 'identity', passed: !!c.profile_source_id && catalog.has(c.profile_source_id) && ev.some(e => catalog.has(e.source_id) && (e.kind === 'identity' || e.source_id === c.profile_source_id)) && idOk, reason: 'Individual identity backed by a cited source', code: 'identity' },
     where.kind === 'city'
-      ? { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)), reason: 'Documented link to the target city (not inferred from company HQ)', code: 'city' }
+      ? { key: 'local', passed: c.city_supported && ev.some(e => e.kind === 'location' && catalog.has(e.source_id)) && cityOk, reason: 'Documented link to the target city (not inferred from company HQ)', code: 'city' }
       : where.kind === 'near'
         ? { key: 'local', passed: c.city_supported && locCited(where.name), reason: `Documented link to ${where.name}, about ${where.km} km from ${area!.name} (distance computed from the town list, not from the source)`, code: 'near', params: { place: where.name, km: where.km, city: area!.name } }
         : { key: 'local', passed: false, reason: 'Location not matched to your search area', code: 'unmatched' },
