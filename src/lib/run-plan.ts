@@ -6,7 +6,8 @@ export type Ring = 1 | 2 | 3;
  * P1: web_search calls allowed per pass (was a fixed 5). Each call costs ~0.01 USD plus the page text it pulls into the context.
  * The extra "one more search for the contact page" is gone from the prompt: the page reader (page-reader.ts) reads that page for free.
  */
-export const WEB_CALLS = { ring1: 4, ring2: 3, ring3: 3, enrich: 3 } as const;
+// ring2 and ring3 went 3 -> 2 on 2026-12-12 (docs/MOTOR-LOG.md): ring1 carries the closest people and enrich finds the contact channel, so they keep their cap.
+export const WEB_CALLS = { ring1: 4, ring2: 2, ring3: 2, enrich: 3 } as const;
 
 export function maxWebCallsFor(ring: Ring, enrich: boolean): number {
   if (enrich) return WEB_CALLS.enrich;

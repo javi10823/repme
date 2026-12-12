@@ -10,10 +10,10 @@ function test(name: string, fn: () => void) { try { fn(); passed++; } catch (e) 
 
 test('P1: web calls per pass are 4 / 3 / 3, enrichment 3; never above the old fixed 5', () => {
   assert.equal(maxWebCallsFor(1, false), 4);
-  assert.equal(maxWebCallsFor(2, false), 3);
-  assert.equal(maxWebCallsFor(3, false), 3);
+  assert.equal(maxWebCallsFor(2, false), 2);
+  assert.equal(maxWebCallsFor(3, false), 2);
   assert.equal(maxWebCallsFor(1, true), 3);
-  for (const v of Object.values(WEB_CALLS)) { assert.ok(v >= 3 && v < 5); }
+  for (const v of Object.values(WEB_CALLS)) { assert.ok(v >= 2 && v < 5); }
 });
 
 test('P2: low search context only for wave-1 discovery (ring 1/2), not for wave 2 nor provided profiles', () => {
