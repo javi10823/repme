@@ -61,6 +61,8 @@ export const mission = {
   "mission.aff.none": "Elegí al menos una disciplina; si no, se busca solo en tu mismo campo.",
   "opp.complementary": "Complementario",
   "opp.complementary.hint": "No hace lo mismo que vos: su trabajo complementa el tuyo.",
+  "mission.daily.legend": "Límite diario de envíos por Gmail",
+  "mission.daily.hint": "Máximo de emails que RepMe envía por vos en una ventana móvil de 24 horas (de 1 a 10). Es una protección para que Gmail no marque tu cuenta; subilo de a poco. Copiar mensajes para WhatsApp o LinkedIn no cuenta.",
   "mission.radius.legend": "Radio de búsqueda",
   "mission.radius.city": "Solo la ciudad",
   "mission.radius.hint": "Incluye personas de ciudades cercanas. RepMe calcula las distancias (del centro de la localidad al centro de la ciudad). Se aplica después de guardar.",

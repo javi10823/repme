@@ -27,7 +27,7 @@ export const settings: Record<keyof typeof es, string> = {
   "settings.notice.error": "Gmail couldn’t be connected. Nothing was changed; you can try again.",
   "errors.NOT_CONNECTED": "Connect your Gmail in Settings to send.",
   "errors.GOOGLE_REAUTH": "Google asked you to authorize the connection again. Do it in Settings.",
-  "errors.DAILY_LIMIT": "You reached the daily sending limit. Try again tomorrow.",
+  "errors.DAILY_LIMIT": "You reached the sending limit for the last 24 hours. A slot frees up 24 h after each send; you can raise the limit in Mission (up to 10).",
   "errors.NOT_SENDABLE": "This draft can’t be sent: it must be approved, be an email, and have a valid recipient.",
   "errors.ALREADY_SENT": "This message was already sent.",
   "errors.SEND_FAILED": "Gmail couldn’t send the message. It wasn’t marked as sent; you can try again.",

@@ -9,7 +9,7 @@ export const SEED_PROFILE = {
   bio: 'Software engineer focused on AI agents and automation. I like to exchange experiences and explore professional collaborations.',
   city: 'Rosario, Santa Fe, Argentina',
   goal: 'Meet AI agent and automation professionals in Rosario and suggest a coffee to swap experiences.',
-  website: 'https://javierolivieri.com/es/', contact_url: null, mode: 'networking', batch_size: 2, daily_contact_limit: 2, frequency: 'manual',
+  website: 'https://javierolivieri.com/es/', contact_url: null, mode: 'networking', batch_size: 2, daily_contact_limit: 10, frequency: 'manual',
 };
 
 const nameFor = (u: User) => {
@@ -25,7 +25,7 @@ export async function getOrCreateProfile(user: User) {
   if (error) throw new ApiError(503, 'DB_ERROR', 'Could not read profile (is the SQL applied?)');
   if (data) return data;
   const { data: ins, error: e2 } = await db.from('repme_profiles')
-    .insert({ user_id: user.id, display_name: nameFor(user), bio: '', city: '', goal: '', mode: 'networking', batch_size: 2, daily_contact_limit: 2, frequency: 'manual' })
+    .insert({ user_id: user.id, display_name: nameFor(user), bio: '', city: '', goal: '', mode: 'networking', batch_size: 2, daily_contact_limit: 10, frequency: 'manual' })
     .select('*').single();
   if (e2) {
     const { data: again } = await db.from('repme_profiles').select('*').eq('user_id', user.id).maybeSingle(); // lost a race with a parallel request

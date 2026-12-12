@@ -27,7 +27,7 @@ export const settings = {
   "settings.notice.error": "No se pudo conectar Gmail. No se hizo ningún cambio; puedes intentarlo de nuevo.",
   "errors.NOT_CONNECTED": "Conecta tu Gmail en Ajustes para enviar.",
   "errors.GOOGLE_REAUTH": "Google pidió que vuelvas a autorizar la conexión. Hazlo en Ajustes.",
-  "errors.DAILY_LIMIT": "Llegaste al límite diario de envíos. Inténtalo mañana.",
+  "errors.DAILY_LIMIT": "Llegaste al límite de envíos de las últimas 24 horas. Se libera un cupo 24 h después de cada envío; podés subir el límite en Misión (hasta 10).",
   "errors.NOT_SENDABLE": "Este borrador no se puede enviar: necesita estar aprobado, ser por correo y tener un destinatario válido.",
   "errors.ALREADY_SENT": "Este mensaje ya se envió.",
   "errors.SEND_FAILED": "Gmail no pudo enviar el mensaje. No se marcó como enviado; puedes intentarlo de nuevo.",

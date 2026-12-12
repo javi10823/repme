@@ -37,7 +37,7 @@ export const POST = handle(async (req: Request) => {
 
   // daily limit (events of kind 'sent' in the last 24 h)
   const { data: prof } = await db.from('repme_profiles').select('daily_contact_limit,display_name').eq('user_id', user.id).maybeSingle();
-  const limit = Number(prof?.daily_contact_limit) || 2;
+  const limit = Number(prof?.daily_contact_limit) || 10;
   const { count } = await db.from('repme_events').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('kind', 'sent').gte('created_at', new Date(Date.now() - 24 * 3600_000).toISOString());
   if ((count ?? 0) >= limit) throw new ApiError(429, 'DAILY_LIMIT', 'Daily sending limit reached');
 

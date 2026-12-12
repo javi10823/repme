@@ -62,6 +62,8 @@ export const mission: Record<keyof typeof es, string> = {
   "mission.aff.none": "Pick at least one discipline; otherwise only your own field is searched.",
   "opp.complementary": "Complementary",
   "opp.complementary.hint": "Does not do what you do: their work complements yours.",
+  "mission.daily.legend": "Daily Gmail sending limit",
+  "mission.daily.hint": "Maximum emails RepMe sends for you in a rolling 24-hour window (1 to 10). It protects your account from being flagged by Gmail; raise it gradually. Copying messages for WhatsApp or LinkedIn does not count.",
   "mission.radius.legend": "Search radius",
   "mission.radius.city": "City only",
   "mission.radius.hint": "Include people in nearby towns. Distances are computed by RepMe (town centre to city centre). Applies after you save.",
