@@ -6,7 +6,7 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 ## Gasto acumulado
 | Fecha | Concepto | USD | Acumulado |
 |---|---|---|---|
-| — | (sin gasto todavía) | 0 | 0 |
+| 2026-12-12 | ZeroBounce: 8 validaciones de la tanda 1 (≈ 8 créditos; USD no medido, centavos) | ~0,1 est. | ~0,1 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -32,3 +32,8 @@ Investigación: Opus con búsqueda web pública (sin OpenAI, ZeroBounce ni Apoll
 | 7 | Mármoles Luvirma (Córdoba) | DC/JS | Genérico | Altar de la misa del Papa (03/12/2026) | ventas@ (genérico) | 6 |
 | 8 | Depocity (Rosario) | EA | Genérico | 9 años, ocupación ~100 % (10/12/2026) | info@ (genérico) | 5 |
 Suplentes: Scheper (Las Parejas), Nino Legal (Córdoba), Interio (Rosario), Mujer Financiera (CABA). Descartadas con motivo: sin correo publicado, competidores que venden IA, tamaño fuera de rango, correo riesgoso (dominio migrado, Gmail personal).
+
+### Verificación ZeroBounce de la tanda 1 (2026-12-12)
+- **Válidos (6):** #1 a #6, todos email personal; proveedores observados: Google Workspace y Hostinger (ninguno Microsoft).
+- **`do_not_mail` por casilla de rol (2):** #7 (ventas@) y #8 (info@). Quedan **retenidas**: ZeroBounce las desaconseja y rinden menos.
+- Apollo no se usó (0 créditos). Pendiente: OK del dueño al mensaje de ejemplo antes de enviar.
