@@ -3,25 +3,27 @@
 Estado: propuesta (2026-12-12), **sin construir**. Basada en las tres estrategias manuales del dueño (`docs/PLAN-LEADS-MOTOR.md`, sección 11), en `docs/PLAN-LEADS.md` y en la pantalla actual `src/components/repme/Mission.tsx`. Se guarda en `repme_profiles.mode_prefs.business` (jsonb, migración 024 ya aplicada, vacío hoy), con un campo `version` para poder evolucionar el formato.
 
 ## Principio de diseño
-El dueño no tiene una sola búsqueda sino **tres campañas** con reglas distintas (Argentina pymes y startups de 1–50 personas; startups de 1–10 personas con financiación; Norteamérica). Por eso la sección guarda **una lista de campañas**: arriba lo que es del usuario y no cambia (oferta y credenciales); abajo, cada campaña con su cliente ideal, geografía, señales, mensaje y ritmo. Empezar con una campaña y poder duplicarla. Se rellena de a bloques plegables y se puede guardar con lo mínimo.
+**Todo lo que se pide acá es del usuario, no del producto.** Los tres MD del dueño son un ejemplo de cómo una persona llena estos campos (su oferta de servicios de IA, sus ciudades, su estilo); otro usuario con otra oferta, otro país y otro tono pone lo suyo, y el motor no asume nada de lo del dueño. Los ejemplos de este documento (ciudades, viajes, cifras) son ilustrativos.
+
+El dueño, por ejemplo, no tiene una sola búsqueda sino **tres campañas** con reglas distintas (Argentina pymes y startups de 1–50 personas; startups de 1–10 personas con financiación; Norteamérica). Por eso la sección guarda **una lista de campañas**: arriba lo que es del usuario y no cambia (oferta y credenciales); abajo, cada campaña con su cliente ideal, geografía, señales, mensaje y ritmo. Empezar con una campaña y poder duplicarla. Se rellena de a bloques plegables y se puede guardar con lo mínimo.
 
 ## A. Una vez por usuario (identidad comercial)
 Casi todo ya existe en el perfil o el CV: se precarga y solo se confirma.
-1. **Qué ofrecés, en una frase** (obligatorio). Ej.: «socio técnico hands-on para agentes de IA, integraciones y evaluación».
-2. **Intervenciones concretas que sabés ejecutar** (lista corta, con etiquetas sugeridas): evaluación de agentes, integraciones y APIs, automatización de procesos, full-stack/MVP, arquitectura, fractional CTO. Alimentan la «propuesta concreta por vertical»: el motor nunca puede decir «podemos incorporar IA a tu empresa».
+1. **Qué ofrecés, en una frase** (obligatorio). Ej. del dueño: «socio técnico hands-on para agentes de IA, integraciones y evaluación»; otro usuario: «software de facturación para estudios contables».
+2. **Intervenciones concretas que sabés ejecutar** (lista corta, libre; con etiquetas sugeridas según el rubro que declaraste; ej. del dueño: evaluación de agentes, integraciones y APIs, automatización, full-stack/MVP, fractional CTO). Alimentan la «propuesta concreta por vertical»: el motor nunca puede decir «podemos incorporar IA a tu empresa».
 3. **Presentación en 1–2 frases** (años de experiencia, dónde vivís, especialidad) y **sitio web**. Ya está en el perfil.
 4. **Casos de éxito o pruebas** con URL (opcional pero muy valioso: es la «prueba» del mensaje).
 5. **Oferta de entrada** (opcional): demo gratuita de 1–2 días con ejemplos ficticios o autorizados, charla de 20–30 min sin costo. Con la regla fija: no prometer ahorros, credenciales inventadas ni decir que la demo ya existe.
 6. **Remitente legal**: nombre y firma comercial, empresa y **dirección postal** (obligatoria para destinatarios de EE. UU.; no se inventa si falta: el envío queda bloqueado) y el correo desde el que escribís.
 7. **Enlace para agendar** (ya existe: `scheduling_url`).
-8. **Ubicación y viajes presenciales**: ciudad base (ya está) y **viajes con fechas** («Buenos Aires, 6–8 de enero»). El mensaje menciona el viaje solo mientras la fecha es futura. La regla de café ≤ 15 km se mantiene.
+8. **Ubicación y viajes presenciales**: ciudad base (ya está) y **viajes con fechas** (ej.: «Buenos Aires, 6–8 de enero»; cada usuario carga los suyos). El mensaje menciona el viaje solo mientras la fecha es futura. La regla de café ≤ 15 km se mantiene.
 
 ## B. Por campaña (cliente ideal y búsqueda)
 **Imprescindibles** (sin estos no se puede buscar):
 1. **Nombre de la campaña** y **tipo de cuenta**: cliente (versión 1). Socio/alianza queda como siguiente.
 2. **Tipo de empresa**: startup con financiación / pyme tradicional / ambas.
 3. **Tamaño** (mínimo y máximo de personas) y **capacidad técnica propia** (0–2 personas de tecnología = prioridad, con necesidad que su equipo no cubre). Aviso en pantalla: el tamaño casi nunca está publicado y se marca como confirmado, estimado o desconocido.
-4. **Sectores** (chips: IA/agentes, SaaS B2B, developer tools, fintech, healthtech, HRTech, legaltech, logística, comercio exterior, inmobiliario, construcción, retail, agro, industria + libre).
+4. **Sectores** (chips con los rubros más comunes —software, salud, finanzas, logística, comercio, inmobiliario, construcción, agro, industria, educación…— más campo libre; la lista de sectores no es la del dueño sino una lista general editable).
 5. **País y ciudades** (en la versión 1 solo Argentina y EE. UU.), con **cupo por ciudad** opcional (ej.: Rosario 12, CABA 12, Córdoba 6) y zonas a excluir (San Francisco / Bahía).
 6. **Señales que te importan** (casillas): financiación, expansión, lanzamiento o MVP, primeras contrataciones de ingeniería, vacantes de un rol que vos mapeás, nuevas integraciones, programa de partners, publicaciones técnicas. Con **ventana de frescura** (30 / 90 / 180 días; hasta 12 meses si hay señal reciente) y la pregunta clave **«¿una vacante de X significa que necesitan ayuda o que lo resuelven adentro?»** (por defecto: no cuenta como necesidad).
 7. **A quién escribir**, por orden de preferencia: fundador técnico o CTO; fundador o CEO; responsable de producto o ingeniería; responsable del área afectada. **Una sola persona por empresa.**
