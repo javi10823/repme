@@ -177,6 +177,15 @@ await test('brave activity: only a page with its OWN date, in the last 24 months
   const r2 = await activityWithBrave(lead, { topics: ['ai'], now }, json2, page);
   assert.equal(r2.evidence?.url, 'https://bien.example/n'); assert.equal(r2.evidence?.date, '2026-11-05'); assert.equal(r2.evidence?.kind, 'professional_hook');
 });
+await test('reopen: a recently rejected person returns only with verified city AND a dated hook at a URL not cited before', () => {
+  const mk = (over: Record<string, unknown> = {}) => ({ source: 'brave', key: 'acme.example/ana-perez', name: 'Ana Pérez', org: 'Acme', bio: null, place: 'Rosario', homepage: null, score: 5,
+    evidence: [{ url: 'https://acme.example/equipo', title: 't', claim: 'c', date: '2026-12-01', kind: 'identity' as const }, { url: 'https://n.example/a', title: 'l', claim: 'c', date: null, kind: 'location' as const, cityVerified: true }, { url: 'https://n.example/b', title: 'h', claim: 'c', date: '2026-07-01', kind: 'professional_hook' as const }], ...over });
+  const qq = { excludeNames: new Set(['ana perez']), excludeKeys: new Set<string>(), reopen: new Map([['ana perez', new Set(['https://acme.example/equipo'])]]) };
+  assert.equal(prefilter([mk()], qq).length, 1); // new verified evidence
+  assert.equal(prefilter([mk()], { ...qq, reopen: new Map([['ana perez', new Set(['https://n.example/b'])]]) }).length, 0); // the hook was already cited before
+  assert.equal(prefilter([mk({ evidence: [mk().evidence[0], mk().evidence[2]] })], qq).length, 0); // no verified city
+  assert.equal(prefilter([mk()], { excludeNames: new Set(['ana perez']), excludeKeys: new Set<string>() }).length, 0); // not a reopenable rejection (selected / identity-gate / not recent)
+});
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);
   for (const no of ['Villa del Rosario, Córdoba, Argentina', 'Rosario / Albuquerque, NM', 'Rosarito', 'Buenos Aires', 'Rosario, Colombia', '', 'Gran Rosario']) assert.ok(!cityIs(no, 'Rosario'), no);

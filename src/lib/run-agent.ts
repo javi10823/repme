@@ -28,7 +28,7 @@ import { braveSource } from './discovery/brave';
 import { extractNewsPeople } from './discovery/news-extract';
 import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
-import { runDiscovery, toSeeds, type SourceStats } from './discovery';
+import { reopens, runDiscovery, toSeeds, type SourceStats } from './discovery';
 import { discoveryJson } from './discovery/fetch';
 import { ZONE_TOKEN, goalHash, neutralizeGoal, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
 
@@ -153,9 +153,16 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const seen = new Set((hist ?? []).map(r => String(r.identity_key ?? '')).filter(k => k.includes('/') || k.includes('.'))); // URL-based keys only: name|org keys are covered by the name exclusion
     const [{ data: prev }, { data: recent }] = await Promise.all([
       admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(150),
-      admin().from('repme_opportunities').select('full_name,decision,reason_params').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
+      admin().from('repme_opportunities').select('full_name,decision,reason_params,created_at,evidence').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
     ]);
     const seenRecent = (recent ?? []).filter(r => !(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')).map(r => String(r.full_name));
+    // Recently rejected (not by identity) people may come back from a discovery source with NEW verified evidence (docs/MOTOR-LOG.md, owner decision): name -> URLs already cited.
+    const reopen = new Map<string, Set<string>>();
+    for (const r of recent ?? []) {
+      if (r.decision !== 'rejected' || (r.reason_params as { gate?: string } | null)?.gate === 'identity' || Date.now() - new Date(String(r.created_at)).getTime() < 3600_000) continue;
+      const urls = new Set(((r.evidence ?? []) as { source?: { url?: string } | null }[]).map(e => e.source?.url ?? '').filter(Boolean));
+      reopen.set(normName(String(r.full_name)), new Set([...(reopen.get(normName(String(r.full_name))) ?? []), ...urls]));
+    }
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 120), ...seenRecent.slice(0, 30)])].slice(0, 140);
     const batch = Math.min(Number(profile.batch_size) || 2, 2);
     // Geographic escalation (docs/PLAN-DESCUBRIMIENTO.md §B): when the close zone is exhausted for this city+goal, start wider. `wp` is the profile the research model sees:
@@ -195,7 +202,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         text: async (u, sg) => { const r = u.endsWith('/robots.txt') ? await safeFetchText(u, { signal: sg }) : await safeFetchXml(u, { signal: sg, robots: newsRobots }); return r.ok ? r.html : null; },
         extract: discMode === 'on' ? items => extractNewsPeople(items, { userId: profile.user_id, runId, goal: goalText, signal: deadline }) : undefined,
       });
-      if (topics.length) discP = runDiscovery([githubSource(), openAlexSource(), newsFeed, ...(discMode === 'on' && process.env.BRAVE_API_KEY ? [braveSource(pageAdapter)] : []), orgTeamSource(pageAdapter)], { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
+      if (topics.length) discP = runDiscovery([githubSource(), openAlexSource(), newsFeed, ...(discMode === 'on' && process.env.BRAVE_API_KEY ? [braveSource(pageAdapter)] : []), orgTeamSource(pageAdapter)], { city: cityName, country: null, center: center ?? undefined, radiusKm: Math.min(Math.max(Number((profile as { search_radius_km?: number }).search_radius_km) || 15, 10), 50), topics, excludeNames: new Set([...prior, String(profile.display_name ?? '')].filter(Boolean).map(normName)), excludeKeys: seen, reopen, now: Date.now() }, discoveryJson(), { signal: deadline, budgetMs: 14_000, maxRequests: 40, cache: weeklyCache }).catch(() => null);
     }
     const esc: { from: { sat: number; returned: number; dropped: number } | null } = { from: null };
     const w1: { sat: number | null; nv: number | null } = { sat: null, nv: null };
@@ -301,7 +308,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           if (discMode === 'on' && d.leads.length && elapsed() < 55_000 && !deadline.aborted) {
             await stage('evaluation');
             for (const l of d.leads) if (l.homepage) homes.set(l.key, l.homepage);
-            const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 1, runId, seen, false, toSeeds(d.leads))]);
+            const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior.filter(n => !d.leads.some(l => normName(l.name) === normName(n) && reopens(l, reopen.get(normName(n))))), ...items.map(x => x.c.full_name)], 1, runId, seen, false, toSeeds(d.leads))]);
             for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
             merge();
             await enrichFromPages();

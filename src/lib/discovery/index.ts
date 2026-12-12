@@ -7,11 +7,17 @@ export const DISCOVERY_BUDGET_MS = 10_000;
 export const MAX_SEEDS = 4;
 
 /** Drop what the user already saw (name or identity key), duplicates inside the batch, and keep the best by deterministic score. */
-export function prefilter(leads: Lead[], q: Pick<DiscoveryQuery, 'excludeNames' | 'excludeKeys'>, max = 8): Lead[] {
+/** A recently rejected person comes back only with evidence they did not have before: a code-verified city AND a dated professional hook at a URL not cited in the earlier evaluation. */
+export function reopens(l: Lead, cited: Set<string> | undefined): boolean {
+  if (!cited) return false;
+  return l.evidence.some(e => e.cityVerified) && l.evidence.some(e => e.kind === 'professional_hook' && !!e.date && !cited.has(e.url));
+}
+export function prefilter(leads: Lead[], q: Pick<DiscoveryQuery, 'excludeNames' | 'excludeKeys' | 'reopen'>, max = 8): Lead[] {
   const seenN = new Set<string>(), seenK = new Set<string>(); const out: Lead[] = [];
   for (const l of [...leads].sort((a, b) => b.score - a.score || a.key.localeCompare(b.key))) {
     const n = normName(l.name);
-    if (q.excludeNames.has(n) || q.excludeKeys.has(l.key) || seenN.has(n) || seenK.has(l.key)) continue;
+    const back = reopens(l, q.reopen?.get(n));
+    if ((q.excludeNames.has(n) && !back) || (q.excludeKeys.has(l.key) && !back) || seenN.has(n) || seenK.has(l.key)) continue;
     seenN.add(n); seenK.add(l.key); out.push(l);
     if (out.length >= max) break;
   }

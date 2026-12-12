@@ -14,6 +14,7 @@ export type DiscoveryQuery = {
   topics: string[];             // from specialties/skills/goal, WITHOUT place names
   excludeNames: Set<string>;    // normName of everyone already seen
   excludeKeys: Set<string>;     // identity keys already seen
+  reopen?: Map<string, Set<string>>; // normName -> source URLs cited when the person was recently REJECTED (threshold/local); new verified evidence reopens them
   now: number;
   center?: { lat: number; lon: number; country?: string }; radiusKm?: number; // city centre (GeoNames) for map-based sources
 };
