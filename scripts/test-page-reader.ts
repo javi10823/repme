@@ -291,3 +291,16 @@ async function main() {
   console.log(`OK ${passed} tests`);
 }
 main().catch(e => { console.error(e); process.exit(1); });
+
+import { orgHostOk } from '../src/lib/page-reader';
+test('org home page: read only when the host carries the organization name; articles and generic hosts stay out', () => {
+  assert.equal(orgHostOk('Magic Brain', 'www.magicbrain.com.ar'), true);
+  assert.equal(orgHostOk('Magic Brain', 'www.diario.com.ar'), false);
+  assert.equal(orgHostOk('Estudio Digital', 'www.estudio.com'), false); // only generic words
+  assert.equal(orgHostOk(null, 'www.magicbrain.com.ar'), false);
+  assert.equal(orgHostOk('LinkedIn', 'www.linkedin.com'), false);
+  const urls = ['https://www.magicbrain.com.ar/', 'https://www.diario.com.ar/', 'https://www.diario.com.ar/nota/largo-articulo-sobre-ia'];
+  const r = pickUrls({ key: 'k', name: 'Martina Zeta', profileUrl: 'https://www.linkedin.com/in/martina-zeta', urls, org: 'Magic Brain' });
+  assert.deepEqual(r.map(x => x.url), ['https://www.magicbrain.com.ar/']);
+  assert.deepEqual(pickUrls({ key: 'k', name: 'Martina Zeta', profileUrl: 'https://www.linkedin.com/in/martina-zeta', urls }), []); // without org: unchanged behavior
+});
