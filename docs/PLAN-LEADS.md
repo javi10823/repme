@@ -61,6 +61,7 @@ Quejas que dañen la reputación de un dominio; métricas de Networking mezclada
 2. Primera versión solo para destinatarios de **Argentina y EE. UU.**
 3. Supresión (baja y quejas) **compartida entre todos los usuarios** de RepMe. Aprobado.
 4. **Revisión legal: no ahora; se retoma después** (a más tardar antes de E6, el primer envío real). Riesgo asumido por el dueño.
+5. **Envío por Gmail** (Argentina y EE. UU.): los emails de leads salen por Gmail con OAuth, como Networking, sin servicio de envío masivo. Va por un **buzón propio del modo** (ver `docs/PLAN-MULTI-BUZON.md`); puede ser una cuenta de Google Workspace con dominio propio (por ejemplo la que el dueño ya usa para prospección). Si hay un solo Gmail conectado, sirve a todos los modos pero lo recomendado es separar. Topes de arranque conservadores (3/día 14 días, luego 5, máximo 10) con la rampa por salud.
 Pendientes de la recomendación de Opus que no se discutieron: envío solo a emails `valid` desde un buzón propio del modo, bandejas separadas por modo con etiqueta, nombres «Negocios» / «Lead generation». Se dan por aceptados salvo objeción.
 
 ## Primer paso concreto
