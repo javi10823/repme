@@ -9,13 +9,18 @@ export const msgChannelOf = (kind: string | null | undefined): Channel =>
   kind === 'email' ? 'email' : kind === 'whatsapp' || kind === 'phone' ? 'whatsapp' : kind === 'linkedin' || kind === 'x' || kind === 'instagram' ? kind : 'profile';
 
 const ES_COUNTRIES = /argentina|uruguay|chile|m[eé]xico|colombia|per[uú]|espa[nñ]a|spain|bolivia|paraguay|venezuela|ecuador|costa rica|panam[aá]|guatemala|honduras|el salvador|nicaragua|cuba|dominicana|puerto rico/i;
+const ES_CODES = new Set(['AR', 'UY', 'CL', 'MX', 'CO', 'PE', 'ES', 'BO', 'PY', 'VE', 'EC', 'CR', 'PA', 'GT', 'HN', 'SV', 'NI', 'CU', 'DO', 'PR']);
+const VOS_CODES = new Set(['AR', 'UY', 'PY']);
 const VOS_COUNTRIES = /argentina|uruguay|paraguay/i;
 
 /** The message is written in the RECIPIENT's language (inferred from the search city), not the UI language; vos only for Rio de la Plata. */
 export function messageStyle(place: string, uiLang: MsgLang): { lang: MsgLang; treatment: Treatment } {
   const EN_COUNTRIES = /\b(usa|u\.s\.|united states|uk|united kingdom|england|canada|australia|ireland|new zealand)\b/i;
-  const lang: MsgLang = ES_COUNTRIES.test(place) ? 'es' : EN_COUNTRIES.test(place) ? 'en' : uiLang;
-  return { lang, treatment: lang === 'en' ? 'en' : VOS_COUNTRIES.test(place) ? 'vos' : 'tu' };
+  // Our geo label ends in an ISO country code ("Rosario, Santa Fe, AR"), not the country name: read it too, or the draft falls back to the UI language.
+  const codes = place.split(/[,;|/]/).map(x => x.trim().toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x));
+  const esCode = codes.some(c => ES_CODES.has(c)); const vosCode = codes.some(c => VOS_CODES.has(c));
+  const lang: MsgLang = ES_COUNTRIES.test(place) || esCode ? 'es' : EN_COUNTRIES.test(place) ? 'en' : uiLang;
+  return { lang, treatment: lang === 'en' ? 'en' : VOS_COUNTRIES.test(place) || vosCode ? 'vos' : 'tu' };
 }
 
 /** Whole-sentence clichés: safe to delete. */
