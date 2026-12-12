@@ -323,3 +323,18 @@ test('draft channel per kind; limited channels trimmed by sentence; checkDraft f
 
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
 console.log(`OK ${passed} tests`);
+
+// ---------- ranking tie-break by own site ----------
+import { rank, hasOwnSite } from '../src/lib/opportunity-score';
+const sc = (key: string, base: number, kinds: string[]) => ({ key, base, decision: 'reserve', manual: false, place_km: null, channels: kinds.map(kind => ({ kind })), c: { dimensions: { goal: { value: 90 }, evidence: { value: 60 } } } }) as never as Parameters<typeof rank>[0][number];
+test('rank: similar score (same 5-point band) prefers the person with an own site; a clearly higher score still wins', () => {
+  const a = sc('a', 73, ['linkedin']); const b = sc('b', 71, ['linkedin', 'website']);
+  rank([a, b], 1); assert.equal(b.decision, 'selected'); assert.notEqual(a.decision, 'selected');
+  const c = sc('c', 80, ['linkedin']); const d = sc('d', 71, ['linkedin', 'website']);
+  rank([c, d], 1); assert.equal(c.decision, 'selected');
+  assert.equal(hasOwnSite(sc('e', 1, ['email'])), false); assert.equal(hasOwnSite(sc('f', 1, ['contact_form'])), true);
+});
+test('rank: a real email still beats an own site (channel order is untouched)', () => {
+  const e = sc('e', 60, ['email']); const w = sc('w', 90, ['linkedin', 'website']);
+  rank([w, e], 1); assert.equal(e.decision, 'selected');
+});
