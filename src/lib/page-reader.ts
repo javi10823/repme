@@ -14,7 +14,7 @@ import type { FetchResult } from './safe-fetch';
 
 export type Fetcher = (url: string, signal?: AbortSignal) => Promise<FetchResult>;
 /** `declared`: sites the person themself links from their own public profile (e.g. the GitHub "blog" field). They count as the person's own site even when the domain does not carry their name. */
-export type ReadTarget = { key: string; name: string; profileUrl: string | null; urls: string[]; declared?: string[]; /** The person's organization: its home page counts as readable when the host carries the organization's name (audit M4). */ org?: string | null };
+export type ReadTarget = { key: string; name: string; profileUrl: string | null; urls: string[]; declared?: string[] };
 export type ReadStats = { people: number; pages: number; ok: number; blocked: number; failed: number; found: number; ms: number; truncated_budget: boolean };
 export type ReadOpts = { budgetMs?: number; maxPages?: number; perPerson?: number; concurrency?: number; signal?: AbortSignal; now?: () => number };
 
@@ -58,15 +58,6 @@ export function isOwnSite(name: string, profileUrl: string | null): boolean {
   return carriesName(label ?? '', nameTokens(name).filter(t => t.length >= 4));
 }
 
-/** The host label carries a distinctive token of the organization name (≥4 letters, not a generic word). */
-const ORG_GENERIC = new Set(['agencia', 'estudio', 'grupo', 'empresa', 'sociedad', 'consultora', 'consulting', 'solutions', 'soluciones', 'tech', 'technology', 'tecnologia', 'digital', 'software', 'group', 'company', 'studio', 'labs']);
-export function orgHostOk(org: string | null, hostname: string): boolean {
-  if (!org) return false;
-  const h = hostname.toLowerCase().replace(/^(www|m)\./, ''); if (never(h)) return false;
-  const toks = nameTokens(org).filter(t => t.length >= 4 && !ORG_GENERIC.has(t));
-  return toks.length > 0 && carriesName(h.split('.')[0] ?? '', toks);
-}
-
 /**
  * Pages worth reading for one person, best first (max `perPerson`): their own site first, then contact/team/about pages, then the
  * identity source itself (an organization page). Articles, news, social networks and documents are never read.
@@ -85,9 +76,7 @@ export function pickUrls(t: ReadTarget, perPerson = 3): { url: string; own: bool
     const url = u.toString(); if (seen.has(url)) continue; seen.add(url);
     const own = (!!ownKey && siteKey(u.hostname) === ownKey) || declaredKeys.has(siteKey(u.hostname));
     const isProfile = !!t.profileUrl && url === new URL(t.profileUrl).toString().replace(/#.*$/, '');
-    // The organization's own home page (host carries the organization's name): read last; its contact/team links are followed and only name-carrying or generic points are kept (confidence capped at medium).
-    const orgHome = !own && u.pathname.length <= 4 && orgHostOk(t.org ?? null, u.hostname);
-    const s = own ? (u.pathname.length <= 4 ? 0 : CONTACTISH.test(u.pathname) ? 1 : 2) : CONTACTISH.test(u.pathname) ? 3 : isProfile && profileKey ? 4 : orgHome ? 5 : -1;
+    const s = own ? (u.pathname.length <= 4 ? 0 : CONTACTISH.test(u.pathname) ? 1 : 2) : CONTACTISH.test(u.pathname) ? 3 : isProfile && profileKey ? 4 : -1;
     if (s < 0) continue; // someone else's article/news page: emails there are not the person's
     scored.push({ url, own, s });
   }

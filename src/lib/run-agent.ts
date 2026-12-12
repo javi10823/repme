@@ -262,7 +262,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const cands = items.filter(x => x.decision !== 'rejected' && !x.direct && !x.pagesRead && x.c.profile_source_id && x.gates.find(g => g.key === 'identity')?.passed)
         .sort((a, b) => prio[a.decision] - prio[b.decision] || b.base - a.base);
       if (!cands.length) return;
-      const targets: ReadTarget[] = cands.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, org: x.c.organization, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x), ...(homes.get(x.key) ? { declared: [homes.get(x.key)!] } : {}) }));
+      const targets: ReadTarget[] = cands.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x), ...(homes.get(x.key) ? { declared: [homes.get(x.key)!] } : {}) }));
       try {
         const { observed, photos, stats, okKeys } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
         pageMsUsed += stats.ms; pagesUsed += stats.pages;
