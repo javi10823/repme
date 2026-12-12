@@ -416,3 +416,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · Plan de Norteamérica documentado aparte
 - Se leyó la especificación `devlabs_prospecting_agent_spec.md` del dueño y se creó `docs/PLAN-LEADS-NORTEAMERICA.md`: diferencias con Argentina/LATAM, lo reutilizable para el motor, choques con las reglas de RepMe, etapas N0–N4 y decisiones abiertas. Nada se construye ni se envía; el dueño pasará más material.
+
+## 2026-12-12 · Guías de campaña del dueño (Argentina y LATAM) incorporadas
+- `docs/PLAN-LEADS-CAMPANIAS-DUENO.md`: reglas de la campaña real, desvíos de la tanda 1 (ZeroBounce en vez de Apollo, sin PeopleScape.AI ni web, sábado) y correcciones para la tanda 2; lo reutilizable para el motor.
