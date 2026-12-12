@@ -1,4 +1,6 @@
 import 'server-only';
+import { sendHealthOf } from './send-quota.server';
+import { sendCeiling } from './send-quota';
 import type { User } from '@supabase/supabase-js';
 import { admin, requireOwner, requireUser } from './supabase-server';
 import { ApiError, env } from './env.server';
@@ -145,6 +147,11 @@ export async function userDetail(userId: string, from: Date, to: Date) {
     db.from('repme_usage_log').select('*').eq('user_id', userId).gte('created_at', iso(from)).lt('created_at', iso(to)).order('created_at', { ascending: false }).limit(50),
     db.rpc('repme_usage_spend', { p_from: monthFrom.toISOString(), p_user: userId }),
   ]);
+  const send = plan === 'deleted' ? null : await (async () => {
+    const [{ data: p }, h] = await Promise.all([db.from('repme_profiles').select('send_cap_admin').eq('user_id', userId).maybeSingle(), sendHealthOf(db, userId)]);
+    const cap = (p?.send_cap_admin as number | null | undefined) ?? null; const c = sendCeiling(cap, h.health);
+    return { cap_admin: cap, limit: c.ceiling, ceiling: c.ceiling, reason: c.reason, sent30: h.health.sent30, bounced30: h.health.bounced30 };
+  })();
   const runIds = (runsR.data ?? []).map(r => r.id as string);
   const { data: runCalls } = runIds.length ? await db.from('repme_usage_log').select('run_id,cost_usd,web_search_calls').in('run_id', runIds).limit(2000) : { data: [] as Record<string, unknown>[] };
   const recent_runs: RunCostRow[] = (runsR.data ?? []).map(r => {
@@ -154,7 +161,7 @@ export async function userDetail(userId: string, from: Date, to: Date) {
   });
   return {
     user: toUserRow(agg ?? empty, total, au?.user?.email ?? null, plan, acc?.cap ?? null, quota),
-    month_spend_usd: r6(num(monthSpend.data)), daily: days, recent_runs,
+    month_spend_usd: r6(num(monthSpend.data)), send, daily: days, recent_runs,
     recent_calls: (callsR.data ?? []).map(usageCallRow),
   };
 }

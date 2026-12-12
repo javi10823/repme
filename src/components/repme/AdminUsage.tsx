@@ -324,6 +324,35 @@ function DetailToggle({ id, open, onToggle, compact = false }: { id: string; ope
   );
 }
 
+/** Daily sending ceiling of one user: the Admin picks the maximum, the account's health releases it in steps (src/lib/send-quota.ts). */
+function SendCapBox({ id, api, send }: { id: string; api: RepmeApi; send: NonNullable<UserDetailView['send']> }) {
+  const t = useT();
+  const [cur, setCur] = useState(send);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const opts = [10, 15, 20, 25];
+  const save = async (v: number | null) => {
+    setBusy(true); setErr(null);
+    const r = await api.saveSendCap(id, v);
+    setBusy(false);
+    if (!r.ok) { setErr(errText(t, r.code, r.message)); return; }
+    setCur(c => ({ ...c, cap_admin: r.data.cap_admin, ceiling: r.data.ceiling, limit: r.data.ceiling, reason: r.data.reason as typeof c.reason }));
+  };
+  return (
+    <div className="mt-3 rounded-xl border border-line p-3">
+      <h4 className="font-semibold">{t('admin.sendcap.title')}</h4>
+      <p className="mt-1 text-ink2">{t('admin.sendcap.now', { n: cur.ceiling, sent: cur.sent30, bounced: cur.bounced30 })} · {t(`admin.sendcap.reason.${cur.reason}` as TKey)}</p>
+      <div role="group" aria-label={t('admin.sendcap.title')} className="mt-2 flex flex-wrap gap-2">
+        {opts.map(n => (
+          <button key={n} type="button" disabled={busy} aria-pressed={(cur.cap_admin ?? 10) === n} onClick={() => void save(n === 10 ? null : n)}
+            className={`min-h-9 rounded-full border px-3 text-[13px] font-semibold ${(cur.cap_admin ?? 10) === n ? 'border-primary bg-tint text-primary' : 'border-line text-ink2'}`}>{n === 10 ? t('admin.sendcap.basic') : t('admin.sendcap.upTo', { n })}</button>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-ink2">{t('admin.sendcap.hint')}</p>
+      {err && <p role="alert" className="mt-1 text-err">{err}</p>}
+    </div>
+  );
+}
+
 function UserDetail({ id, api, range, email }: { id: string; api: RepmeApi; range: RangeKey; email: string }) {
   const t = useT();
   const f = useFmt();
@@ -342,6 +371,7 @@ function UserDetail({ id, api, range, email }: { id: string; api: RepmeApi; rang
     <div className="mt-2 text-[13px]">
       <h3 className="text-[15px] font-bold break-all">{t('admin.detail.title', { email })}</h3>
       <p className="mt-1 text-ink2">{t('admin.detail.month', { usd: f.usd(d.month_spend_usd) })} · {d.user.monthly_usd_cap === null ? t('admin.detail.noCap') : t('admin.detail.cap', { usd: f.usd(d.user.monthly_usd_cap) })}</p>
+      {d.send && <SendCapBox id={id} api={api} send={d.send} />}
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         <section>
           <h4 className="font-semibold">{t('admin.detail.runs')}</h4>

@@ -97,6 +97,7 @@ export const liveApi: RepmeApi = {
     level: p.level?.join(','), source: p.source?.join(','), code: p.code, user: p.user, from: p.from, to: p.to, q: p.q, cursor: p.cursor, limit: p.limit,
   })}`),
   getAdminLogsSummary: () => call<LogsSummaryView>('/api/admin/logs/summary'),
+  saveSendCap: (id, cap) => call<{ cap_admin: number | null; limit: number; ceiling: number; reason: string }>(`/api/admin/users/${encodeURIComponent(id)}/send-cap`, { method: 'POST', json: { cap } }),
   getAdminSettings: () => call<AdminSettings>('/api/admin/settings'),
   getAdminSources: () => call<AdminSourcesView>('/api/admin/sources'),
   saveAdminSource: (input) => call<AdminSourcesView>('/api/admin/sources', { method: 'POST', json: input }),

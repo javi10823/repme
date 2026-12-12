@@ -151,6 +151,8 @@ export interface UserDetailView {
   user: UserUsageRow;
   /** Current-month spend of this user (for the per-user cap). */
   month_spend_usd: number;
+  /** Sending ceiling of this user: what the Admin set, what applies now and why (rampa por salud). */
+  send: { cap_admin: number | null; limit: number; ceiling: number; reason: 'base' | 'ramp' | 'admin_low' | 'frozen' | 'bounces'; sent30: number; bounced30: number } | null;
   daily: DailyPoint[];
   /** Latest 20 searches in the window. */
   recent_runs: RunCostRow[];

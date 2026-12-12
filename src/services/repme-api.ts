@@ -90,6 +90,7 @@ export interface RepmeApi {
   getAdminDaily(from?: string, to?: string): Promise<ActionResult<DailyView>>;
   getAdminUsers(range: RangeKey): Promise<ActionResult<UsersView>>;
   getAdminUserDetail(id: string, range: RangeKey): Promise<ActionResult<UserDetailView>>;
+  saveSendCap(id: string, cap: number | null): Promise<ActionResult<{ cap_admin: number | null; limit: number; ceiling: number; reason: string }>>;
   getAdminLogs(params: AdminLogsQuery): Promise<ActionResult<LogsPage>>;
   getAdminLogsSummary(): Promise<ActionResult<LogsSummaryView>>;
   getAdminSettings(): Promise<ActionResult<AdminSettings>>;
