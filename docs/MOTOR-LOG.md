@@ -283,3 +283,4 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 - Botón "Rebotó" en Contactos (migración 017): la persona vuelve a "por contactar", esa dirección nunca se ofrece de nuevo y se elige el mejor canal restante; evento `bounced` para medir rebotes por 100 envíos.
 - Cuántas oportunidades seleccionar: hasta 5 (antes 2; migración del check, tope de filas guardadas = máx(6, lote+3)). El dueño quedó en 5. Ojo: seleccionar más no crea candidatos; si pocos cumplen los filtros, serán menos (sin relleno).
 - Evidencia citada y motivos de las dimensiones que estaban en inglés se tradujeron (`scripts/translate-evidence.ts`, uso único); las nuevas corridas usan el idioma de la interfaz.
+- 2026-12-12: borrados a pedido del dueño los 24 registros de uso de usuarios eliminados (1,01 USD, 6 búsquedas); el gasto total del período baja en ese monto.
