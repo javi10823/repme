@@ -261,3 +261,7 @@ Lectura (n=1, con la anterior suman 2 corridas): el modo no suma candidatos viab
 - Contactado automático: al usar el botón principal del canal (abrir correo, WhatsApp, copiar para LinkedIn/formulario) la persona pasa a "contactada" con seguimiento a 7 días, sin la pregunta "¿lo enviaste?". El envío por Gmail ya la marcaba, pero sin `contacted_at` ni seguimiento (corregido). Una reunión marcada sin respuesta previa ahora cuenta también como "respondió".
 - Búsqueda al entrar: el código no lanza búsquedas por abrir una pantalla (solo botones y el final del onboarding); lo que se vio fueron las corridas pagas lanzadas desde esta sesión sobre la misma cuenta.
 - Plan de medición de reuniones (Opus): `docs/PLAN-RESULTADOS.md`.
+
+## 2026-12-12 · resultados: reuniones y cómo fue (implementado)
+Migración 016 (`outcome`, `discovery_sources`, evento `outcome`). API `set_outcome` (solo tras reunión confirmada). Contactos: pregunta "¿Cómo fue la reunión?" con 3 chips (conectamos para trabajar juntos / buena relación, seguimos en contacto / no hubo match). Inicio: "reuniones esta semana" junto a contactos y respondieron. Las oportunidades nuevas guardan las fuentes abiertas que las propusieron. `scripts/outcomes-report.ts` (solo lectura, sin costo): respuesta/reunión/colaboración por canal, afinidad, círculo y fuente; marca n<10 descriptivo y n<30 sin decisiones.
+Línea de base hoy: 8 contactados (4 LinkedIn, 2 email, 1 web, 1 WhatsApp), 0 respondieron, 0 reuniones. Con esto no se puede concluir nada del motor; falta contactar más y marcar resultados.

@@ -109,6 +109,16 @@ function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: Opportu
         </button>
       </div>
 
+      {(o.status === 'meeting_confirmed' || (o.status === 'closed' && o.meeting_confirmed_at)) && (
+        <div className="mt-3 rounded-xl bg-tint p-3">
+          <p className="text-[13px] font-semibold">{o.outcome ? t(`contacts.out.${o.outcome}` as never) : t('contacts.out.ask')}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(['collab', 'keep_in_touch', 'no_match'] as const).map(k => <button key={k} type="button" disabled={!!busy} aria-pressed={o.outcome === k} onClick={() => run(k, () => api.setOutcome({ id: o.id, outcome: k, expected_version: o.draft_version }), d => onUpdate(d))}
+              className={`min-h-11 rounded-xl border px-3 text-[13px] font-semibold ${o.outcome === k ? 'border-primary bg-surface text-primary' : 'border-input bg-surface'}`}>{t(`contacts.out.${k}` as never)}</button>)}
+          </div>
+        </div>
+      )}
+
       {open && (
         <div id={bodyId} className="mt-4 space-y-4 border-t border-line pt-4">
           <section aria-label={t('contacts.msg.title')}>

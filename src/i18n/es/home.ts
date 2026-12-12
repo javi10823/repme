@@ -21,6 +21,8 @@ export const home = {
   "home.metric.sent_other": "contactos esta semana",
   "home.metric.replied_one": "respondió",
   "home.metric.replied_other": "respondieron",
+  "home.metric.meetings_one": "reunión esta semana",
+  "home.metric.meetings_other": "reuniones esta semana",
   "home.metric.due_one": "seguimiento vence en los próximos 7 días",
   "home.metric.due_other": "seguimientos vencen en los próximos 7 días",
   "home.next.title": "Próximos seguimientos",

@@ -34,6 +34,7 @@ export function Home({ dash, profile, me, api, live, running, onFind, onOpenOpps
   const metrics: [number, string][] = stats ? [
     [stats.sentWeek, t('home.metric.sent', { count: stats.sentWeek })],
     [stats.repliedWeek, t('home.metric.replied', { count: stats.repliedWeek })],
+    [stats.meetingsWeek, t('home.metric.meetings', { count: stats.meetingsWeek })],
     [stats.dueSoon, t('home.metric.due', { count: stats.dueSoon })],
   ] : [];
 

@@ -16,7 +16,8 @@ import type { User } from '@supabase/supabase-js';
 export const runtime = 'nodejs';
 const Body = z.object({
   id: z.string().uuid(),
-  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts', 'feedback']),
+  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts', 'feedback', 'set_outcome']),
+  outcome: z.enum(['collab', 'keep_in_touch', 'no_match']).optional(),
   reason: z.enum(['not_my_field', 'wrong_city', 'not_relevant', 'bad_data', 'other']).optional(),
   status: z.enum(['contacted', 'replied', 'meeting_confirmed', 'closed']).optional(), note: z.string().max(1000).optional(),
   expected_version: z.number().int().min(1),
@@ -74,6 +75,14 @@ export const PATCH = handle(async (req: Request) => {
   if (b.action === 'add_contact') throw new ApiError(409, 'FEATURE_NOT_ENABLED', 'Manual contact is not enabled in V1');
   const FOLLOW_UP_DAYS = 7;
   const isPipeline = o.status === 'contacted' || o.status === 'replied' || o.status === 'meeting_confirmed';
+  if (b.action === 'set_outcome') {
+    // How the meeting went (marked by the user; nothing is inferred). Only after a confirmed meeting.
+    if (!b.outcome) throw new ApiError(422, 'INVALID_INPUT', 'outcome required');
+    if (o.status !== 'meeting_confirmed' && !(o.status === 'closed' && o.meeting_confirmed_at)) throw new ApiError(409, 'INVALID_TRANSITION', 'Mark the meeting first');
+    const { data: upd } = await db.from('repme_opportunities').update({ outcome: b.outcome }).eq('id', b.id).eq('user_id', user.id).select('*');
+    await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: `outcome:${o.id}:${Date.now()}`, scenario: 'live', kind: 'outcome', payload: { outcome: b.outcome } });
+    return NextResponse.json(strip(upd![0]));
+  }
   if (b.action === 'set_note') {
     const { data: upd } = await db.from('repme_opportunities').update({ note: (b.note ?? '').trim() || null }).eq('id', b.id).eq('user_id', user.id).select('*');
     return NextResponse.json(strip(upd![0]));

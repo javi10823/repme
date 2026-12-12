@@ -104,6 +104,7 @@ export const liveApi: RepmeApi = {
   exportAdmin: (q) => download(`/api/admin/export${qs(q)}`),
   getContacts: () => call<{ contacts: OpportunityView[]; due_count: number }>('/api/contacts'),
   setStatus: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'set_status', status: i.status, expected_version: i.expected_version } }),
+  setOutcome: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'set_outcome', outcome: i.outcome, expected_version: i.expected_version } }),
   setNote: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'set_note', note: i.note, expected_version: i.expected_version } }),
   doNotContact: (i) => call<OpportunityView>('/api/opportunity', { method: 'PATCH', json: { id: i.id, action: 'do_not_contact', expected_version: i.expected_version } }),
   deleteOpportunity: (id) => call<{ ok: true }>(`/api/opportunity?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),

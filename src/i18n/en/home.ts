@@ -21,6 +21,8 @@ export const home: Record<keyof typeof es, string> = {
   "home.metric.sent_other": "contacts this week",
   "home.metric.replied_one": "replied",
   "home.metric.replied_other": "replied",
+  "home.metric.meetings_one": "meeting this week",
+  "home.metric.meetings_other": "meetings this week",
   "home.metric.due_one": "follow-up due in the next 7 days",
   "home.metric.due_other": "follow-ups due in the next 7 days",
   "home.next.title": "Upcoming follow-ups",

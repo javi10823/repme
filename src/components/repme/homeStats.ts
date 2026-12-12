@@ -6,13 +6,15 @@ const DAY = 86_400_000;
 export const SENT_STATUSES: readonly OpportunityView['status'][] = ['contacted', 'replied', 'meeting_proposed', 'meeting_confirmed', 'closed'];
 const REPLIED: readonly OpportunityView['status'][] = ['replied', 'meeting_confirmed'];
 
-export type StatRow = Pick<OpportunityView, 'id' | 'status' | 'contacted_at' | 'next_action_at'> & { sent_at?: string | null; replied_at?: string | null };
+export type StatRow = Pick<OpportunityView, 'id' | 'status' | 'contacted_at' | 'next_action_at'> & { sent_at?: string | null; replied_at?: string | null; meeting_confirmed_at?: string | null };
 export type FollowUp<R extends StatRow> = { row: R; dueAt: number; /** UTC calendar days from today (0 = today, negative = past). */ days: number; overdue: boolean };
 export type HomeStats<R extends StatRow> = {
   /** The user has ever sent a message (otherwise the home shows only ideas + a welcome text). */
   hasContacted: boolean;
   sentWeek: number;
   repliedWeek: number;
+  /** Meetings the user marked as held/confirmed in the last 7 days. */
+  meetingsWeek: number;
   /** Follow-ups (status contacted) due up to the end of today + 7 days, overdue included. */
   dueSoon: number;
   /** The first `limit` of those, soonest (most overdue) first. */
@@ -36,7 +38,7 @@ export function homeStats<R extends StatRow>(rows: readonly R[], now: number = D
   const { from, to } = weekRange(now);
   const inWeek = (ms: number | null) => ms !== null && ms >= from && ms < to;
   const dueLimit = (utcDay(now) + 8) * DAY; // end of (today + 7 days)
-  let hasContacted = false, sentWeek = 0, repliedWeek = 0;
+  let hasContacted = false, sentWeek = 0, repliedWeek = 0, meetingsWeek = 0;
   const due: FollowUp<R>[] = [];
   for (const r of rows) {
     const sent = ts(r.sent_at) ?? ts(r.contacted_at);
@@ -44,13 +46,14 @@ export function homeStats<R extends StatRow>(rows: readonly R[], now: number = D
     if (wasSent || sent !== null) hasContacted = true;
     if (wasSent && inWeek(sent)) sentWeek++;
     if (REPLIED.includes(r.status) && inWeek(ts(r.replied_at))) repliedWeek++;
+    if (inWeek(ts(r.meeting_confirmed_at))) meetingsWeek++;
     const next = ts(r.next_action_at);
     if (r.status === 'contacted' && next !== null && next < dueLimit) {
       due.push({ row: r, dueAt: next, days: utcDay(next) - utcDay(now), overdue: next <= now });
     }
   }
   due.sort((a, b) => a.dueAt - b.dueAt || a.row.id.localeCompare(b.row.id));
-  return { hasContacted, sentWeek, repliedWeek, dueSoon: due.length, upcoming: due.slice(0, Math.max(0, limit)) };
+  return { hasContacted, sentWeek, repliedWeek, meetingsWeek, dueSoon: due.length, upcoming: due.slice(0, Math.max(0, limit)) };
 }
 
 /** Searches left today: the daily allowance, capped by what is left of the month. null = no quota (owner / unknown). */

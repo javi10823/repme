@@ -423,6 +423,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         contact_channels: s.channels, contact_status: s.channels.length ? 'available' : 'pending',
         recommended_channel: rec, gates: s.gates, source_mode: fx ? 'fixture' : s.viaProvided ? 'provided' : 'web',
         evidence, dimensions: c.dimensions, base_score: s.base, feedback_adjustment: 0, final_score: s.base,
+        discovery_sources: discBy.get(normName(cleanName(c.full_name)))?.length ? discBy.get(normName(cleanName(c.full_name))) : null,
         strategy: c.strategy, strategy_key: c.strategy.key, decision: s.decision, decision_reason: s.reason, reason_code: s.reason_code ?? null, reason_params: s.reason_params ?? null, refilled: false,
         ...((): { subject: string | null; body: string | null } => {
           if (s.draft) return { subject: rec === 'email' ? s.draft.subject : null, body: s.draft.body };

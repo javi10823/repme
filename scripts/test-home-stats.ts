@@ -18,7 +18,7 @@ test('week = last 7 UTC days including today', () => {
 });
 
 test('empty input: nothing contacted, zero metrics', () => {
-  assert.deepEqual(homeStats([], NOW), { hasContacted: false, sentWeek: 0, repliedWeek: 0, dueSoon: 0, upcoming: [] });
+  assert.deepEqual(homeStats([], NOW), { hasContacted: false, sentWeek: 0, repliedWeek: 0, meetingsWeek: 0, dueSoon: 0, upcoming: [] });
 });
 
 test('only approved (never sent) rows do not count as contacted', () => {
@@ -84,3 +84,10 @@ test('searchesLeft: day allowance capped by month, never negative, null without 
 
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
 console.log(`OK ${passed} tests`);
+// meetingsWeek counts meetings marked in the last 7 days only
+{
+  const NOW2 = Date.parse('2026-12-12T12:00:00Z');
+  const r = (id: string, m: string | null) => ({ id, status: 'meeting_confirmed' as const, contacted_at: '2026-12-01T10:00:00Z', next_action_at: null, meeting_confirmed_at: m });
+  const s = homeStats([r('a', '2026-12-11T10:00:00Z'), r('b', '2026-11-01T10:00:00Z'), r('c', null)], NOW2);
+  assert.equal(s.meetingsWeek, 1);
+}

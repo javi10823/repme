@@ -92,6 +92,7 @@ export type OpportunityView = {
   next_action: string | null; next_action_at: string | null;
   contacted_at: string | null; meeting_confirmed_at: string | null;
   sent_at?: string | null; sent_to?: string | null;
+  outcome?: 'collab' | 'keep_in_touch' | 'no_match' | null;
   note?: string | null; replied_at?: string | null; feedback_reason?: string | null;
   created_at: string;
 };
