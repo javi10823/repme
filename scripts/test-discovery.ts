@@ -6,7 +6,7 @@ import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
 import { pickUrls } from '../src/lib/page-reader';
 import { orgsFromOverpass, extractTeam, looksLikePersonName } from '../src/lib/discovery/team';
 import { orgTeamSource } from '../src/lib/discovery/orgs';
-import { braveSource, braveQueries, sitesFromResults } from '../src/lib/discovery/brave';
+import { braveSource, braveQueries, sitesFromResults, nameNearCity, locateWithBrave } from '../src/lib/discovery/brave';
 import { openAlexSource, searchTerms, isResearchGoal, leadsFromWorks } from '../src/lib/discovery/openalex';
 import { parseNews, selectItems, blocksAI, leadsFromNews, newsSource, outletsFor } from '../src/lib/discovery/news';
 import type { JsonFetcher } from '../src/lib/discovery/types';
@@ -132,9 +132,21 @@ await test('brave: Spanish queries, sites from results (no social/jobs hosts, on
   const pages: Record<string, string> = { 'https://acme.example/': '<a href="/equipo">Equipo</a>', 'https://acme.example/equipo': '<h3>Carla Ruiz</h3><p>Directora de ingeniería</p>' };
   const page = async (u: string) => (pages[u] ? { ok: true as const, html: pages[u], url: u } : { ok: false as const });
   const r = await braveSource(page).discover({ ...q, center: { lat: 1, lon: 1, country: 'AR' }, topics: ['ai'], excludeNames: new Set(), excludeKeys: new Set() }, { json, budgetMs: 8000, maxRequests: 20 });
-  assert.equal(urls.length, 2); assert.ok(urls[0].includes('country=AR') && urls[0].includes('search_lang=es'));
+  assert.equal(urls.length, 3); /* 2 discovery queries + 1 location query for the one person */ assert.ok(urls[0].includes('country=AR') && urls[0].includes('search_lang=es'));
   assert.equal(r.leads.length, 1); assert.equal(r.leads[0].source, 'brave'); assert.equal(r.leads[0].evidence[0].url, 'https://acme.example/equipo');
   assert.equal((await braveSource(page).discover({ ...q, topics: ['ai'], excludeNames: new Set(), excludeKeys: new Set() }, { json: async () => null, budgetMs: 8000, maxRequests: 20 })).error, 'brave_unavailable');
+});
+await test('brave location: name AND city close together on a page our reader fetched; snippets, social hosts and far-apart mentions do not count', async () => {
+  assert.ok(nameNearCity('<p>Carla Ruiz, ingeniera de software. Vive y trabaja en Rosario, Santa Fe.</p>', 'Carla Ruiz', 'Rosario'));
+  assert.ok(!nameNearCity('<p>Carla Ruiz habló en Buenos Aires.</p><p>' + 'x '.repeat(400) + 'Evento en Rosario</p>', 'Carla Ruiz', 'Rosario'));
+  assert.ok(!nameNearCity('<p>Equipo de Rosario</p>', 'Carla Ruiz', 'Rosario'));
+  const lead = { source: 'brave', key: 'a/b', name: 'Carla Ruiz', org: 'Acme', bio: null, place: 'Rosario', homepage: null, evidence: [], score: 3 };
+  const json: JsonFetcher = async () => ({ web: { results: [{ url: 'https://www.linkedin.com/in/x', title: 'li' }, { url: 'https://otro.example/nota', title: 'n' }, { url: 'https://acme.example/', title: 'a' }] } });
+  const fetched: string[] = [];
+  const page = async (u: string) => { fetched.push(u); return u === 'https://otro.example/nota' ? { ok: true as const, html: '<p>Carla Ruiz, de Rosario, lidera Acme.</p>', url: u } : { ok: false as const }; };
+  const r = await locateWithBrave(lead, { city: 'Rosario', center: { country: 'AR' } }, json, page);
+  assert.equal(r.evidence?.url, 'https://otro.example/nota'); assert.equal(r.evidence?.cityVerified, true); assert.ok(!fetched.some(u => u.includes('linkedin')));
+  assert.equal((await locateWithBrave(lead, { city: 'Rosario' }, async () => null, page)).evidence, null);
 });
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);

@@ -45,6 +45,6 @@ export function toSeeds(leads: Lead[], max = MAX_SEEDS): { catalog: { id: string
     const facts = l.evidence.map(e => `${e.claim.replace(/\s+/g, ' ')}${e.date ? ` (fecha: ${e.date})` : ''} [fuente ${idOf(e.url, e.title)}]`);
     lines.push(`- **${l.name}**${l.org ? ` — ${l.org}` : ''}: ${facts.join(' ')} Canales publicados: ninguno verificado todavía (se leerá su sitio propio).`);
   }
-  const cityUrls = leads.slice(0, max).flatMap(l => l.evidence.filter(e => e.kind === 'identity').map(e => e.url)); // the profile page that states the (code-verified) city
+  const cityUrls = leads.slice(0, max).flatMap(l => l.evidence.filter(e => e.cityVerified).map(e => e.url)); // the profile page that states the (code-verified) city
   return { catalog, cityUrls, text: `Pistas de fuentes públicas con API (GitHub), sin búsqueda web. Cada dato viene de la fuente indicada; no hay más datos que estos.\n${lines.join('\n')}` };
 }

@@ -36,7 +36,7 @@ export function leadsFromWorks(works: Work[], insts: Map<string, Inst>, city: st
       const wurl = w.doi?.startsWith('https://') ? w.doi : `https://openalex.org/${shortId(w.id)}`;
       byAuthor.set(aid, { source: 'openalex', key: `openalex.org/${aid.toLowerCase()}`, name, org: inst.name, bio: w.title.slice(0, 120), place: city, homepage: null,
         evidence: [
-          { url: `https://openalex.org/${aid}`, title: `OpenAlex: ${name}`, claim: `OpenAlex lo asocia a ${inst.name}, institución de ${city}.`, date: null, kind: 'location' },
+          { url: `https://openalex.org/${aid}`, title: `OpenAlex: ${name}`, claim: `OpenAlex lo asocia a ${inst.name}, institución de ${city}.`, date: null, kind: 'location', cityVerified: true },
           { url: wurl, title: w.title.slice(0, 100), claim: `Publicó "${w.title.slice(0, 140)}" (${w.publication_date}) con afiliación a ${inst.name}.`, date: w.publication_date, kind: 'professional_hook' },
         ], score: 3 + (a.author_position === 'first' || a.author_position === 'last' ? 1 : 0) });
     }

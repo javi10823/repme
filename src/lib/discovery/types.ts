@@ -1,6 +1,6 @@
 /** Discovery sources (docs/PLAN-DESCUBRIMIENTO.md §E): they produce LEADS, never recommendations. A lead goes through the same gates as any candidate. */
 export type JsonFetcher = (url: string, signal?: AbortSignal) => Promise<unknown | null>;
-export type LeadEvidence = { url: string; title: string; claim: string; date: string | null; kind: 'identity' | 'location' | 'professional_hook' | 'own_site' };
+export type LeadEvidence = { url: string; title: string; claim: string; date: string | null; kind: 'identity' | 'location' | 'professional_hook' | 'own_site'; cityVerified?: boolean /* the page itself states the person's city and CODE checked it */ };
 export type Lead = {
   source: string;               // catalog id, e.g. 'github'
   key: string;                  // identity-key compatible: host+path of the profile, lowercase

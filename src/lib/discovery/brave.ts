@@ -5,7 +5,7 @@
  */
 import { readOrgSite, type PageFn } from './orgs';
 import { orgsFromOverpass } from './team';
-import type { DiscoverySource, Lead } from './types';
+import type { DiscoverySource, Lead, JsonFetcher } from './types';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const SKIP = ['linkedin.com', 'facebook.com', 'instagram.com', 'x.com', 'twitter.com', 'youtube.com', 'tiktok.com', 'wikipedia.org', 'indeed.com', 'glassdoor.com', 'workana.com', 'clutch.co', 'mercadolibre.com', 'medium.com', 'github.com', 'reddit.com', 'pinterest.com', 'google.com', 'eventbrite.com', 'meetup.com', 'luma.com', 'computrabajo.com', 'bumeran.com', 'zonajobs.com'];
@@ -22,6 +22,33 @@ export type BraveHit = { url: string; title: string };
 export function sitesFromResults(results: BraveHit[], max = 6) {
   const fake = results.map(r => ({ tags: { name: (r.title || '').split(/\s[-–—|·]\s/)[0].trim().slice(0, 60), website: r.url } }));
   return orgsFromOverpass({ elements: fake }).filter(o => !SKIP.some(h => o.host === h || o.host.endsWith('.' + h))).slice(0, max);
+}
+
+const strip = (h: string) => h.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ');
+/** True when the page text names the person (every name token) with the city within `win` characters of one of the name's tokens. Pure; the page was read by OUR reader. */
+export function nameNearCity(text: string, name: string, city: string, win = 220): boolean {
+  const t = norm(strip(text)); const c = norm(city).trim(); if (!c) return false;
+  const toks = norm(name).split(/[^a-z0-9]+/).filter(x => x.length >= 2); if (toks.length < 2) return false;
+  if (!toks.every(x => t.includes(x))) return false;
+  const first = toks[0]; const last = toks[toks.length - 1];
+  for (let i = t.indexOf(last); i >= 0; i = t.indexOf(last, i + 1)) {
+    const seg = t.slice(Math.max(0, i - win), i + last.length + win);
+    if (seg.includes(first) && seg.includes(c)) return true;
+  }
+  return false;
+}
+
+/** One Brave query per person ("Name" City): the pages that name them with the city, verified by OUR reader (Brave's snippets are never used as evidence). */
+export async function locateWithBrave(lead: Lead, q: { city: string; center?: { country?: string } }, json: JsonFetcher, page: PageFn, signal?: AbortSignal): Promise<{ evidence: Lead['evidence'][number] | null; requests: number }> {
+  const cc = q.center?.country?.toUpperCase();
+  const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(`"${lead.name}" ${q.city}`)}&count=6&search_lang=es${cc ? `&country=${cc}` : ''}`, signal) as { web?: { results?: { url?: string; title?: string }[] } } | null;
+  let requests = 1;
+  const urls = (j?.web?.results ?? []).map(r => r.url ?? '').filter(u => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return u.startsWith('https://') && !SKIP.some(s => h === s || h.endsWith('.' + s)); } catch { return false; } }).slice(0, 3);
+  for (const u of urls) {
+    requests++; const p = await page(u, signal); if (!p.ok) continue;
+    if (nameNearCity(p.html, lead.name, q.city)) return { evidence: { url: p.url, title: `Página que nombra a ${lead.name}`.slice(0, 100), claim: `Esta página nombra a ${lead.name} junto a ${q.city}.`, date: null, kind: 'location', cityVerified: true }, requests };
+  }
+  return { evidence: null, requests };
 }
 
 export const braveSource = (page: PageFn): DiscoverySource => ({
@@ -46,6 +73,14 @@ export const braveSource = (page: PageFn): DiscoverySource => ({
       const r = await readOrgSite(page, org, q, io.signal, left, 'brave', 'Encontrado por búsqueda web de organizaciones de');
       requests += r.requests; truncated = truncated || r.truncated; leads.push(...r.leads);
     }));
-    return { leads: leads.slice(0, 8), requests, truncated, error: null, meta: { results: hits.length, sites: orgs.length } };
+    // Location by code: the company site does not prove where the PERSON is. One query per person (best 4), and only a page our reader fetched that names them next to the city counts.
+    let located = 0;
+    const top = [...leads].sort((x, y) => y.score - x.score).slice(0, 4);
+    await Promise.all(top.map(async l => {
+      if (left() < 3500 || io.signal?.aborted || requests >= io.maxRequests) { truncated = true; return; }
+      const r = await locateWithBrave(l, q, io.json, page, io.signal); requests += r.requests;
+      if (r.evidence) { l.evidence.push(r.evidence); l.score += 3; located++; }
+    }));
+    return { leads: leads.slice(0, 8), requests, truncated, error: null, meta: { results: hits.length, sites: orgs.length, located } };
   },
 });

@@ -61,7 +61,7 @@ export function toLead(u: GhUser, repos: GhRepo[], q: { city: string; country: s
   if (q.topics.length && !hits.length) return null;                        // nothing in the bio or recent repos about the topic: not a lead for this goal
   const home = ownSite(u.blog);
   const ev: LeadEvidence[] = [
-    { url, title: `Perfil de GitHub de ${name}`, claim: `Perfil público de GitHub; ubicación declarada: "${(u.location ?? '').slice(0, 80)}"${bio ? `; bio: "${bio}"` : ''}.`, date: updated, kind: 'identity' },
+    { url, title: `Perfil de GitHub de ${name}`, claim: `Perfil público de GitHub; ubicación declarada: "${(u.location ?? '').slice(0, 80)}"${bio ? `; bio: "${bio}"` : ''}.`, date: updated, kind: 'identity', cityVerified: true },
   ];
   for (const r of fresh.slice(0, 2)) { const ru = httpsUrl(r.html_url); if (ru && r.pushed_at) ev.push({ url: ru, title: `Repositorio ${r.name}`, claim: `Repositorio público "${r.name}"${r.language ? ` (${r.language})` : ''}${r.description ? `: ${String(r.description).slice(0, 100)}` : ''}, última actividad ${iso(r.pushed_at)}.`, date: iso(r.pushed_at), kind: 'professional_hook' }); }
   if (home) ev.push({ url: home, title: `Sitio propio de ${name}`, claim: 'Sitio web que figura en su perfil público.', date: null, kind: 'own_site' });
