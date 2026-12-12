@@ -18,3 +18,17 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 
 ## Cortes
 Pausa ante cualquier queja o > 5 % de rebotes. Chequeo día 10 (~30 envíos). Decisión día 21.
+
+## Tanda 1 · candidatas propuestas (2026-12-12; NADA enviado; pendiente de OK del dueño y de verificación)
+Investigación: Opus con búsqueda web pública (sin OpenAI, ZeroBounce ni Apollo). Se revisaron ~40 empresas a mano + 255 fichas públicas de Cancillería ("Next from Argentina") filtradas; salieron 8 aptas (20 %), 3 calientes (~1 de cada 13 revisadas). Las notas de prensa casi nunca publican correo propio; las fichas de Cancillería sí (5 de 6 correos personales), pero sin fecha de carga: validar antes de enviar. Ninguno está aún verificado por Apollo ni ZeroBounce.
+| # | Empresa (ciudad) | Iniciales | Grupo | Señal (fecha) | Email | Min |
+|---|---|---|---|---|---|---|
+| 1 | Tree Ingeniería (Rosario) | FF | Caliente | Oficina en Mendoza (09/12/2026) | personal, sitio de la empresa | 8 |
+| 2 | Satellites on Fire (Córdoba) | FRV | Caliente | Finalista Earthshot 2026 (18/09/2026) | personal, ficha Cancillería | 10 |
+| 3 | Tintte (Córdoba) | GF | Caliente | Pitch Endeavor Rosario (17/09/2026) | personal, ficha Cancillería | 6 |
+| 4 | ChytaPay (Córdoba) | AD | Tibio | Plan 2026 ERP/CRM (mayo-junio 2026) | personal, ficha Cancillería | 7 |
+| 5 | Muu Mercado Digital Ganadero (Rosario) | MF | Tibio | sin señal reciente | personal, ficha Cancillería | 6 |
+| 6 | Subastas Electrónicas (Gran Córdoba) | MA | Tibio | sin señal reciente | personal, ficha Cancillería | 5 |
+| 7 | Mármoles Luvirma (Córdoba) | DC/JS | Genérico | Altar de la misa del Papa (03/12/2026) | ventas@ (genérico) | 6 |
+| 8 | Depocity (Rosario) | EA | Genérico | 9 años, ocupación ~100 % (10/12/2026) | info@ (genérico) | 5 |
+Suplentes: Scheper (Las Parejas), Nino Legal (Córdoba), Interio (Rosario), Mujer Financiera (CABA). Descartadas con motivo: sin correo publicado, competidores que venden IA, tamaño fuera de rango, correo riesgoso (dominio migrado, Gmail personal).
