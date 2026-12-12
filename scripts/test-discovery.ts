@@ -79,6 +79,8 @@ await test('news: select by topic and age; robots that block AI bots exclude the
   const now = Date.parse('2026-12-11'); const mk = (title: string, date: string) => ({ url: 'https://x.example/' + title.length, title, summary: '', date, outlet: 'X' });
   const sel = selectItems([mk('Startup de inteligencia artificial', '2026-12-01'), mk('Fútbol', '2026-12-02'), mk('Agentes de IA viejo', '2026-01-01'), mk('Automatización en pymes', '2026-11-20')], ['ai', 'automation'], now);
   assert.equal(sel.length, 2); assert.equal(sel[0].title, 'Startup de inteligencia artificial');
+  const sel2 = selectItems([mk('Emprendedora rosarina lanzó una plataforma digital', '2026-12-03'), mk('Lanzó una nueva línea de helados', '2026-12-03'), mk('Startup de IA', '2026-12-05')], ['ai'], now);
+  assert.deepEqual(sel2.map(i => i.title), ['Startup de IA', 'Emprendedora rosarina lanzó una plataforma digital']); // topic first, then business+tech; unrelated business news stays out
   assert.ok(blocksAI('User-agent: GPTBot\nDisallow: /')); assert.ok(!blocksAI('User-agent: *\nAllow: /')); assert.ok(!blocksAI(null)); assert.ok(!blocksAI(''));
   assert.ok(outletsFor('Rosario').some(o => o.id === 'lacapital')); assert.equal(outletsFor('Atlantis').length, 0);
 });

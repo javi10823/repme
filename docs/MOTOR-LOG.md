@@ -80,3 +80,8 @@ Corrida (d07bcbda…): **0,161 USD** (antes 0,24–0,31), 3 candidatos, 3 viable
 - Noticias locales: 3 medios leídos, 130 ítems, **0 relevantes** con los temas de la misión (la prueba gratis con temas más amplios dio 4); no hubo llamada de extracción, costo 0. Los temas del filtro son demasiado estrechos para noticias; revisar (palabras de negocio como "startup", "empresa", "tecnología" ponderadas).
 - Overpass: `overpass_unavailable` otra vez (9 s perdidos en paralelo, sin costo). Sigue sin verificarse en vivo.
 Balance: costo dentro de la meta, 1 persona de GitHub útil, canal por email en 2 de 3. Decisión: mantener. Pendiente: ampliar el filtro de temas de noticias y resolver Overpass (espejo o alternativa).
+
+## 2026-12-11 (noche) · noticias: filtro de dos niveles
+Cambio: `selectItems` ahora puntúa en 2 niveles: (2) la nota menciona un tema de la misión; (1) la nota combina una palabra de acción de negocio (emprendedor, startup, lanzó, innovación, premio, investigador…) con una palabra tecnológica (software, digital, plataforma, IA, datos…). Primero tema, después negocio+tecnología, luego fecha; máx. 12. Lo que no entra en ninguno sigue afuera.
+Antes/después, mismos feeds reales, temas de la misión (ai, agent), gratis: Rosario 0 → 3 notas, Córdoba 5, Mendoza 1. Costo de la extracción sigue sin medirse (una llamada chica solo en `on`); si el ruido sube, el extractor devuelve lista vacía por diseño.
+Decisión: mantener. Se mide en la próxima corrida paga (notas elegidas, personas nombradas, viables nuevas).

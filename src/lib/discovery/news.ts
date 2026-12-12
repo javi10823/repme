@@ -47,10 +47,19 @@ export function topicStems(topics: string[]): RegExp[] {
   }
   return out;
 }
+/** News rarely uses the mission's words. Second tier: a business/people-in-action word AND a technology word in the same item (the extractor and the code gates decide the rest). */
+const ACTION = /\b(emprend|startup|empresa|fundad|fund[oó]|lanz[oó]|lanza|innov|pyme|inversi|ronda|charla|congreso|premio|programa|incubad|acelerad|laborator|investigador|cientific|desarroll)/;
+const TECH = /\b(tecnolog|software|digital|datos|inteligencia artificial|automati|robot|plataforma|aplicaci[oó]n|\bapp\b|\bia\b|\bai\b|algoritm|ciberseg|fintech|agtech|biotec|nube|cloud)/;
 export function selectItems(items: NewsItem[], topics: string[], now: number, days = 90, max = 12): NewsItem[] {
   const stems = topicStems(topics); if (!stems.length) return [];
-  return items.filter(i => i.date && now - Date.parse(i.date) <= days * 86400_000 && Date.parse(i.date) <= now + 86400_000 && stems.some(r => r.test(norm(`${i.title} ${i.summary}`))))
-    .sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!)).slice(0, max);
+  const scored: { i: NewsItem; s: number }[] = [];
+  for (const i of items) {
+    if (!i.date || now - Date.parse(i.date) > days * 86400_000 || Date.parse(i.date) > now + 86400_000) continue;
+    const t = norm(`${i.title} ${i.summary}`);
+    const s = stems.some(r => r.test(t)) ? 2 : ACTION.test(t) && TECH.test(t) ? 1 : 0;
+    if (s) scored.push({ i, s });
+  }
+  return scored.sort((a, b) => b.s - a.s || Date.parse(b.i.date!) - Date.parse(a.i.date!)).slice(0, max).map(x => x.i);
 }
 
 /** An outlet that blocks AI crawlers in robots.txt is not used. */
