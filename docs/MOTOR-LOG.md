@@ -419,3 +419,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · Guías de campaña del dueño (Argentina y LATAM) incorporadas
 - `docs/PLAN-LEADS-CAMPANIAS-DUENO.md`: reglas de la campaña real, desvíos de la tanda 1 (ZeroBounce en vez de Apollo, sin PeopleScape.AI ni web, sábado) y correcciones para la tanda 2; lo reutilizable para el motor.
+
+## 2026-12-12 · Regla de LinkedIn ajustada (decisión del dueño)
+- `CLAUDE.md`: LinkedIn/redes siguen prohibidos como fuente de descubrimiento, login, scraping y canal de contacto; se permite solo leer fragmentos públicos vía Google para confirmar identidad y cargo de una persona ya encontrada por otra vía.
