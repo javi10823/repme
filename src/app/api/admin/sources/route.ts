@@ -35,7 +35,7 @@ async function view(): Promise<AdminSourcesView> {
         owner_mode: (row?.mode ?? 'shadow') as AdminSourcesView['sources'][number]['owner_mode'],
         monthly_cap_usd: row?.monthly_cap_usd == null ? null : Number(row.monthly_cap_usd),
         unit_usd: SOURCE_UNIT_USD[d.id] ?? null,
-        month: { runs: sum(rows, d.id, 'runs'), requests: sum(rows, d.id, 'requests'), leads: sum(rows, d.id, 'leads'), kept: sum(rows, d.id, 'kept'), selected: sum(rows, d.id, 'selected'), cost_usd: Math.round(sum(rows, d.id, 'cost_usd') * 1e4) / 1e4 },
+        month: { runs: sum(rows, d.id, 'runs'), requests: sum(rows, d.id, 'requests'), leads: sum(rows, d.id, 'leads'), kept: sum(rows, d.id, 'kept'), viable: sum(rows, d.id, 'viable_new'), selected: sum(rows, d.id, 'selected'), cost_usd: Math.round(sum(rows, d.id, 'cost_usd') * 1e4) / 1e4 },
         errors_7d: sum(r7, d.id, 'errors'), runs_7d: sum(r7, d.id, 'runs'),
       };
     }),

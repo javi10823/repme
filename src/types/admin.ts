@@ -236,7 +236,7 @@ export interface AdminSourcesView {
   sources: {
     id: string; paid: boolean; env: string | null; has_key: boolean; status: 'active' | 'shadow' | 'off' | 'planned' | 'needs_key';
     owner_mode: 'off' | 'shadow' | 'testing' | 'on'; monthly_cap_usd: number | null; unit_usd: number | null;
-    month: { runs: number; requests: number; leads: number; kept: number; selected: number; cost_usd: number };
+    month: { runs: number; requests: number; leads: number; kept: number; viable: number; selected: number; cost_usd: number };
     errors_7d: number; runs_7d: number;
   }[];
 }

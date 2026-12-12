@@ -25,7 +25,7 @@ import { orgTeamSource } from './discovery/orgs';
 import { newsSource } from './discovery/news';
 import { openAlexSource } from './discovery/openalex';
 import { braveSource } from './discovery/brave';
-import { bumpSourceStats, sourceAllowed } from './source-control';
+import { bumpSourceStats, recordOutcomes, sourceAllowed } from './source-control';
 import { extractNewsPeople } from './discovery/news-extract';
 import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
@@ -190,6 +190,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     const discMode = opts.discovery ?? ((['off', 'shadow', 'on'] as string[]).includes(String(process.env.REPME_DISCOVERY)) ? (process.env.REPME_DISCOVERY as 'off' | 'shadow' | 'on') : 'shadow');
     type DiscOut = { leads: Awaited<ReturnType<typeof runDiscovery>>['leads']; stats: SourceStats[] };
     let discP: Promise<DiscOut | null> | null = null;
+    const discBy = new Map<string, string[]>(); // normName -> discovery sources that proposed that person (for per-source outcomes)
     if (!fx && provided.length === 0 && discMode !== 'off' && cityName) {
       const pi0 = (profile.professional_identity ?? {}) as Record<string, unknown>;
       const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
@@ -311,7 +312,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           console.log(`[run ${runId.slice(0, 8)}] discovery ${discMode} ${d.stats.map(st => `${st.id}: leads=${st.leads} kept=${st.after_prefilter} req=${st.requests} ${st.ms}ms${st.error ? ' err=' + st.error : ''}`).join('; ')}`);
           if (discMode === 'on' && d.leads.length && elapsed() < 55_000 && !deadline.aborted) {
             await stage('evaluation');
-            for (const l of d.leads) if (l.homepage) homes.set(l.key, l.homepage);
+            for (const l of d.leads) { if (l.homepage) homes.set(l.key, l.homepage); const k = normName(l.name); discBy.set(k, [...new Set([...(discBy.get(k) ?? []), l.source])]); }
             const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior.filter(n => !d.leads.some(l => normName(l.name) === normName(n) && reopens(l, reopen.get(normName(n))))), ...items.map(x => x.c.full_name)], 1, runId, seen, false, toSeeds(d.leads))]);
             for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
             merge();
@@ -448,6 +449,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr, ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
       }
     }
+    if (discBy.size) void recordOutcomes(uid, items.map(s => ({ name: s.c.full_name, decision: s.decision })), discBy);
     await admin().from('repme_runs').update({ status: 'completed', stage: 'done', finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid).eq('status', 'running');
   } catch (e) {
     await fail(e instanceof ApiError ? e.code : 'RUN_FAILED', e instanceof ApiError && e.code === 'NO_WEB_SOURCES' ? 'partial' : 'failed');

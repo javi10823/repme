@@ -58,6 +58,7 @@ function SourceCard({ s, api, onSaved }: { s: Src; api: RepmeApi; onSaved: (v: A
       </div>
       {s.env && <p className="mt-1 text-[13px] text-ink2">{s.has_key ? t('admin.sources.key') : t('admin.sources.nokey', { env: s.env })}</p>}
       <p className="mt-2 text-[13px]">{t('admin.sources.stats', { runs: m.runs, requests: m.requests, leads: m.leads, kept: m.kept })}</p>
+      <p className="text-[13px]">{t('admin.sources.outcomes', { viable: m.viable, selected: m.selected, per: m.viable > 0 && s.paid ? f.usd(m.cost_usd / m.viable) : '—' })}</p>
       {s.runs_7d > 0 && <p className="text-[13px] text-ink2">{t('admin.sources.err', { errors: s.errors_7d, runs: s.runs_7d })}</p>}
       {s.paid && <>
         {s.unit_usd != null && <p className="text-[13px] text-ink2">{t('admin.sources.unit', { unit: f.usd(s.unit_usd) })}</p>}

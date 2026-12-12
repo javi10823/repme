@@ -15,7 +15,7 @@ const shortId = (id: string) => id.replace(/^https?:\/\/openalex\.org\//, '');
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Research-ish goals only (plan: no model). Matches the mission's own words, in Spanish or English. */
-export const isResearchGoal = (topics: string[], goal = '') => /investig|research|scien|cient|academ|universit|doctor|phd|laborator|\bia\b|\bai\b|artificial|machine learning|aprendizaje|data|datos|bioinform|biotec/.test(norm(`${topics.join(' ')} ${goal}`));
+export const isResearchGoal = (topics: string[], goal = '') => /investig|research|scien|cient|academ|universit|doctor|phd|laborator|\bia\b|\bai\b|agent|automat|inteligencia|intelligence|llm|artificial|machine learning|aprendizaje|data|datos|bioinform|biotec/.test(norm(`${topics.join(' ')} ${goal}`));
 
 /** OpenAlex searches text: "ai" means nothing there. */
 export function searchTerms(topics: string[]): string {

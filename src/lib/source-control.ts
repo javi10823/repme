@@ -1,6 +1,7 @@
 import 'server-only';
 import { admin } from './supabase-server';
 import { log } from './log';
+import { normName } from './norm';
 
 /** Owner controls per discovery source (migration 013): a source set to 'off' is skipped, and a paid one stops at its monthly cap.
  *  The global REPME_DISCOVERY mode and the 50 USD global budget still rule above this. Reads degrade to "everything allowed" if the table is missing. */
@@ -37,6 +38,24 @@ export async function sourceAllowed(id: string): Promise<{ ok: boolean; reason?:
     return { ok: false, reason: 'cap' };
   }
   return { ok: true };
+}
+
+/** Viable (selected or reserve) and selected people credited to the discovery source(s) that proposed them. A person also found by the web search counts for the source too, so this is an upper bound. */
+export async function recordOutcomes(userId: string, items: { name: string; decision: string }[], by: Map<string, string[]>, norm: (s: string) => string = normName): Promise<void> {
+  const tally = tallyOutcomes(items, by, norm);
+  const day = new Date().toISOString().slice(0, 10);
+  for (const [src, t] of tally) {
+    try { await admin().rpc('bump_source_outcomes', { p_day: day, p_source: src, p_user: userId, p_viable: t.viable, p_selected: t.selected }); } catch { /* ignore */ }
+  }
+  clearSourceCache();
+}
+export function tallyOutcomes(items: { name: string; decision: string }[], by: Map<string, string[]>, norm: (s: string) => string): Map<string, { viable: number; selected: number }> {
+  const out = new Map<string, { viable: number; selected: number }>();
+  for (const it of items) {
+    const viable = it.decision === 'selected' || it.decision === 'reserve'; if (!viable) continue;
+    for (const src of by.get(norm(it.name)) ?? []) { const t = out.get(src) ?? { viable: 0, selected: 0 }; t.viable++; if (it.decision === 'selected') t.selected++; out.set(src, t); }
+  }
+  return out;
 }
 
 /** One call per source at the end of discovery. Never breaks the search. */
