@@ -1,37 +1,35 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useT } from '@/i18n';
+import { resolveTheme, THEME_KEY as KEY, type Theme } from '@/lib/theme';
 
-type Mode = 'light' | 'dark' | 'system';
-const KEY = 'repme-theme';
+type Mode = Theme;
 const EVT = 'repme-theme-change';
-const MODES = [['light', 'theme.light', Sun], ['dark', 'theme.dark', Moon], ['system', 'theme.auto', Monitor]] as const;
+const MODES = [['light', 'theme.light', Sun], ['dark', 'theme.dark', Moon]] as const;
 
-const readMode = (): Mode => { try { const m = localStorage.getItem(KEY); return m === 'light' || m === 'dark' ? m : 'system'; } catch { return 'system'; } };
-const resolve = (m: Mode) => m === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : m;
-function apply(m: Mode) { const r = resolve(m); const e = document.documentElement; e.setAttribute('data-theme', r); e.style.colorScheme = r; return r; }
+const readStored = (): string | null => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const current = (): Mode => resolveTheme(readStored(), window.matchMedia('(prefers-color-scheme: dark)').matches);
+function apply(m: Mode) { const e = document.documentElement; e.setAttribute('data-theme', m); e.style.colorScheme = m; return m; }
 
-/** Theme state shared across instances: localStorage + 'storage' (other tabs) + own CustomEvent (same tab). */
+/** Theme state shared across instances: localStorage + 'storage' (other tabs) + own CustomEvent (same tab). The system preference is read once at load; after a tap the choice is saved. */
 function useTheme() {
-  const [mode, setMode] = useState<Mode>('system');
-  const [dark, setDark] = useState(false);
+  const [mode, setMode] = useState<Mode>('light');
   useEffect(() => {
-    const sync = () => { const m = readMode(); setMode(m); setDark(apply(m) === 'dark'); };
+    const sync = () => setMode(apply(current()));
     sync();
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onKey = (e: StorageEvent) => { if (e.key === KEY || e.key === null) sync(); };
-    window.addEventListener('storage', onKey); window.addEventListener(EVT, sync); mq.addEventListener('change', sync);
-    return () => { window.removeEventListener('storage', onKey); window.removeEventListener(EVT, sync); mq.removeEventListener('change', sync); };
+    window.addEventListener('storage', onKey); window.addEventListener(EVT, sync);
+    return () => { window.removeEventListener('storage', onKey); window.removeEventListener(EVT, sync); };
   }, []);
   const set = useCallback((m: Mode) => {
-    try { if (m === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, m); } catch { /* storage blocked: still applies this session */ }
-    setMode(m); setDark(apply(m) === 'dark'); window.dispatchEvent(new Event(EVT));
+    try { localStorage.setItem(KEY, m); } catch { /* storage blocked: still applies this session */ }
+    setMode(apply(m)); window.dispatchEvent(new Event(EVT));
   }, []);
-  return { mode, dark, set };
+  return { mode, dark: mode === 'dark', set };
 }
 
-/** 'sidebar': 3-option radiogroup for the dark sidebar. 'icon': moon/sun toggle for the mobile top bar. */
+/** 'sidebar': 2-option radiogroup for the dark sidebar. 'icon': moon/sun toggle for the mobile top bar. */
 export function ThemeSwitch({ variant }: { variant: 'sidebar' | 'icon' }) {
   const t = useT();
   const { mode, dark, set } = useTheme();

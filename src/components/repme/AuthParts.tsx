@@ -1,4 +1,5 @@
 'use client';
+import { Logo } from './Logo';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useT } from '@/i18n';
@@ -12,7 +13,7 @@ export function AuthCard({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto mt-6 w-full max-w-sm rounded-3xl bg-surface p-6 shadow-soft sm:mt-10">
       <div className="mb-4 flex items-center justify-between">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-side text-lg font-bold text-mint">R</div>
+        <Logo size={40} />
         <LangSwitch className="!border-line !text-ink2 [&_button]:!text-ink2 [&_button[aria-pressed=true]]:!bg-tint [&_button[aria-pressed=true]]:!text-primary" />
       </div>
       {children}

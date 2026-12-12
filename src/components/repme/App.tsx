@@ -1,6 +1,8 @@
 'use client';
+import { ModeBadge } from './ModeBadge';
+import { Logo } from './Logo';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Briefcase, House, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
+import { House, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useI18n, useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
@@ -161,10 +163,10 @@ export default function App() {
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="hidden w-52 shrink-0 flex-col overflow-y-auto bg-side p-4 text-onside lg:sticky lg:top-0 lg:flex lg:h-dvh">
-        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
-        <nav className="mt-6 space-y-1">
+        <div className="flex items-center gap-2"><Logo size={32} tile="mint" /><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
+        <ModeBadge className="mt-4" />
+        <nav className="mt-4 space-y-1">
           {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-onprimary">{oppCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-surface">{dueCount}</span>}</button>)}
-          <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-[14px] opacity-50"><Briefcase size={16} /> {t('shell.career')} <span className="text-[10px]">{t('shell.soon')}</span></div>
         </nav>
         <LangSwitch className="mt-auto self-start" />
         <ThemeSwitch variant="sidebar" />
@@ -178,7 +180,8 @@ export default function App() {
       <div className="min-w-0 flex-1">
         {!live && session !== undefined && <div className="bg-warnbg px-4 py-2 text-center text-[12px] font-semibold text-warn">{t('shell.preview')}</div>}
         <div className="sticky top-0 z-30 flex items-center gap-2 bg-side px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white lg:hidden">
-          <div className="flex min-w-0 items-center gap-2 font-bold"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-mint text-onmint">R</span> <span className="truncate">RepMe</span></div>
+          <div className="flex min-w-0 items-center gap-2 font-bold"><Logo size={28} tile="mint" /> <span className="truncate">RepMe</span></div>
+          <ModeBadge className="ml-2 shrink-0" />
           <LangSwitch className="ml-auto shrink-0" />
           {live && me?.is_owner && <button onClick={() => setScreen('admin')} aria-label={t('admin.nav')} aria-current={screen === 'admin'} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${screen === 'admin' ? 'bg-white/15' : ''}`}><ShieldCheck size={20} aria-hidden /></button>}
           <ThemeSwitch variant="icon" />

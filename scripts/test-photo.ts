@@ -135,8 +135,11 @@ async function main() {
     const o = { full_name: NAME, profile_url: 'https://anaperez.example/', photo_url: 'https://anaperez.example/vieja.jpg', contact_channels: [] };
     const r = await rereadContacts(o, fetcherOf({ 'https://anaperez.example/': page('', '<a href="mailto:hola@anaperez.example">x</a>') }), { budgetMs: 2_000 });
     assert.deepEqual(r.photo, { photo_url: 'https://anaperez.example/vieja.jpg', changed: false });
-    const r2 = await rereadContacts(o, fetcherOf({ 'https://anaperez.example/': page('<meta property="og:image" content="/nueva.jpg">') }), { budgetMs: 2_000 });
+    const r2 = await rereadContacts(o, fetcherOf({ 'https://anaperez.example/': page(ld({ '@type': 'Person', name: NAME, image: '/nueva.jpg' })) }), { budgetMs: 2_000 });
     assert.deepEqual(r2.photo, { photo_url: 'https://anaperez.example/nueva.jpg', changed: true });
+    // a site image that is only og:image (usually the logo/banner) is NOT taken as the person's photo
+    const r3 = await readPages([{ key: 'ana', name: NAME, profileUrl: 'https://anaperez.example/', urls: [] }], fetcherOf({ 'https://anaperez.example/': page('<meta property="og:image" content="/banner.jpg">') }), { budgetMs: 2_000 });
+    assert.equal(r3.photos.has('ana'), false);
   });
 
   console.log(`${passed} passed, ${failed.length} failed`);

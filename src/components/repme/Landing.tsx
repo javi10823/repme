@@ -1,4 +1,5 @@
 'use client';
+import { Logo } from './Logo';
 import { useEffect, useRef, useState } from 'react';
 import { LangSwitch } from './LangSwitch';
 import { useT } from '@/i18n';
@@ -174,7 +175,7 @@ export function Landing({ onStart, onSignup }: { onStart: () => void; onSignup?:
       <div className="pointer-events-none absolute inset-0 opacity-[.07]" style={{ backgroundImage: 'linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)', backgroundSize: '44px 44px' }} />
 
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <div className="flex items-center gap-2 text-[17px] font-bold"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-300 text-[#07130f]">R</span> RepMe</div>
+        <div className="flex items-center gap-2 text-[17px] font-bold"><Logo size={32} tile="mint" /> RepMe</div>
         <div className="flex items-center gap-3"><LangSwitch /><button onClick={onStart} className="min-h-11 rounded-full border border-white/20 px-5 text-[14px] font-semibold hover:bg-white/10">{t('auth.landing.signIn')}</button>
         </div>
       </header>

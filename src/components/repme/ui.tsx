@@ -1,6 +1,8 @@
 'use client';
 import { createContext, useContext, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { initials } from './util';
+import { assignAvatars, fallbackAvatar } from '@/lib/avatars';
+export { assignAvatars };
 import { useT } from '@/i18n';
 
 export function Btn({ v = 'secondary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'secondary' | 'ghost' | 'mint' }) {
@@ -21,18 +23,8 @@ export function ComplementChip({ o }: { o: { strategy_key?: string | null } }) {
 }
 
 const PALETTE = ['#2E8B65', '#1F4E80', '#7A5000', '#8A3B6B', '#3D4A43', '#B25E1A'];
-export const AvatarCtx = createContext<Record<string, number>>({});
+export const AvatarCtx = createContext<Record<string, string>>({});
 export const avatarSrc = (i: number) => `/avatars/avatar-${String(i).padStart(2, '0')}.webp`;
-/** Deterministic, no repeats within one search; the user's own avatar is reserved. */
-export function assignAvatars(ids: string[], reserved: (number | null)[]): Record<string, number> {
-  const used = new Set(reserved.filter((x): x is number => !!x)); const out: Record<string, number> = {};
-  for (const id of ids) {
-    let i = ([...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 10) + 1; let n = 0;
-    while (used.has(i) && n < 10) { i = (i % 10) + 1; n++; }
-    used.add(i); out[id] = i;
-  }
-  return out;
-}
 export const youSrc = (p: { avatar_url: string | null; avatar_id: number | null }) => p.avatar_url ?? (p.avatar_id ? avatarSrc(p.avatar_id) : null);
 
 /**
@@ -42,8 +34,9 @@ export const youSrc = (p: { avatar_url: string | null; avatar_id: number | null 
  */
 export function Avatar({ name, url, size = 40, ring = false, oid }: { name: string; url?: string | null; size?: number; ring?: boolean; oid?: string }) {
   const ctx = useContext(AvatarCtx);
-  // People found by RepMe never get an invented illustrated face (it could contradict who they are): their own site photo, else initials.
-  const srcs = [url].filter((x): x is string => !!x);
+  // Their own portrait if the page declares one; else an illustrated avatar of their gender (assigned per list); initials if even that fails to load.
+  const auto = oid ? ctx[oid] ?? fallbackAvatar(oid, name) : null; // people only (oid given); the user's own avatar never gets an invented face
+  const srcs = [url, auto].filter((x): x is string => !!x);
   const key = srcs.join('|');
   const [failed, setFailed] = useState<{ key: string; n: number }>({ key, n: 0 });
   const n = failed.key === key ? failed.n : 0;

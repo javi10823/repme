@@ -1,8 +1,9 @@
 import type { shell as es } from '../es/shell';
 export const shell: Record<keyof typeof es, string> = {
+  "shell.modeBadge": "Networking mode",
+  "shell.modeBadge.help": "Networking: finds real people in your city to meet and, if there is a fit, work together. It is not selling. Business mode comes later.",
   "theme.light": "Light",
   "theme.dark": "Dark",
-  "theme.auto": "Auto",
   "theme.toggle": "Dark mode",
   "theme.group": "Theme",
   "shell.loading": "Loading…",

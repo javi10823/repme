@@ -131,7 +131,8 @@ export async function readPages(targets: ReadTarget[], fetcher: Fetcher, o: Read
         const fh = hostOf(r.url); const rh = hostOf(next.url);
         if (fh && rh && siteKey(fh) === siteKey(rh)) {
           const p = extractPhoto(r.html, r.url, { ownSite: true, nameOk: n => carriesName(n, tokens) });
-          if (p && (!photo || p.via === 'jsonld')) photo = p;
+          // Only a portrait the page declares for the person (JSON-LD Person.image). og:image is usually the site's logo/banner, not the person.
+          if (p && p.via === 'jsonld') photo = p;
         }
       }
       const pts = filterForPerson(extractContacts(r.html, r.url, { ownSite: next.own }), t.name);

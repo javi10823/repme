@@ -68,7 +68,7 @@ export function Home({ dash, profile, me, api, live, running, onFind, onOpenOpps
               {preview.map(o => (
                 <li key={o.id}>
                   <button type="button" onClick={onOpenOpps} className={`flex min-h-11 w-full items-center gap-3 rounded-xl border border-line bg-surface p-2 text-left hover:bg-surface2 ${focusRing}`}>
-                    <Avatar name={o.full_name} url={o.photo_url} size={36} />
+                    <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-semibold text-ink">{o.full_name}</span>
                       <span className="block truncate text-[13px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || channelLabel(t, o)}</span><ComplementChip o={o} />
@@ -120,7 +120,7 @@ export function Home({ dash, profile, me, api, live, running, onFind, onOpenOpps
               return (
                 <li key={o.id}>
                   <button type="button" onClick={onOpenContacts} className={`flex min-h-11 w-full items-center gap-3 rounded-xl border border-line bg-surface p-2 text-left hover:bg-surface2 ${focusRing}`}>
-                    <Avatar name={o.full_name} url={o.photo_url} size={36} />
+                    <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-semibold text-ink">{o.full_name}</span>
                       <span className="block text-[13px] text-ink2">{channelLabel(t, o)}</span>

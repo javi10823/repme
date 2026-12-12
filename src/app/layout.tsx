@@ -4,8 +4,8 @@ import type { Metadata, Viewport } from 'next';
 import { LANG_COOKIE, pickLocale, type Locale } from '@/i18n/core';
 import { translate } from '@/i18n/translate';
 import { I18nProvider } from '@/i18n';
+import { THEME_SCRIPT } from '@/lib/theme';
 
-const THEME_SCRIPT = `(function(){try{var m=localStorage.getItem('repme-theme');if(m!=='light'&&m!=='dark')m='system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var e=document.documentElement;e.setAttribute('data-theme',d?'dark':'light');e.style.colorScheme=d?'dark':'light';}catch(x){}})();`;
 
 async function currentLocale(): Promise<Locale> {
   return pickLocale((await cookies()).get(LANG_COOKIE)?.value, (await headers()).get('accept-language'));

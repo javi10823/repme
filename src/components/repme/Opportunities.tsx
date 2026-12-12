@@ -7,7 +7,7 @@ import type { TKey } from '@/i18n/dict';
 import { ringOf } from '@/lib/affinity';
 import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView, RunView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
-import { AvatarCtx, Btn, Card, Spinner, assignAvatars } from './ui';
+import { AvatarCtx, Btn, Card, Spinner, assignAvatars, avatarSrc } from './ui';
 import { SearchingPanel } from './SearchingPanel';
 import { OthersList, Queue, isFollowDue, isTodo } from './Queue';
 import { PersonPanel } from './PersonPanel';
@@ -74,7 +74,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   const usePrev = inFlight && !dash?.opportunities.length && !!prev;
   const run = usePrev ? prev!.run : dash?.run && dash.run.status !== 'running' ? dash.run : (dash?.opportunities.length ? dash.run : null);
   const items = useMemo(() => (usePrev ? prev!.items.map(o => local[o.id] ?? o) : dash?.opportunities ?? []).filter(o => !removed.includes(o.id)), [usePrev, prev, local, dash, removed]);
-  const avatarMap = useMemo(() => assignAvatars(items.map(o => o.id), [profile.avatar_id]), [items, profile.avatar_id]);
+  const avatarMap = useMemo(() => assignAvatars(items.map(o => ({ id: o.id, name: o.full_name })), profile.avatar_id ? [avatarSrc(profile.avatar_id)] : []), [items, profile.avatar_id]);
 
   // Queue: overdue follow-ups first, then people to contact (affinity ring, then score).
   const follow = useMemo(() => items.filter(o => isFollowDue(o)).sort((a, b) => Date.parse(a.next_action_at!) - Date.parse(b.next_action_at!)), [items]);

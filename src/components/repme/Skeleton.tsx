@@ -1,4 +1,5 @@
 'use client';
+import { Logo } from './Logo';
 import { useT } from '@/i18n';
 
 /** Loading placeholders shaped like the real screens (no "Loading…" text flash). Motion is off for reduced-motion users. */
@@ -39,12 +40,12 @@ export function ShellSkeleton() {
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="hidden w-52 shrink-0 flex-col bg-side p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh" aria-hidden="true">
-        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-mint font-bold text-onmint">R</span><span className="font-bold text-white">RepMe</span></div>
+        <div className="flex items-center gap-2"><Logo size={32} tile="mint" /><span className="font-bold text-white">RepMe</span></div>
         <div className="mt-6 space-y-2">{[0, 1, 2, 3].map(i => <div key={i} className="h-11 rounded-xl bg-white/10 motion-safe:animate-pulse" />)}</div>
       </aside>
       <div className="min-w-0 flex-1">
         <div className="flex items-center bg-side px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white lg:hidden" aria-hidden="true">
-          <div className="flex items-center gap-2 font-bold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint text-onmint">R</span> RepMe</div>
+          <div className="flex items-center gap-2 font-bold"><Logo size={28} tile="mint" /> RepMe</div>
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 sm:px-6 sm:pt-6"><ContentSkeleton /></main>
       </div>

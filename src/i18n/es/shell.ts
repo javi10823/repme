@@ -1,8 +1,9 @@
 // Spanish is the source of truth: English must define exactly the same keys (checked by tsc).
 export const shell = {
+  "shell.modeBadge": "Modo Networking",
+  "shell.modeBadge.help": "Networking: busca personas reales de tu ciudad para conocerlas y, si hay afinidad, trabajar juntos. No es venta. El modo Negocios llega más adelante.",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",
-  "theme.auto": "Auto",
   "theme.toggle": "Modo oscuro",
   "theme.group": "Tema",
   "shell.loading": "Cargando…",
