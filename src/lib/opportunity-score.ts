@@ -26,7 +26,7 @@ export function identityKey(c: Cand, catalog: Map<string, Source>): string {
   if (url && isHttps(url)) {
     try {
       const u = new URL(url);
-      return `${u.hostname.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}`.toLowerCase();
+      return `${u.hostname.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}${u.hash.startsWith('#rm=') ? u.hash : ''}`.toLowerCase();
     } catch { /* fallthrough */ }
   }
   const norm = (s: string | null) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

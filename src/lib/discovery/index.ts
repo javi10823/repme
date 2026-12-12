@@ -38,13 +38,17 @@ export async function runDiscovery(sources: DiscoverySource[], q: DiscoveryQuery
 }
 
 /** Leads -> a source catalog (ids d1…) and a facts text for the evaluation, in the same shape the research text has. Every fact carries the id of the source that states it. */
+/** People listed on the same team page would share one source URL and therefore one identity key (collapsing them into a single person). Their identity evidence gets a per-person fragment, which the identity key reads (src/lib/opportunity-score.ts) and the page fetcher ignores. */
+export const RM_TAG = '#rm=';
+const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const urlOf = (l: Lead, e: { url: string; kind: string }) => (e.kind === 'identity' && (l.source === 'overpass' || l.source === 'brave') && !e.url.includes('#') ? `${e.url}${RM_TAG}${slug(l.name)}` : e.url);
 export function toSeeds(leads: Lead[], max = MAX_SEEDS): { catalog: { id: string; title: string; url: string }[]; text: string; cityUrls: string[] } {
   const catalog: { id: string; title: string; url: string }[] = []; const lines: string[] = [];
   const idOf = (url: string, title: string) => { const ex = catalog.find(c => c.url === url); if (ex) return ex.id; const id = `d${catalog.length + 1}`; catalog.push({ id, title, url }); return id; };
   for (const l of leads.slice(0, max)) {
-    const facts = l.evidence.map(e => `${e.claim.replace(/\s+/g, ' ')}${e.date ? ` (fecha: ${e.date})` : ''} [fuente ${idOf(e.url, e.title)}]`);
+    const facts = l.evidence.map(e => `${e.claim.replace(/\s+/g, ' ')}${e.date ? ` (fecha: ${e.date})` : ''} [fuente ${idOf(urlOf(l, e), e.title)}]`);
     lines.push(`- **${l.name}**${l.org ? ` — ${l.org}` : ''}: ${facts.join(' ')} Canales publicados: ninguno verificado todavía (se leerá su sitio propio).`);
   }
-  const cityUrls = leads.slice(0, max).flatMap(l => l.evidence.filter(e => e.cityVerified).map(e => e.url)); // the profile page that states the (code-verified) city
+  const cityUrls = leads.slice(0, max).flatMap(l => l.evidence.filter(e => e.cityVerified).map(e => urlOf(l, e))); // the profile page that states the (code-verified) city
   return { catalog, cityUrls, text: `Pistas de fuentes públicas con API (GitHub), sin búsqueda web. Cada dato viene de la fuente indicada; no hay más datos que estos.\n${lines.join('\n')}` };
 }

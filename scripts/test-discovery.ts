@@ -6,6 +6,7 @@ import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
 import { pickUrls } from '../src/lib/page-reader';
 import { orgsFromOverpass, extractTeam, looksLikePersonName } from '../src/lib/discovery/team';
 import { orgTeamSource } from '../src/lib/discovery/orgs';
+import { identityKey } from '../src/lib/opportunity-score';
 import { braveSource, braveQueries, sitesFromResults, nameNearCity, locateWithBrave } from '../src/lib/discovery/brave';
 import { openAlexSource, searchTerms, isResearchGoal, leadsFromWorks } from '../src/lib/discovery/openalex';
 import { parseNews, selectItems, blocksAI, leadsFromNews, newsSource, outletsFor } from '../src/lib/discovery/news';
@@ -147,6 +148,16 @@ await test('brave location: name AND city close together on a page our reader fe
   const r = await locateWithBrave(lead, { city: 'Rosario', center: { country: 'AR' } }, json, page);
   assert.equal(r.evidence?.url, 'https://otro.example/nota'); assert.equal(r.evidence?.cityVerified, true); assert.ok(!fetched.some(u => u.includes('linkedin')));
   assert.equal((await locateWithBrave(lead, { city: 'Rosario' }, async () => null, page)).evidence, null);
+});
+await test('people on the same team page get distinct source URLs and identity keys (they were collapsing into one person)', () => {
+  const mk = (name: string) => ({ source: 'brave', key: 'acme.example/' + name, name, org: 'Acme', bio: 'CTO', place: 'Rosario', homepage: 'https://acme.example/', score: 3,
+    evidence: [{ url: 'https://acme.example/equipo', title: 'Página de Acme', claim: 'Figura en el sitio.', date: '2026-12-01', kind: 'identity' as const }] });
+  const s = toSeeds([mk('Ana Pérez'), mk('Beto Díaz')]);
+  assert.equal(s.catalog.length, 2); assert.notEqual(s.catalog[0].url, s.catalog[1].url);
+  const cat = new Map(s.catalog.map(c => [c.id, c] as const));
+  const k = (id: string) => identityKey({ full_name: 'x', organization: null, profile_source_id: id } as never, cat as never);
+  assert.notEqual(k('d1'), k('d2')); assert.ok(k('d1').startsWith('acme.example/equipo#rm='));
+  const gh = toSeeds([{ ...mk('Ana Pérez'), source: 'github' }]); assert.equal(gh.catalog[0].url, 'https://acme.example/equipo'); // other sources keep their URL
 });
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);
