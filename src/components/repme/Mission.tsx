@@ -26,7 +26,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     display_name: profile.display_name, headline: pi.headline ?? '', city: profile.city, years: pi.years_experience?.toString() ?? '', bio: profile.bio,
     value_offer: pi.value_offer ?? '', specialties: pi.specialties.join(', '), skills: pi.skills.join(', '), industries: pi.industries.join(', '),
     linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '',
-    signature: pi.signature ?? '', goal: profile.goal, batch: profile.batch_size === 1 ? 1 : 2, radius: profile.search_radius_km ?? 0,
+    signature: pi.signature ?? '', goal: profile.goal, batch: Math.min(5, Math.max(1, profile.batch_size || 2)), radius: profile.search_radius_km ?? 0,
     aff: parsePrefs(profile.affinity_prefs), daily: Math.min(10, Math.max(1, profile.daily_contact_limit || 10)),
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(p => ({ ...p, [k]: v }));
@@ -164,7 +164,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
             <Field label={t('mission.goal')}><textarea rows={3} maxLength={1000} className={`${inp} py-2`} disabled={dis} value={f.goal} onChange={e => set('goal', e.target.value)} /></Field>
             <fieldset className="mt-4">
               <legend className="text-[13px] font-semibold">{t('mission.batch.legend')}</legend>
-              <div className="mt-2 flex gap-2">{[1, 2].map(n => <button key={n} type="button" disabled={dis} aria-pressed={f.batch === n} onClick={() => set('batch', n)} className={`min-h-11 min-w-16 rounded-xl border px-4 font-semibold ${f.batch === n ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{n}</button>)}</div>
+              <div className="mt-2 flex gap-2">{[1, 2, 3, 4, 5].map(n => <button key={n} type="button" disabled={dis} aria-pressed={f.batch === n} onClick={() => set('batch', n)} className={`min-h-11 min-w-16 rounded-xl border px-4 font-semibold ${f.batch === n ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{n}</button>)}</div>
               <p className="mt-1 text-[12px] text-ink2">{t('mission.batch.hint')}</p>
             </fieldset>
             <fieldset className="mt-4">

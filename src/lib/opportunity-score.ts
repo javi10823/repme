@@ -4,7 +4,7 @@ import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
 import { normPlace } from './geo';
 import type { Area } from './prompts';
-import { hasDirect, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ObservedPoint, type ValidateOpts } from './contact-points';
+import { hasDirect, isGenericEmail, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ObservedPoint, type ValidateOpts } from './contact-points';
 
 export const WEIGHTS = { goal: 30, mutual: 25, evidence: 20, timing: 15, feasibility: 10 } as const;
 export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
@@ -162,7 +162,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
 
 /** Ranks the valid ('reserve') candidates: affinity ring first, then score. Only rings 1-2 can be recommended; ring 3 stays in reserve. */
 /** Channel priority (owner's rule): published email first, WhatsApp second, then other messaging channels (LinkedIn…), then hand-contact pages. */
-export const tierOf = (s: Scored) => (s.channels.some(c => c.kind === 'email') ? 0 : s.channels.some(c => c.kind === 'whatsapp') ? 1 : s.manual ? 3 : 2);
+export const tierOf = (s: Scored) => (s.channels.some(c => c.kind === 'email' && !isGenericEmail(c)) ? 0 : s.channels.some(c => c.kind === 'whatsapp') ? 1 : s.manual ? 3 : 2);
 /** Own site or contact page among the verified channels: a place where an email or WhatsApp can be published. */
 export const hasOwnSite = (s: Scored) => s.channels.some(c => c.kind === 'website' || c.kind === 'contact_form');
 export function rank(scored: Scored[], batchSize: number) {

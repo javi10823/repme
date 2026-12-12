@@ -276,3 +276,10 @@ Email rebotado (hello@ genérico, dirección inexistente): plan de verificación
 ## 2026-12-12 · asuntos de email y plan de verificación de emails
 Asuntos: ahora con mayúscula inicial y forma "¿Un café sobre <tema> en <ciudad>?" (prompt + `humanSubject` capitaliza, restituye nombres propios escritos en minúscula y pone el ¿ en español); test de regresión. 46 borradores abiertos regenerados con el formato nuevo (≈0,05 USD, 0 fallos).
 Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-EMAILS.md`. Apollo descartado por contradecir CLAUDE.md (base de contactos); recomendación ZeroBounce en shadow tras pasos gratis (genéricos ≠ canal directo, MX, botón rebotó). Pendiente decisión del dueño.
+
+## 2026-12-12 · verificación de emails (pasos gratis), hasta 5 oportunidades, evidencia en español
+- Buzón genérico (info@, hello@, contacto@…): ya no cuenta como canal directo de la persona (`hasDirect`, `tierOf`: queda detrás del WhatsApp); etiqueta "Buzón general de la empresa" y casilla de confirmación obligatoria antes de enviarlo por Gmail.
+- `email-verify.ts`: chequeo gratis del dominio (MX; MX nulo RFC 7505; caché 7 días); un email con dominio sin servidor de correo se descarta antes de guardar; con DNS dudoso se conserva. NO detecta buzón inexistente (el caso del rebote): eso requiere un verificador SMTP de pago (ZeroBounce, no activado).
+- Botón "Rebotó" en Contactos (migración 017): la persona vuelve a "por contactar", esa dirección nunca se ofrece de nuevo y se elige el mejor canal restante; evento `bounced` para medir rebotes por 100 envíos.
+- Cuántas oportunidades seleccionar: hasta 5 (antes 2; migración del check, tope de filas guardadas = máx(6, lote+3)). El dueño quedó en 5. Ojo: seleccionar más no crea candidatos; si pocos cumplen los filtros, serán menos (sin relleno).
+- Evidencia citada y motivos de las dimensiones que estaban en inglés se tradujeron (`scripts/translate-evidence.ts`, uso único); las nuevas corridas usan el idioma de la interfaz.

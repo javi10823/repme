@@ -82,8 +82,10 @@ export const recommendedOf = (points: ContactPoint[]): StoredKind | null => sort
 /** Kinds that only allow contacting by hand from a page (no messaging inside the channel). */
 export const MANUAL_KINDS: ReadonlySet<string> = new Set(['profile', 'website', 'other', 'github']);
 export const isManualOnly = (points: ContactPoint[]) => points.length > 0 && points.every(p => MANUAL_KINDS.has(p.kind));
-/** Has a published email or WhatsApp (a "real" direct channel). */
-export const hasDirect = (points: ContactPoint[]) => points.some(p => p.kind === 'email' || p.kind === 'whatsapp');
+/** A shared company mailbox (info@, hello@, contacto@…): reaches the company's reception, not the person. */
+export const isGenericEmail = (p: { kind: string; value?: string | null }) => p.kind === 'email' && GENERIC_LOCAL.test(String(p.value ?? '').split('@')[0].toLowerCase());
+/** Has a published personal email or WhatsApp (a "real" direct channel). A shared mailbox does not count: it bounced for the owner (non-existent mailbox) and is not the person. */
+export const hasDirect = (points: ContactPoint[]) => points.some(p => (p.kind === 'email' && !isGenericEmail(p)) || p.kind === 'whatsapp');
 
 // ---------- helpers ----------
 

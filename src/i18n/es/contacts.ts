@@ -74,6 +74,7 @@ export const contacts = {
   "errors.PAGE_READ_LIMIT": "Llegaste al límite de búsquedas de contacto de hoy. Vuelve a intentarlo mañana.",
   "errors.PAGE_READ_UNAVAILABLE": "La búsqueda de contacto no está disponible ahora. Inténtalo más tarde.",
   "errors.NOT_REFRESHABLE": "No se puede buscar contacto para esta persona.",
+  "contacts.a.bounced": "Rebotó",
   "contacts.out.ask": "¿Cómo fue la reunión?",
   "contacts.out.collab": "Conectamos para trabajar juntos",
   "contacts.out.keep_in_touch": "Buena relación, seguimos en contacto",

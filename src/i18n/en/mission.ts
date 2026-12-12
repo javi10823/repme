@@ -51,7 +51,7 @@ export const mission: Record<keyof typeof es, string> = {
   "mission.mode.soon": "Coming soon",
   "mission.goal": "Current goal",
   "mission.batch.legend": "How many opportunities to select",
-  "mission.batch.hint": "Applies to the next search.",
+  "mission.batch.hint": "Maximum people recommended per search (up to 5). If fewer pass every filter you get fewer: it is never padded. Applies to your next search.",
   "mission.aff.legend": "Who do you want to meet?",
   "mission.aff.same": "Same field",
   "mission.aff.both": "Same field and complementary",

@@ -1,4 +1,5 @@
 'use client';
+import { isGenericEmail } from '@/lib/contact-points';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CalendarDays, Check, Copy, ExternalLink, FileText, Globe, Link2, Mail, MessageCircle, Phone, SearchX, Send } from 'lucide-react';
 import { checkDraft } from '@/lib/style';
@@ -216,6 +217,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
     await logExport(cur); setDlg(null);
     if (link) { openExternal(link); await autoSent(cur); }
   });
+  const [ackGeneric, setAckGeneric] = useState(false);
   const sendGmail = () => run('send', async () => {
     const r = await api.sendOpportunity({ id: o.id, expected_version: o.draft_version });
     if (!r.ok) { if (r.code === 'VERSION_CONFLICT') { setDlg(null); fail(r.code, r.message); } else setSendErr(errText(t, r.code, r.message)); return; }
@@ -317,7 +319,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
           })}
         </div>
         <div className="mt-2 text-[13px] text-ink2">
-          <p className="flex flex-wrap items-center gap-1.5 text-[14px] text-ink"><Icon size={15} aria-hidden /> <span className="break-all font-semibold">{c.label}</span>{c.confidence && <Chip tone={c.confidence === 'high' ? 'mint' : c.confidence === 'medium' ? 'gray' : 'amber'}>{t('cp.confidence', { level: t(`cp.conf.${c.confidence}` as TKey) })}</Chip>}</p>
+          <p className="flex flex-wrap items-center gap-1.5 text-[14px] text-ink"><Icon size={15} aria-hidden /> <span className="break-all font-semibold">{c.label}</span>{isGenericEmail(c) && <Chip tone="amber">{t('cp.generic')}</Chip>}{c.confidence && <Chip tone={c.confidence === 'high' ? 'mint' : c.confidence === 'medium' ? 'gray' : 'amber'}>{t('cp.confidence', { level: t(`cp.conf.${c.confidence}` as TKey) })}</Chip>}</p>
           {c.source_url && (
             <p className="mt-0.5">{t('cp.foundAt', { place: shortUrl(c.source_url) })} · <a className={linkCls} href={c.source_url} target="_blank" rel="noopener noreferrer">{t('cp.source')}<span aria-hidden> ↗</span><span className="sr-only"> {t('cp.newTab')}</span></a></p>
           )}
@@ -405,10 +407,16 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
             <div><dt className="text-[12px] font-semibold text-ink2">{t('cp.send.subject')}</dt><dd className="font-semibold">{o.subject}</dd></div>
             <div><dt className="text-[12px] font-semibold text-ink2">{t('cp.send.body')}</dt><dd className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border border-line bg-surface2 p-3">{o.body}</dd></div>
           </dl>
+          {isGenericEmail(c) && (
+            <label className="mt-3 flex items-start gap-2 rounded-xl bg-warnbg p-3 text-[13px] text-warn">
+              <input type="checkbox" className="mt-0.5 h-4 w-4" checked={ackGeneric} onChange={e => setAckGeneric(e.target.checked)} />
+              <span>{t('cp.send.genericWarn')}</span>
+            </label>
+          )}
           <div role="alert">{sendErr && <p className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{sendErr}</p>}</div>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             <button ref={cancelBtn} type="button" className={btnSecondary} onClick={closeDlg} disabled={busy === 'send'}>{t('cp.cancel')}</button>
-            <Btn v="primary" onClick={sendGmail} disabled={busy === 'send'} aria-busy={busy === 'send'}>{busy === 'send' ? <><Spinner /> {t('cp.send.sending')}</> : <><Send size={16} aria-hidden /> {t('cp.send.confirm')}</>}</Btn>
+            <Btn v="primary" onClick={sendGmail} disabled={busy === 'send' || (isGenericEmail(c) && !ackGeneric)} aria-busy={busy === 'send'}>{busy === 'send' ? <><Spinner /> {t('cp.send.sending')}</> : <><Send size={16} aria-hidden /> {t('cp.send.confirm')}</>}</Btn>
           </div>
         </Dialog>
       )}

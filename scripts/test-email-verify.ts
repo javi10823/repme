@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { checkEmailDomain, _clearEmailCache } from '../src/lib/email-verify';
+import { hasDirect, isGenericEmail } from '../src/lib/contact-points';
+(async () => {
+  const mx = (...ex: string[]) => async () => ex.map((exchange, i) => ({ exchange, priority: i }));
+  assert.equal(await checkEmailDomain('a@acme.example', mx('mail.acme.example')), 'ok');
+  _clearEmailCache(); assert.equal(await checkEmailDomain('a@acme.example', mx()), 'no_mx');
+  _clearEmailCache(); assert.equal(await checkEmailDomain('a@acme.example', mx('.')), 'no_mx'); // RFC 7505 null MX
+  _clearEmailCache(); assert.equal(await checkEmailDomain('a@gone.example', async () => { throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); }), 'no_mx');
+  _clearEmailCache(); assert.equal(await checkEmailDomain('a@slow.example', async () => { throw Object.assign(new Error('x'), { code: 'ESERVFAIL' }); }), 'unknown'); // inconclusive: kept
+  _clearEmailCache(); assert.equal(await checkEmailDomain('nodomain', mx('x')), 'no_mx');
+  // cache: a second call does not look up again
+  _clearEmailCache(); let calls = 0; const counting = async () => { calls++; return [{ exchange: 'm.example', priority: 1 }]; };
+  await checkEmailDomain('a@c.example', counting); await checkEmailDomain('b@c.example', counting); assert.equal(calls, 1);
+  // shared mailboxes are not a person's direct channel
+  assert.equal(isGenericEmail({ kind: 'email', value: 'hello@teramot.com' }), true); assert.equal(isGenericEmail({ kind: 'email', value: 'ana.perez@teramot.com' }), false);
+  const pt = (kind: string, value: string) => ({ kind, value }) as never;
+  assert.equal(hasDirect([pt('email', 'hello@x.com')]), false); assert.equal(hasDirect([pt('email', 'ana@x.com')]), true); assert.equal(hasDirect([pt('email', 'info@x.com'), pt('whatsapp', '5493410000000')]), true);
+  console.log('test-email-verify ok');
+})();

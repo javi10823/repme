@@ -16,7 +16,7 @@ import type { User } from '@supabase/supabase-js';
 export const runtime = 'nodejs';
 const Body = z.object({
   id: z.string().uuid(),
-  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts', 'feedback', 'set_outcome']),
+  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts', 'feedback', 'set_outcome', 'bounced']),
   outcome: z.enum(['collab', 'keep_in_touch', 'no_match']).optional(),
   reason: z.enum(['not_my_field', 'wrong_city', 'not_relevant', 'bad_data', 'other']).optional(),
   status: z.enum(['contacted', 'replied', 'meeting_confirmed', 'closed']).optional(), note: z.string().max(1000).optional(),
@@ -75,6 +75,17 @@ export const PATCH = handle(async (req: Request) => {
   if (b.action === 'add_contact') throw new ApiError(409, 'FEATURE_NOT_ENABLED', 'Manual contact is not enabled in V1');
   const FOLLOW_UP_DAYS = 7;
   const isPipeline = o.status === 'contacted' || o.status === 'replied' || o.status === 'meeting_confirmed';
+  if (b.action === 'bounced') {
+    // The user says the email bounced: that address is never offered again, the person goes back to "to contact" with the next best channel (if any).
+    if (o.status !== 'contacted') throw new ApiError(409, 'INVALID_TRANSITION', 'Only a sent email can be marked as bounced');
+    const sentTo = String(o.sent_to ?? '').toLowerCase();
+    const chans = ((o.contact_channels ?? []) as ContactPoint[]).map(c => c.kind === 'email' && (!sentTo || String(c.value).toLowerCase() === sentTo) ? { ...c, sendable: false, confidence: 'low', bounced: true } : c);
+    const usable = chans.filter(c => c.kind && (c.kind !== 'email' || (c as { sendable?: boolean }).sendable !== false));
+    const rec = recommendedOf(usable as ContactPoint[]);
+    const { data: upd } = await db.from('repme_opportunities').update({ contact_channels: chans, recommended_channel: rec, status: 'candidate', contacted_at: null, sent_at: null, sent_to: null, approved_version: null, review_status: 'needs_review', draft_version: o.draft_version + 1, next_action: null, next_action_at: null, email_status: 'unavailable' }).eq('id', b.id).eq('user_id', user.id).select('*');
+    await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: `bounced:${o.id}:${Date.now()}`, scenario: 'live', kind: 'bounced', payload: {} });
+    return NextResponse.json(strip(upd![0]));
+  }
   if (b.action === 'set_outcome') {
     // How the meeting went (marked by the user; nothing is inferred). Only after a confirmed meeting.
     if (!b.outcome) throw new ApiError(422, 'INVALID_INPUT', 'outcome required');

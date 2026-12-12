@@ -139,6 +139,7 @@ function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: Opportu
           {actions.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {actions.map(([s, label, v]) => <Btn key={s} v={v} disabled={!!busy} onClick={() => status(s)}>{busy === s && <Spinner />}{label}</Btn>)}
+              {o.status === 'contacted' && o.recommended_channel === 'email' && <Btn disabled={!!busy} onClick={() => run('bounced', () => api.markBounced({ id: o.id, expected_version: o.draft_version }), d => onUpdate(d))}>{busy === 'bounced' && <Spinner />}{t('contacts.a.bounced')}</Btn>}
             </div>
           )}
 

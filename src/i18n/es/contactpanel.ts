@@ -43,6 +43,8 @@ export const contactpanel = {
   "cp.style.tooLong": "largo para un primer contacto",
   "cp.style.tooShort": "muy corto",
   "cp.style.salesPitch": "suena a oferta de servicios",
+  "cp.generic": "Buzón general de la empresa",
+  "cp.send.genericWarn": "Esta dirección es un buzón compartido de la empresa (no de la persona) y no puedo comprobar que exista. Quiero enviarlo igual.",
   "cp.style.openerVi": "abre con «Vi que…»",
   "cp.li.tabs": "Qué vas a copiar para LinkedIn",
   "cp.li.step1": "Nota de conexión",

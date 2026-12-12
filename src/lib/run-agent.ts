@@ -12,6 +12,8 @@ import { decide, identityKey, rank, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
+import { checkEmailDomain } from './email-verify';
+import { hasDirect } from './contact-points';
 import { readPages, type ReadTarget } from './page-reader';
 import { collectSignals, httpJson, type Signal } from './signals';
 import { safePhotoUrl } from './page-extract';
@@ -172,7 +174,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       reopen.set(normName(String(r.full_name)), new Set([...(reopen.get(normName(String(r.full_name))) ?? []), ...urls]));
     }
     const prior = [...new Set([...(prev ?? []).map(r => String(r.full_name)).slice(0, 120), ...seenRecent.slice(0, 30)])].slice(0, 140);
-    const batch = Math.min(Number(profile.batch_size) || 2, 2);
+    const batch = Math.min(Number(profile.batch_size) || 2, 5);
     // Geographic escalation (docs/PLAN-DESCUBRIMIENTO.md §B): when the close zone is exhausted for this city+goal, start wider. `wp` is the profile the research model sees:
     // same person, but with the wider zone list and the goal stripped of place names (the zone decides WHERE; the goal only says WHO). The saved profile is untouched.
     const cityName = String(profile.city ?? '').split(',')[0].trim();
@@ -402,7 +404,13 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings, ...(fx || w1.sat === null ? {} : { geo: { step: (esc.from ? step - 1 : step) as Step, reached: step, city: cityName, goal_hash: gHash, sat: w1.sat, nv: w1.nv, at: new Date().toISOString(), ...(esc.from ? { escalated: esc.from, zone: (areaOf(wp)?.nearby ?? []).length } : {}) } }), ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid);
     // Keep the list focused: best decisions first, then affinity ring, then score; at most 6 people per search.
     const dOrder: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
-    items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base).slice(0, 6);
+    items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base)/* up to the chosen batch plus a few in reserve */.slice(0, Math.max(6, batch + 3));
+    // Free domain check (docs/PLAN-VERIFICACION-EMAILS.md): an email whose domain has no mail server cannot be delivered: drop that channel (the mailbox itself cannot be checked without a paid SMTP verifier).
+    if (!fx) await Promise.all(items.filter(s => s.decision !== 'rejected' && s.channels.some(x => x.kind === 'email')).map(async s => {
+      const keep: typeof s.channels = [];
+      for (const ch of s.channels) { if (ch.kind === 'email' && (await checkEmailDomain(ch.value)) === 'no_mx') { obsLog('warn', 'run', 'EMAIL_DOMAIN_NO_MX', 'Email dropped: its domain has no mail server', { run_id: runId, user_id: uid }); continue; } keep.push(ch); }
+      if (keep.length !== s.channels.length) { s.channels = keep; s.direct = hasDirect(keep); }
+    }));
     const rows = items.map(s => {
       const c = s.c; const catMap = s.catMap;
       const selected = s.decision === 'selected';

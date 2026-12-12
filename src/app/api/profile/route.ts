@@ -25,7 +25,7 @@ const Body = z.object({
   whatsapp_share_enabled: z.boolean().optional(),
   search_radius_km: z.number().int().min(0).max(200).optional(),
   affinity_prefs: z.object({ mode: z.enum(['same', 'both', 'complementary']), topics: z.array(z.string().max(40)).max(3), extra: z.string().max(60).optional() }).optional(),
-  mode: z.literal('networking'), batch_size: z.number().int().min(1).max(2),
+  mode: z.literal('networking'), batch_size: z.number().int().min(1).max(5),
   daily_contact_limit: z.number().int().min(1).max(10).optional(), frequency: z.literal('manual').optional(),
 });
 

@@ -6,7 +6,7 @@ create table if not exists public.repme_profiles (
   whatsapp_number text, whatsapp_confirmed boolean not null default false,
   whatsapp_share_enabled boolean not null default false,
   mode text not null default 'networking' check (mode in ('networking','business')),
-  batch_size int not null default 2 check (batch_size between 1 and 3),
+  batch_size int not null default 2 check (batch_size between 1 and 5),
   daily_contact_limit int not null default 3 check (daily_contact_limit between 1 and 10),
   frequency text not null default 'manual' check (frequency in ('manual','daily','weekdays')),
   created_at timestamptz not null default now()

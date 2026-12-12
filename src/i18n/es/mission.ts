@@ -50,7 +50,7 @@ export const mission = {
   "mission.mode.soon": "Próximamente",
   "mission.goal": "Objetivo actual",
   "mission.batch.legend": "Cuántas oportunidades seleccionar",
-  "mission.batch.hint": "Se aplica a la próxima búsqueda.",
+  "mission.batch.hint": "Máximo de personas que se recomiendan por búsqueda (hasta 5). Si menos cumplen todos los filtros, serán menos: nunca se completa con relleno. Se aplica a la próxima búsqueda.",
   "mission.aff.legend": "¿A quién querés conocer?",
   "mission.aff.same": "Mismo campo",
   "mission.aff.both": "Mismo campo y complementarios",

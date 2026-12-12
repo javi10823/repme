@@ -75,6 +75,7 @@ export const contacts: Record<keyof typeof es, string> = {
   "errors.PAGE_READ_LIMIT": "You reached today's limit of contact searches. Try again tomorrow.",
   "errors.PAGE_READ_UNAVAILABLE": "Contact search is not available right now. Try again later.",
   "errors.NOT_REFRESHABLE": "Contact search is not available for this person.",
+  "contacts.a.bounced": "Bounced",
   "contacts.out.ask": "How did the meeting go?",
   "contacts.out.collab": "We connected to work together",
   "contacts.out.keep_in_touch": "Good relationship, staying in touch",

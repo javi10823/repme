@@ -101,6 +101,7 @@ export interface RepmeApi {
   getContacts(): Promise<ActionResult<{ contacts: OpportunityView[]; due_count: number }>>;
   /** Pipeline: 'contacted' needs an approved current draft (sets a follow-up date in 7 days); the rest need 'contacted' first. */
   setStatus(input: { id: string; status: PipelineStatus; expected_version: number }): Promise<ActionResult<OpportunityView>>;
+  markBounced(input: { id: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
   setOutcome(input: { id: string; outcome: 'collab' | 'keep_in_touch' | 'no_match'; expected_version: number }): Promise<ActionResult<OpportunityView>>;
   setNote(input: { id: string; note: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
   /** Permanent: never proposed again, copy/send/approve blocked. */
