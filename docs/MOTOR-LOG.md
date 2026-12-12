@@ -395,3 +395,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · validación paso 2: Outlook → no deseado; DKIM y DMARC del dominio de envío sin configurar
 - Prueba a un destinatario Hotmail sin historial: no deseado. Diagnóstico por DNS público: DMARC en la raíz (no cuenta) y sin selector DKIM estándar. Confirma el riesgo de entregabilidad señalado por Opus y OpenAI. Paso 3 bloqueado hasta corregir y repetir la prueba. Detalle en `docs/VALIDACION-LEADS.md`.
+
+## 2026-12-12 · validación paso 2: el envío sin enlaces también fue a spam en Outlook
+- Descartado el enlace como causa. Sin DKIM ni DMARC detectables en el dominio de envío. Prioridad: autenticar el dominio antes de cualquier envío frío. Detalle en `docs/VALIDACION-LEADS.md`.
