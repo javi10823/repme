@@ -5,7 +5,8 @@ assert.deepEqual(messageStyle('Rosario Rosario, Santa Fe, AR', 'en'), { lang: 'e
 assert.deepEqual(messageStyle('Montevideo, UY', 'en'), { lang: 'es', treatment: 'vos' });
 assert.deepEqual(messageStyle('Bogotá, Cundinamarca, CO', 'en'), { lang: 'es', treatment: 'tu' });
 assert.deepEqual(messageStyle('Rosario, Argentina', 'en'), { lang: 'es', treatment: 'vos' });
-assert.deepEqual(messageStyle('Austin, Texas, US', 'es'), { lang: 'es', treatment: 'tu' }); // unknown country: UI language
+assert.deepEqual(messageStyle('Austin, Texas, US', 'es'), { lang: 'en', treatment: 'en' }); // English-speaking search country (ISO code): English, whatever the UI language
+assert.deepEqual(messageStyle('Tokyo, Tokyo, JP', 'es'), { lang: 'es', treatment: 'tu' }); // unknown country: UI language
 assert.deepEqual(messageStyle('Austin, Texas, United States', 'es'), { lang: 'en', treatment: 'en' });
 assert.deepEqual(messageStyle('London, UK', 'es'), { lang: 'en', treatment: 'en' });
 console.log('test-message-style: ok');
