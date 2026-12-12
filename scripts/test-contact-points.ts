@@ -273,9 +273,13 @@ test('decide: email in research beats LinkedIn; email not in research is dropped
   assert.deepEqual(bad.channels.map(x => x.kind), ['linkedin']);
   assert.match(String(bad.gates.find(g => g.key === 'direct_channel')!.params!.why), /not published literally/);
 });
-test('decide: passes gates but no channel and no draft → pending_contact', () => {
+test('decide: passes gates, no email/WhatsApp and no draft yet → NOT blocked: public profile as a hand channel, ranked last (owner rule)', () => {
   const s = decideOne(cand('Ana Pérez', { profile_source_id: 's10', body: null, subject: null, greeting: null, paragraphs: [], evidence: cand('x').evidence.map(e => (e.kind === 'identity' ? { ...e, source_id: 's10' } : e)) }));
-  assert.equal(s.decision, 'pending_contact'); assert.equal(s.channels.length, 0); assert.equal(s.gates.find(g => g.key === 'direct_channel')!.passed, false);
+  assert.notEqual(s.decision, 'pending_contact'); assert.equal(s.channels.length, 1); assert.equal(s.gates.find(g => g.key === 'direct_channel')!.passed, true); assert.equal(s.direct, false);
+});
+test('decide: no email, no site, no public profile at all → rejected (nothing to reach them with)', () => {
+  const s = decideOne(cand('Ana Pérez', { profile_source_id: null, contact_channels: [], body: null, subject: null, greeting: null, paragraphs: [] }));
+  assert.equal(s.channels.length, 0); assert.equal(s.decision, 'rejected');
 });
 test('decide: candidate with only location evidence → rejected (failed gate)', () => {
   const s = decideOne(cand('Ana Pérez', { contact_channels: [LI_MODEL], evidence: [{ id: 'e2', source_id: 's1', claim: 'Rosario', date: null, relevance: 'r', kind: 'location' }] }));

@@ -241,9 +241,9 @@ async function main() {
     assert.deepEqual(after.channels.map(c => c.kind), ['email', 'linkedin', 'github']);
     assert.equal(after.gates.find(g => g.key === 'direct_channel')!.passed, true);
   });
-  await test('decide: pending_contact (no draft, no channel) becomes reserve with an observed email', () => {
+  await test('decide: no draft and no email yet is not blocked (site as hand channel); an observed email takes over as the channel', () => {
     const c = { ...siteOnly(), body: null, greeting: null, paragraphs: [] };
-    assert.equal(decide([c], CAT, new Set(), 2)[0].decision, 'pending_contact');
+    const first = decide([c], CAT, new Set(), 2)[0]; assert.notEqual(first.decision, 'pending_contact'); assert.equal(first.direct, false);
     const obsEmail = [obs({})];
     const s = decide([c], CAT, new Set(), 2, null, { observed: () => obsEmail })[0];
     assert.notEqual(s.decision, 'pending_contact'); assert.equal(s.channels[0].kind, 'email');
