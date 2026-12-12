@@ -157,7 +157,7 @@ export const PATCH = handle(async (req: Request) => {
     } else {
       if (!isPipeline) throw new ApiError(409, 'INVALID_TRANSITION', 'Mark it as sent first');
       if (b.status === 'replied') Object.assign(patch, { replied_at: now.toISOString(), next_action: null, next_action_at: null });
-      if (b.status === 'meeting_confirmed') Object.assign(patch, { meeting_confirmed_at: now.toISOString(), next_action: null, next_action_at: null });
+      if (b.status === 'meeting_confirmed') Object.assign(patch, { meeting_confirmed_at: now.toISOString(), replied_at: o.replied_at ?? now.toISOString(), next_action: null, next_action_at: null });
       if (b.status === 'closed') Object.assign(patch, { next_action: null, next_action_at: null });
     }
     const { data: upd } = await db.from('repme_opportunities').update(patch).eq('id', b.id).eq('user_id', user.id).select('*');

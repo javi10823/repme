@@ -182,6 +182,13 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
     return cur.body ?? '';
   };
 
+  /** The user pressed the channel's main button (it opened their mail app / WhatsApp / the profile, or copied the text): record it as contacted right away instead of asking again. */
+  const autoSent = async (cur: OpportunityView) => {
+    const r = await api.setStatus({ id: o.id, status: 'contacted', expected_version: cur.draft_version });
+    if (r.ok) { setAsk(false); onUpdated(r.data); showToast(t('cp.sent.toast', { name, date: fmtDate(followUpDate(r.data.next_action_at)) })); }
+    else setAsk(true); // could not record it: fall back to asking
+  };
+
   const primary = () => {
     if (!c || !action) return;
     if (action.id === 'send_gmail') return run('primary', async () => { const cur = await ensureApproved(); if (cur) { setSendErr(null); setDlg('gmail'); } });
@@ -193,14 +200,13 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
         const copied = await copyText(textFor(cur)); const logged = await logExport(cur);
         if (mailto) { window.location.href = mailto; if (copied) setMsg({ kind: 'ok', text: logged ? t('cp.copied') : t('cp.copiedNoLog') }); }
         else { window.location.href = buildMailto(c.value, showSubject ? cur.subject : null, '') ?? `mailto:${c.value}`; if (copied) setMsg({ kind: 'ok', text: t('cp.mail.long') }); }
-        expectReturn(4000); confetti(primaryBtn.current); return;
+        confetti(primaryBtn.current); await autoSent(cur); return;
       }
       if (action.id === 'open_calendar') { await logExport(cur); if (c.url) openExternal(c.url); expectReturn(); return; }
       const copied = await copyText(textFor(cur)); const logged = await logExport(cur);
       if (copied) setMsg({ kind: 'ok', text: logged ? t('cp.copied') : t('cp.copiedNoLog') });
-      if (action.external && c.url) { openExternal(c.url); expectReturn(); }
-      else { awaiting.current = false; setAsk(true); }
-      confetti(primaryBtn.current);
+      if (action.external && c.url) openExternal(c.url);
+      confetti(primaryBtn.current); awaiting.current = false; await autoSent(cur);
     });
   };
   const openWa = () => run('primary', async () => {
@@ -208,7 +214,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
     const cur = await prepare(); if (!cur) return;
     const link = buildWaLink(c.value, cur.body);
     await logExport(cur); setDlg(null);
-    if (link) { openExternal(link); expectReturn(); }
+    if (link) { openExternal(link); await autoSent(cur); }
   });
   const sendGmail = () => run('send', async () => {
     const r = await api.sendOpportunity({ id: o.id, expected_version: o.draft_version });

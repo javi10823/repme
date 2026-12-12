@@ -68,7 +68,7 @@ export const POST = handle(async (req: Request) => {
 
   const sentAt = new Date().toISOString();
   await db.from('repme_events').update({ payload: { state: 'sent', to: ch!.value, gmail_message_id: msg.id, gmail_thread_id: msg.threadId ?? null } }).eq('user_id', user.id).eq('request_key', lockKey);
-  const { data: upd } = await db.from('repme_opportunities').update({ status: 'contacted', sent_at: sentAt, sent_to: ch!.value, gmail_message_id: msg.id, gmail_thread_id: msg.threadId ?? null })
+  const { data: upd } = await db.from('repme_opportunities').update({ status: 'contacted', contacted_at: sentAt, next_action: 'Follow up if there is no reply', next_action_at: new Date(Date.now() + 7 * 86400_000).toISOString(), sent_at: sentAt, sent_to: ch!.value, gmail_message_id: msg.id, gmail_thread_id: msg.threadId ?? null })
     .eq('id', o.id).eq('user_id', user.id).select('*');
   return NextResponse.json(strip(upd?.[0] ?? { ...o, status: 'contacted', sent_at: sentAt, sent_to: ch!.value }));
 });

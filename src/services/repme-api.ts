@@ -45,6 +45,7 @@ export interface RepmeApi {
   startRun(input: {
     request_id: string;
     provided_profiles?: string[];
+    lang?: 'es' | 'en';
   }): Promise<ActionResult<{ runId: string }>>;
   updateOpportunity(input: {
     id: string;

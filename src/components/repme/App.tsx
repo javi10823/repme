@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Briefcase, House, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
-import { useT } from '@/i18n';
+import { useI18n, useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { sb } from '@/lib/supabase-browser';
 import { liveApi } from '@/services/repme-api.live';
@@ -32,7 +32,7 @@ import { uuid } from './util';
 type Screen = 'home' | 'opps' | 'contacts' | 'mission' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
 
 export default function App() {
-  const t = useT();
+  const t = useT(); const uiLocale = useI18n().locale;
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [screen, setScreen] = useState<Screen>('home');
   const [dash, setDash] = useState<DashboardView | null>(null);
@@ -109,7 +109,7 @@ export default function App() {
 
   const find = async (provided?: string[]) => {
     setRunning(true); setRunError(null);
-    const r = await liveApi.startRun({ request_id: uuid(), ...(provided?.length ? { provided_profiles: provided } : {}) });
+    const r = await liveApi.startRun({ request_id: uuid(), lang: uiLocale === 'en' ? 'en' : 'es', ...(provided?.length ? { provided_profiles: provided } : {}) });
     if (!r.ok && r.code !== 'RUN_ACTIVE') setRunError(errText(t, r.code, r.message));
     const d = await liveApi.getDashboard('networking');
     if (d.ok) setDash(d.data);
