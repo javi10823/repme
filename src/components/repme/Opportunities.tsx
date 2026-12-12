@@ -77,8 +77,12 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   const items = useMemo(() => (usePrev ? prev!.items.map(o => local[o.id] ?? o) : dash?.opportunities ?? []).filter(o => !removed.includes(o.id)), [usePrev, prev, local, dash, removed]);
 
   // Queue: overdue follow-ups first, then people to contact (affinity ring, then score).
-  const follow = useMemo(() => items.filter(o => isFollowDue(o)).sort((a, b) => Date.parse(a.next_action_at!) - Date.parse(b.next_action_at!)), [items]);
-  const todo = useMemo(() => items.filter(isTodo).sort((a, b) => channelTier(a) - channelTier(b) || ringKey(a) - ringKey(b) || b.final_score - a.final_score), [items]);
+  // People can come from several search cities: a chip row filters the queue by city (shown only when there is more than one).
+  const [cityF, setCityF] = useState('');
+  const cities = useMemo(() => { const m = new Map<string, number>(); for (const o of items.filter(x => isTodo(x) || isFollowDue(x))) { const c = (o.city ?? '').trim(); if (c) m.set(c, (m.get(c) ?? 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); }, [items]);
+  const inCity = useCallback((o: OpportunityView) => !cityF || (o.city ?? '').trim() === cityF, [cityF]);
+  const follow = useMemo(() => items.filter(o => isFollowDue(o) && inCity(o)).sort((a, b) => Date.parse(a.next_action_at!) - Date.parse(b.next_action_at!)), [items, inCity]);
+  const todo = useMemo(() => items.filter(o => isTodo(o) && inCity(o)).sort((a, b) => channelTier(a) - channelTier(b) || ringKey(a) - ringKey(b) || b.final_score - a.final_score), [items, inCity]);
   const queue = useMemo(() => [...follow, ...todo], [follow, todo]);
   const others = useMemo(() => items.filter(o => o.decision !== 'selected'), [items]);
   const skippedList = useMemo(() => items.filter(o => o.decision === 'selected' && o.skipped && !isLocked(o.status)), [items]);
@@ -268,6 +272,13 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
           {homeMode ? <div className="mt-2">{emptyQueueCard}</div> : (
           <div className="mt-4 grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
             <div className={`min-w-0 space-y-4 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-1 ${mobileOpen ? 'hidden' : ''}`}>
+              {cities.length > 1 && (
+                <div role="group" aria-label={t('opps.cityFilter')} className="flex flex-wrap gap-2">
+                  {([['', t('opps.cityAll'), cities.reduce((n, [, c]) => n + c, 0)], ...cities.map(([c, n]) => [c, c, n] as const)] as const).map(([c, label, n]) => (
+                    <button key={c || 'all'} type="button" aria-pressed={cityF === c} onClick={() => setCityF(c)} className={`min-h-9 rounded-full border px-3 text-[13px] font-semibold ${cityF === c ? 'border-primary bg-tint text-primary' : 'border-line text-ink2'}`}>{label} · {n}</button>
+                  ))}
+                </div>
+              )}
               {(queue.length > 0 || nOthers > 0) && (
                 <Queue follow={follow} todo={todo} selectedId={view === 'person' ? pid : null} onSelect={select}
                   others={others.length} skipped={skippedList.length} othersOpen={view === 'others'} onOthers={openOthers} />

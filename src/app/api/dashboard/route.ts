@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { searchCityOf } from '@/lib/geo-steps';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { ringOf } from '@/lib/affinity';
@@ -35,17 +34,18 @@ export const GET = handle(async (req: Request) => {
   const current = opps.length; const shown = new Set(opps.map(o => normName(o.full_name)));
   let earlier: any[] = [];
   if (run) {
-    const city = (c: unknown) => normName(searchCityOf((c ?? {}) as { city?: string; search_city?: string }));
-    const target = city(run.profile_snapshot);
     const { data: prevRuns } = await db.from('repme_runs').select('id,profile_snapshot').eq('user_id', user.id).eq('mode', mode).neq('id', run.id).order('started_at', { ascending: false }).limit(60);
-    const ids = (prevRuns ?? []).filter(r => target && city(r.profile_snapshot) === target).map(r => r.id);
+    // Open people from EVERY city stay on screen (a search in Miami must not hide the people you still had to contact in Rosario); the city chip tells them apart.
+    const ids = (prevRuns ?? []).map(r => r.id);
     if (ids.length) {
       const { data } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).in('run_id', ids).eq('decision', 'selected').eq('status', 'candidate').eq('skipped', false).order('final_score', { ascending: false }).limit(80);
       // Nearby first: in-person coffee is only realistic close by (≤30 km = band 0; farther or unknown after, nearest first within the band).
       const band = (o: any) => o.place_km == null || o.place_km <= 30 ? 0 : 1 + Math.min(9, Math.floor(o.place_km / 30));
       const direct = (o: any) => (o.contact_channels ?? []).some((c: any) => c.kind === 'email' || c.kind === 'whatsapp') ? 0 : 1;
       earlier = (data ?? []).filter(o => { const k = normName(o.full_name); if (shown.has(k)) return false; shown.add(k); return true; })
-        .sort((a, c) => band(a) - band(c) || direct(a) - direct(c) || c.final_score - a.final_score).slice(0, 10).map(o => ({ ...o, from_earlier_run: true }));
+        .sort((a, c) => band(a) - band(c) || direct(a) - direct(c) || c.final_score - a.final_score)
+        // up to 10 per city (the latest run's own people are already listed), so one city cannot crowd out another
+        .filter(((n: Map<string, number>) => (o: any) => { const k = normName(o.city ?? ''); const v = (n.get(k) ?? 0) + 1; n.set(k, v); return v <= 10; })(new Map())).slice(0, 40).map(o => ({ ...o, from_earlier_run: true }));
     }
   }
   opps = [...opps, ...earlier];

@@ -36,7 +36,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     if (!navigator.geolocation) { setLocErr(t('mission.loc.unsupported')); return; }
     navigator.geolocation.getCurrentPosition(
       pos => { set('devLat', Math.round(pos.coords.latitude * 100) / 100); set('devLon', Math.round(pos.coords.longitude * 100) / 100); },
-      () => setLocErr(t('mission.loc.denied')), { timeout: 10_000, maximumAge: 600_000 });
+      err => setLocErr(t(err.code === 1 ? 'mission.loc.denied' : err.code === 3 ? 'mission.loc.timeout' : 'mission.loc.unavailable')), { timeout: 15_000, maximumAge: 600_000 });
   };
   const suggTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suggest = (q: string) => {

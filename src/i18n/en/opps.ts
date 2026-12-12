@@ -1,5 +1,7 @@
 import type { opps as es } from '../es/opps';
 export const opps: Record<keyof typeof es, string> = {
+  "opps.cityAll": "All",
+  "opps.cityFilter": "Filter by city",
   "opps.title": "Opportunities",
   "opps.searching": "Searching…",
   "opps.find": "Find opportunities",

@@ -332,3 +332,7 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 ## 2026-12-12 · tercera corrida real en Miami (5 a seleccionar) y etiqueta de ciudad
 - Corrida f2091b6a (Miami, 25 km, batch 5): costo 0,155 USD, 8 candidatos, 6 viables, 5 seleccionados (todos con mensaje en inglés y el enlace para agendar; 3 con email directo, 2 con LinkedIn + email). Serie Miami: viables 1 → 7 → 6; seleccionados 1 → 2 → 5. Los candidatos devueltos por corrida son ~8 (tope de la evaluación): lo que subió fue la tasa de aprobación (puerta local relajada) y el tope de selección, no la cantidad de candidatos hallados.
 - UI: etiqueta de ciudad en cada persona de los listados (Inicio, Oportunidades, Contactos y panel): la localidad si no es la ciudad de búsqueda, si no la ciudad. Columna `repme_opportunities.city` (migración 021, con retro-relleno desde el snapshot de cada corrida).
+
+## 2026-12-12 · el listado ya no oculta las otras ciudades
+- Error mío: el inventario del dashboard solo mostraba las personas abiertas de la MISMA ciudad que la última búsqueda; al buscar en Miami, las de Rosario (73 abiertas en la base) desaparecían de la pantalla (siguían guardadas). Ahora se muestran las de todas las ciudades (hasta 10 por ciudad, máx. 40, después de las de la última corrida) y la pantalla Oportunidades tiene chips para filtrar por ciudad (Todas · Rosario · Miami…).
+- Mensajes de error de la ubicación actual más claros según la causa (permiso, servicios de ubicación del equipo, tiempo agotado).
