@@ -1,9 +1,9 @@
 # Plan: modo Lead generation (Negocios)
 
-Estado: plan (2026-12-12), sin implementar. El dueño levantó la prohibición del V2 el 2026-12-12 (CLAUDE.md). Plan elaborado por Opus en solo lectura sobre el código y los docs; todo lo legal, los límites de Gmail, el precio de ZeroBounce y las condiciones de uso de fuentes externas están **sin verificar** y se marcan "a confirmar". Complementa `docs/PLAN-MULTI-BUZON.md` y las etapas del esbozo en `docs/PLAN-MARCA-TEMA-MODOS.md`.
+Estado: plan con las decisiones del dueño cerradas (2026-12-12); E1 ya desplegada (sin cambio de comportamiento); el resto NO se construye hasta que el dueño apruebe el plan completo. El dueño levantó la prohibición del V2 el 2026-12-12 (CLAUDE.md). Plan elaborado por Opus en solo lectura sobre el código y los docs; todo lo legal, los límites de Gmail, el precio de ZeroBounce y las condiciones de uso de fuentes externas están **sin verificar** y se marcan "a confirmar". Complementa `docs/PLAN-MULTI-BUZON.md` y las etapas del esbozo en `docs/PLAN-MARCA-TEMA-MODOS.md`.
 
 ## 1. Producto
-- **Lead**: una empresa que encaja con el cliente ideal del usuario y tiene una señal pública fechada de que necesita lo que vende. El contacto es una persona con nombre y cargo que decide, publicado en el sitio de la empresa. Una empresa que solo tiene info@ no cuenta como lead en la primera versión.
+- **Lead**: una empresa que encaja con el cliente ideal del usuario y tiene una señal pública fechada de que necesita lo que vende. El contacto es una persona con nombre y cargo que decide, publicado en el sitio de la empresa. Una empresa que solo tiene info@ no cuenta como lead en la primera versión. **Canales de contacto permitidos (decisión del dueño): email, WhatsApp y LinkedIn**, en el orden de CLAUDE.md: email, luego WhatsApp, luego LinkedIn.
 - **Resultado**: una reunión de descubrimiento de 20–30 minutos agendada con su enlace. No es una venta ni un café entre colegas.
 - **Datos nuevos** en `repme_profiles.mode_prefs.business` (jsonb): oferta y problema que resuelve; cliente ideal (industrias, tamaño, cargos, países/ciudades); casos de éxito con URL; empresas y dominios a excluir (clientes actuales, competidores); `scheduling_url` propio del modo; remitente legal (nombre, empresa, dirección postal).
 - **Nombres**: «Negocios» en español, «Lead generation» en inglés; `business` en la base de datos y `leads` como grupo de buzón.
@@ -14,7 +14,8 @@ Estado: plan (2026-12-12), sin implementar. El dueño levantó la prohibición d
 - **Señales gratuitas y deterministas**: avisos de empleo en la página de empleos de la propia empresa (Greenhouse/Lever publican JSON; condiciones de uso a confirmar); tecnología usada, detectada por huellas en el HTML de la portada con `safe-fetch`; GDELT, Wikidata y OSM (ya están en `signals.ts`, que tiene el tipo `business_signal`).
 - **OpenAI**: una pasada ancha de investigación y una evaluación; no se suman llamadas.
 - **Se reutiliza**: `identityOk`, `source_ids`, `validatePoints`, chequeo de servidor de correo, ZeroBounce, exclusión de personas ya vistas, lista de no contactar.
-- **No se hace**: LinkedIn, X o Instagram (tampoco como canal: se filtran de `contact_channels` en este modo); comprar bases; adivinar emails por patrón; WhatsApp en frío (sus reglas comerciales piden consentimiento previo, a confirmar). Nunca inventar datos ni bajar la calidad de la verificación.
+- **No se hace**: usar LinkedIn, X o Instagram como fuente de descubrimiento ni raspar sus páginas (sigue vigente el principio de CLAUDE.md); comprar bases; adivinar emails por patrón. Nunca inventar datos ni bajar la calidad de la verificación.
+- **LinkedIn y WhatsApp como canales (decisión del dueño)**: solo se ofrecen si el dato aparece en una fuente pública citada por el motor (como hoy en Networking); RepMe no envía ni automatiza nada por esas vías: redacta un mensaje corto y el usuario lo manda a mano desde su propia cuenta (enlace `wa.me` / perfil). No cuentan para el tope de email ni pasan por ZeroBounce; se registran como contactados y alimentan la supresión (si la persona dice que no, queda como no contactar). Riesgos a vigilar (sin verificar, a confirmar): WhatsApp y LinkedIn pueden limitar o bloquear cuentas que envían mensajes comerciales no solicitados, y las reglas de WhatsApp para mensajes comerciales piden consentimiento previo; por eso el orden de preferencia sigue siendo email primero, y los mensajes por estas vías son más cortos, sin enlaces de seguimiento y con una salida clara («si no te interesa, decímelo y no te escribo más»).
 - **Presupuesto por búsqueda**: hasta 0,15 USD de OpenAI más hasta 0,05 USD de verificación de emails (Networking cuesta hoy ~0,155 USD).
 
 ## 3. Mensaje
@@ -22,7 +23,8 @@ Estado: plan (2026-12-12), sin implementar. El dueño levantó la prohibición d
 - **Lo agrega el servidor, no el modelo**: pie con el remitente, la dirección postal y "Si no querés recibir más mensajes, respondé BAJA o usá este enlace"; encabezado `List-Unsubscribe`.
 - Sin seguimientos automáticos; como máximo uno, a mano.
 - **Legal (todo a confirmar con un abogado o la fuente oficial; nada de esto está verificado en el repo)**: CAN-SPAM (EE. UU.) permitiría el email comercial no solicitado si no engaña en encabezados ni asunto, se identifica como publicidad, incluye una dirección postal válida y ofrece una baja que se cumple; GDPR/ePrivacy (UE/RU) pide base legal (interés legítimo) e informar el origen de los datos, y algunos países exigen consentimiento previo incluso entre empresas; la Ley 25.326 (Argentina) tiene reglas para datos usados con fines publicitarios y un derecho de retiro o bloqueo (no se citan artículos).
-- **Primera versión**: solo destinatarios de Argentina y EE. UU. Se bloquea UE/RU por dominio de país y país de la empresa hasta tener la revisión legal.
+- **Primera versión**: solo destinatarios de Argentina y EE. UU. (decisión del dueño). Se bloquea UE/RU por dominio de país y país de la empresa.
+- **Revisión legal: el dueño decidió NO hacerla ahora y retomarla más adelante.** Queda registrado como riesgo asumido: las etapas E1–E5 no envían nada; antes de E6 (primer envío real) se vuelve a poner este punto sobre la mesa. Mientras tanto se mantienen los resguardos técnicos (pie con remitente y dirección, baja, supresión, solo AR/EE. UU.).
 
 ## 4. Reputación y envío
 - Se monta sobre `PLAN-MULTI-BUZON` con el grupo `leads` (mapear el modo `business` al grupo `leads` del buzón en `modeGroupOf`).
@@ -54,12 +56,12 @@ Estado: plan (2026-12-12), sin implementar. El dueño levantó la prohibición d
 ## Riesgos
 Quejas que dañen la reputación de un dominio; métricas de Networking mezcladas con las de Lead generation; falsos positivos de necesidad (un aviso de empleo no siempre es compra); `/api/opportunity/send` hoy está limitado al dueño (`requireOwner`, por el modo prueba de Google).
 
-## Decisiones recomendadas (a confirmar por el dueño)
-1. Lead = persona con nombre que decide + señal de necesidad fechada; solo email.
-2. Solo se envía a emails `valid` y desde un buzón propio del modo.
-3. Supresión global entre usuarios para bajas y quejas de este modo.
-4. Primera versión solo para destinatarios de Argentina y EE. UU.
-5. Nombres: «Negocios» / «Lead generation»; `business` en la base y `leads` como grupo de buzón.
+## Decisiones del dueño (2026-12-12)
+1. Lead = persona con nombre que decide en la empresa + señal de necesidad fechada. Canales: **email, WhatsApp y LinkedIn** (orden: email, WhatsApp, LinkedIn). Los dos últimos son manuales, sin automatizar.
+2. Primera versión solo para destinatarios de **Argentina y EE. UU.**
+3. Supresión (baja y quejas) **compartida entre todos los usuarios** de RepMe. Aprobado.
+4. **Revisión legal: no ahora; se retoma después** (a más tardar antes de E6, el primer envío real). Riesgo asumido por el dueño.
+Pendientes de la recomendación de Opus que no se discutieron: envío solo a emails `valid` desde un buzón propio del modo, bandejas separadas por modo con etiqueta, nombres «Negocios» / «Lead generation». Se dan por aceptados salvo objeción.
 
 ## Primer paso concreto
 La prueba de referencia de Networking (E1) antes de cualquier refactor: no cuesta nada y protege lo que ya está en uso.
