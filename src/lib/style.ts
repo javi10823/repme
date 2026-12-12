@@ -58,7 +58,9 @@ export function humanSubject(subject: string, keep: string[] = [], lang: MsgLang
   return s;
 }
 
-export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[] };
+/** `scheduling`: the user's booking link, added by the SERVER (never written by the model) when the meeting is a video call. */
+export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[]; scheduling?: string | null };
+const schedulingLine = (url: string, lang: MsgLang) => (lang === 'es' ? `Si te queda cómodo, podés elegir un horario acá: ${url}` : `If it suits you, pick a time here: ${url}`);
 
 /**
  * Deterministic cleanup applied ONCE when a draft is generated (never to the user's manual edits):
@@ -94,7 +96,7 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
   }
   if (o.channel === 'email') {
     const close = o.lang === 'es' ? 'Saludos,' : 'Best,';
-    b = [greeting, ...paras, `${close}\n${o.signature}`].filter(Boolean).join('\n\n');
+    b = [greeting, ...paras, ...(o.scheduling ? [schedulingLine(o.scheduling, o.lang)] : []), `${close}\n${o.signature}`].filter(Boolean).join('\n\n');
   } else {
     b = [greeting, ...paras].filter(Boolean).join('\n\n');
     // Character-limited channels: drop whole trailing sentences until it fits (never cut mid-sentence; the editor flags what is left).
@@ -108,6 +110,8 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
       b = [greeting, ss.join(' ')].filter(Boolean).join('\n\n');
     }
   }
+  // Other channels: add the link only when it still fits the channel's limit.
+  if (o.scheduling && o.channel !== 'email') { const withLink = `${b}\n\n${schedulingLine(o.scheduling, o.lang)}`; const max = CHAR_LIMIT[o.channel]; if (!max || withLink.length <= max) b = withLink; }
   return { subject: subject && o.channel === 'email' ? humanSubject(subject, o.keep, o.lang) : null, body: b };
 }
 

@@ -25,11 +25,19 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
   const [f, setF] = useState({
     display_name: profile.display_name, headline: pi.headline ?? '', city: profile.city, years: pi.years_experience?.toString() ?? '', bio: profile.bio,
     value_offer: pi.value_offer ?? '', specialties: pi.specialties.join(', '), skills: pi.skills.join(', '), industries: pi.industries.join(', '),
-    linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '',
+    linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '', scheduling: profile.scheduling_url ?? '', devLat: profile.device_lat ?? null as number | null, devLon: profile.device_lon ?? null as number | null,
     signature: pi.signature ?? '', goal: profile.goal, batch: Math.min(5, Math.max(1, profile.batch_size || 2)), radius: profile.search_radius_km ?? 0, searchCity: profile.search_city ?? '',
     aff: parsePrefs(profile.affinity_prefs), daily: Math.min(10, Math.max(1, profile.daily_contact_limit || 10)),
   });
   const [sugg, setSugg] = useState<{ name: string; label: string }[]>([]);
+  const [locErr, setLocErr] = useState<string | null>(null);
+  const useLocation = () => {
+    setLocErr(null);
+    if (!navigator.geolocation) { setLocErr(t('mission.loc.unsupported')); return; }
+    navigator.geolocation.getCurrentPosition(
+      pos => { set('devLat', Math.round(pos.coords.latitude * 100) / 100); set('devLon', Math.round(pos.coords.longitude * 100) / 100); },
+      () => setLocErr(t('mission.loc.denied')), { timeout: 10_000, maximumAge: 600_000 });
+  };
   const suggTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suggest = (q: string) => {
     if (suggTimer.current) clearTimeout(suggTimer.current);
@@ -51,7 +59,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
       linkedin_url: link(f.linkedin), github_url: link(f.github), portfolio_url: link(f.portfolio), other_links: pi.other_links,
     };
     const input: ProfileEditable = {
-      display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url),
+      display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url), scheduling_url: link(f.scheduling), device_lat: f.devLat, device_lon: f.devLon,
       professional_identity: identity, avatar_id: profile.avatar_id, whatsapp_number: profile.whatsapp_number, whatsapp_confirmed: profile.whatsapp_confirmed,
       whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: f.daily, frequency: 'manual', search_radius_km: f.radius, search_city: f.searchCity.trim() || null, affinity_prefs: parsePrefs(f.aff),
     };
@@ -147,6 +155,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
               <Field label={t('mission.links.website')}><input className={inp} disabled={dis} value={f.website} onChange={e => set('website', e.target.value)} /></Field>
               <Field label={t('mission.links.portfolio')}><input className={inp} disabled={dis} value={f.portfolio} onChange={e => set('portfolio', e.target.value)} /></Field>
               <Field label={t('mission.links.contact')}><input className={inp} disabled={dis} value={f.contact_url} onChange={e => set('contact_url', e.target.value)} /></Field>
+              <Field label={t('mission.links.scheduling')} hint={t('mission.links.schedulingHint')}><input className={inp} disabled={dis} inputMode="url" placeholder="https://calendly.com/tu-usuario/30min" value={f.scheduling} onChange={e => set('scheduling', e.target.value)} /></Field>
             </div>
           </Card>
           <Card>
@@ -202,6 +211,13 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
                 <datalist id="search-city-list">{sugg.map(s => <option key={s.label} value={s.label} />)}</datalist>
               </label>
               <p className="mt-1 text-[12px] text-ink2">{f.searchCity.trim() ? t('mission.searchCity.other', { city: f.city || '—' }) : t('mission.searchCity.home')}{f.searchCity.trim() && <button type="button" disabled={dis} onClick={() => set('searchCity', '')} className="ml-2 font-semibold text-primary underline-offset-2 hover:underline">{t('mission.searchCity.reset')}</button>}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+                {f.devLat != null && f.devLon != null
+                  ? <><span className="font-semibold text-primary">{t('mission.loc.on')}</span><button type="button" disabled={dis} onClick={() => { set('devLat', null); set('devLon', null); }} className="font-semibold text-primary underline-offset-2 hover:underline">{t('mission.loc.off')}</button></>
+                  : <button type="button" disabled={dis} onClick={useLocation} className="rounded-xl border border-line px-3 py-2 font-semibold">{t('mission.loc.use')}</button>}
+                {locErr && <span role="alert" className="text-warn">{locErr}</span>}
+              </div>
+              <p className="mt-1 text-[12px] text-ink2">{t('mission.loc.hint')}</p>
               <div className="mt-3 flex flex-wrap gap-2">{([[0, t('mission.radius.city')], [10, '10 km'], [25, '25 km'], [50, '50 km'], [100, '100 km'], [200, '200 km']] as const).map(([km, l]) => <button key={km} type="button" disabled={dis} aria-pressed={f.radius === km} onClick={() => set('radius', km)} className={`min-h-11 rounded-xl border px-4 font-semibold ${f.radius === km ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{l}</button>)}</div>
               <p className="mt-1 text-[12px] text-ink2">{t('mission.radius.hint')}</p>
               {profile.geo && ((profile.search_radius_km ?? 0) > 0 || !!profile.search_city) && <p className="mt-1 text-[12px] font-semibold text-primary">{t('mission.radius.searching', { label: profile.geo.label, n: profile.geo.nearby.length, km: profile.geo.radius_km })}</p>}

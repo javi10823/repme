@@ -14,6 +14,7 @@ export type ProfileEditable = {
   goal: string;
   website: string | null;
   contact_url: string | null;
+  scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null;
   professional_identity: ProfessionalIdentity; avatar_id: number | null;
   whatsapp_number: string | null; whatsapp_confirmed: boolean; whatsapp_share_enabled: boolean;
   mode: ObjectiveMode;

@@ -32,6 +32,7 @@ export const legal: Record<keyof typeof es, string> = {
   "legal.privacy.s1.l1": "Your account: email and sign-in data (the password is stored encrypted by the authentication service).",
   "legal.privacy.s1.l2": "The profile you provide: name, city, mission, the CV or text you import, photo or avatar, and preferences.",
   "legal.privacy.s1.l3": "Your searches and the people found, with their public sources, scores, drafts and the status of each opportunity.",
+  "legal.privacy.s1.l5": "Your current location, only if you choose to turn it on: coordinates rounded to ~1 km, to work out how far you are from the search city. You can turn it off any time.",
   "legal.privacy.s1.l4": "Usage and quota data (for example, how many searches you ran) to enforce the beta limits.",
   "legal.privacy.s2.h": "2. People RepMe researches",
   "legal.privacy.s2.p1": "RepMe researches third parties from public web sources. For each person it stores name, role, organization, public contact details and the evidence (links and excerpts) that justify why it recommends them. It does this to help you contact them.",

@@ -32,6 +32,7 @@ export const legal = {
   "legal.privacy.s1.l1": "Tu cuenta: email y datos de acceso (la contraseña se almacena cifrada por el servicio de autenticación).",
   "legal.privacy.s1.l2": "El perfil que cargas: nombre, ciudad, misión, CV o texto que importas, foto o avatar y preferencias.",
   "legal.privacy.s1.l3": "Tus búsquedas y las personas encontradas, con sus fuentes públicas, puntajes, borradores y el estado de cada oportunidad.",
+  "legal.privacy.s1.l5": "Tu ubicación actual, solo si decides activarla: coordenadas redondeadas a ~1 km, para calcular a qué distancia estás de la ciudad de búsqueda. Puedes desactivarla cuando quieras.",
   "legal.privacy.s1.l4": "Datos de uso y cuotas (por ejemplo, cuántas búsquedas hiciste) para aplicar los límites de la beta.",
   "legal.privacy.s2.h": "2. Personas que RepMe investiga",
   "legal.privacy.s2.p1": "RepMe investiga a terceros a partir de fuentes públicas de la web. De cada persona guarda nombre, cargo, organización, datos de contacto públicos y las evidencias (enlaces y extractos) que justifican por qué la recomienda. Lo hace para ayudarte a contactarla.",

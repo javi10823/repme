@@ -34,7 +34,7 @@ export type ActionResult<T> =
   | { ok: false; code: string; message: string };
 export type ProfileView = {
   user_id: string; display_name: string; bio: string; city: string; goal: string;
-  website: string | null; contact_url: string | null; mode: ObjectiveMode;
+  website: string | null; contact_url: string | null; scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null; mode: ObjectiveMode;
   professional_identity: ProfessionalIdentity; avatar_id: number | null;
   whatsapp_number: string | null; whatsapp_confirmed: boolean; whatsapp_share_enabled: boolean;
   batch_size: number; daily_contact_limit: number;
@@ -47,7 +47,7 @@ export type ProfileView = {
   search_city?: string | null;
   /** Who to meet: same field / complementary / both (docs/PLAN-COMPLEMENTARIOS.md). */
   affinity_prefs?: { mode: 'same' | 'both' | 'complementary'; topics: string[]; extra?: string };
-  geo?: { label: string; radius_km: number; name: string; home_km?: number; nearby: { name: string; admin1: string | null; km: number }[] } | null;
+  geo?: { label: string; radius_km: number; name: string; home_km?: number; from_device?: boolean; nearby: { name: string; admin1: string | null; km: number }[] } | null;
 };
 export type SourceView = {
   id: string; title: string; url: string | null;

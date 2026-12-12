@@ -5,7 +5,8 @@ import { braveLang } from '../src/lib/discovery/brave';
 import { cityIs } from '../src/lib/discovery/github';
 import { foreignHost } from '../src/lib/semantic-gates';
 import { professionalGates } from '../src/lib/opportunity-score';
-import { isAbroad } from '../src/lib/geo-steps';
+import { isAbroad, schedulingFor } from '../src/lib/geo-steps';
+import { polishDraft } from '../src/lib/style';
 
 // search city: empty falls back to the home city (existing profiles behave exactly as before)
 assert.equal(searchCityOf({ city: 'Rosario, Santa Fe', search_city: null }), 'Rosario, Santa Fe');
@@ -53,4 +54,16 @@ assert.equal(local(cand(null, true), true), true);     // abroad: a cited locati
 assert.equal(local(cand(null, false), true), false);   // never without a source
 assert.equal(local(cand('Miami Beach', true), true), true);
 assert.equal(local(cand('Fort Lauderdale', true), true), false); // outside the listed area stays out
+// booking link: only for video calls (person >15 km away) and only when the user has one; added by the server
+const cal = 'https://calendly.com/javi-devlabs/30min';
+assert.equal(schedulingFor({ scheduling_url: cal, geo: { home_km: 6850 } }, null), cal);
+assert.equal(schedulingFor({ scheduling_url: cal, geo: null }, 5), null);          // coffee distance: no link
+assert.equal(schedulingFor({ scheduling_url: cal, geo: null }, 22), cal);          // far town: video call
+assert.equal(schedulingFor({ scheduling_url: '', geo: { home_km: 6850 } }, null), null);
+assert.equal(schedulingFor({ scheduling_url: 'http://insecure.example/x', geo: { home_km: 6850 } }, null), null);
+const body = 'Hi Ana,\n\nI saw your work on agents. I build production AI systems and would like to compare notes.\n\nWould you be open to a 30-minute video call?';
+const pe = polishDraft('Video call about agents?', body, { channel: 'email', lang: 'en', signature: 'Javier', scheduling: cal });
+assert.ok(pe.body.includes(`pick a time here: ${cal}`)); assert.ok(pe.body.indexOf('pick a time') < pe.body.indexOf('Best,'));
+assert.ok(!polishDraft('x', body, { channel: 'email', lang: 'en', signature: 'Javier' }).body.includes('calendly'));
+assert.ok(polishDraft('x', body, { channel: 'email', lang: 'es', signature: 'Javier', scheduling: cal }).body.includes(`podés elegir un horario acá: ${cal}`));
 console.log('test-search-city ok');

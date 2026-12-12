@@ -87,6 +87,8 @@ export const personKm = (p: object, placeKm?: number | null) => Math.max(homeKmO
 /** Searching this far from where the user lives (abroad): the local-link gate is relaxed (docs/PLAN-CIUDAD-BUSQUEDA.md). */
 export const REMOTE_KM = 1000;
 export const isAbroad = (p: object) => homeKmOf(p) > REMOTE_KM;
+/** The booking link to add to a message when the meeting will be a video call (the person is >15 km away) and the user has one; null otherwise. */
+export const schedulingFor = (p: object, placeKm?: number | null): string | null => { const u = String((p as { scheduling_url?: unknown }).scheduling_url ?? '').trim(); return /^https:\/\/\S+$/.test(u) && personKm(p, placeKm) > COFFEE_MAX_KM ? u : null; };
 export const isRemoteFor = (p: object, placeKm?: number | null) => personKm(p, placeKm) > COFFEE_MAX_KM;
 
 const CC_NAMES: Record<string, string[]> = {

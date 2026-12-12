@@ -4,7 +4,7 @@ import { widen, type Step, type ZoneArea, type Place } from './geo-steps';
 
 /** Search radius support: GeoNames resolves the city and lists nearby towns; WE compute every distance (haversine), the model never does. */
 export type Nearby = { name: string; admin1: string | null; km: number };
-export type Geo = { id: number; name: string; lat: number; lon: number; label: string; radius_km: number; nearby: Nearby[]; /** km from the user's home city to the search city (only when they differ) */ home_km?: number };
+export type Geo = { id: number; name: string; lat: number; lon: number; label: string; radius_km: number; nearby: Nearby[]; /** km from the user's home city to the search city (only when they differ) */ home_km?: number; from_device?: boolean };
 
 const TTL_MS = 30 * 24 * 3600 * 1000;
 export const normPlace = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();

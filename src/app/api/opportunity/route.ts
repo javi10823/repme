@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { searchPlaceOf } from '@/lib/geo-steps';
+import { schedulingFor, searchPlaceOf } from '@/lib/geo-steps';
 import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
@@ -138,7 +138,7 @@ export const PATCH = handle(async (req: Request) => {
     if (row.decision === 'selected' && better && better !== row.recommended_channel && (row.status === 'candidate' || row.status === 'approved') && row.body) {
       const profile = await getOrCreateProfile(user) as Record<string, any>;
       const st = messageStyle(searchPlaceOf(profile as never), (profile.run_language === 'en' ? 'en' : 'es'));
-      const p = polishDraft(better === 'email' ? row.subject : null, row.body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? '')] });
+      const p = polishDraft(better === 'email' ? row.subject : null, row.body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? '')], scheduling: schedulingFor(profile as never, row.place_km) });
       const { data: upd } = await db.from('repme_opportunities').update({
         recommended_channel: better, subject: better === 'email' ? p.subject : null, body: p.body,
         draft_version: row.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate',

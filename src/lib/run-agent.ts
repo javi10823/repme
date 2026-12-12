@@ -36,7 +36,7 @@ import { safeFetchText, safeFetchXml } from './safe-fetch';
 import { githubSource, topicsOf } from './discovery/github';
 import { reopens, runDiscovery, toSeeds, type SourceStats } from './discovery';
 import { discoveryJson } from './discovery/fetch';
-import { ZONE_TOKEN, goalHash, neutralizeGoal, homeKmOf, isAbroad, isRemoteFor, regionOf, searchCityOf, searchPlaceOf, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
+import { ZONE_TOKEN, goalHash, neutralizeGoal, homeKmOf, isAbroad, isRemoteFor, regionOf, schedulingFor, searchCityOf, searchPlaceOf, saturation, shouldEscalate, startStep, type GeoRecord, type Step } from './geo-steps';
 
 /** Page reader limits per search (docs/PLAN-SCRAPING-CONTACTO.md §3): wall budget and pages, shared by every call in one search. */
 const PAGE_BUDGET_MS = 8_000;
@@ -73,7 +73,7 @@ type Pass = { funnel?: { sources: number; returned: number; dropped_name: number
 
 /** The search city is far from where the user lives (>100 km): an in-person coffee is unrealistic, so the message proposes a short video call. */
 const virtualNote = (p: object) => isRemoteFor(p)
-  ? `MODALIDAD: el usuario vive a ${homeKmOf(p)} km de esa ciudad (más de 15 km: un café presencial no es realista). NO propongas un café presencial: proponé una videollamada de 30 minutos. En emails el asunto es "¿Una videollamada sobre <tema concreto>?" (inglés: "Video call about <topic>?"); en el cuerpo, "una videollamada de 30 minutos". No menciones la ciudad del usuario.\n`
+  ? `MODALIDAD: el usuario vive a ${homeKmOf(p)} km de esa ciudad (más de 15 km: un café presencial no es realista). NO propongas un café presencial: proponé una videollamada de 30 minutos. En emails el asunto es "¿Una videollamada sobre <tema concreto>?" (inglés: "Video call about <topic>?"); en el cuerpo, "una videollamada de 30 minutos". No menciones la ciudad del usuario ni escribas ningún link: el servidor agrega el enlace para agendar.\n`
   : '';
 const msgStyleOf = (profile: Profile) => messageStyle(searchPlaceOf(profile), (((profile as any).run_language as Locale) ?? 'es') as 'es' | 'en');
 const signatureOf = (profile: Profile) => signatureFor(profile as never);
@@ -460,7 +460,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const cb = c.body === DRAFT_PENDING ? null : c.body;
           if (!selected || !cb) return { subject: null, body: selected ? cb : null };
           const st = msgStyleOf(profile);
-          const p = polishDraft(c.subject, cb, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')] });
+          const p = polishDraft(c.subject, cb, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? '')], scheduling: schedulingFor(profile, s.place_km) });
           return { subject: rec === 'email' ? p.subject : null, body: p.body };
         })(),
         review_status: 'needs_review', draft_version: 1, approved_version: null, status: 'candidate',
