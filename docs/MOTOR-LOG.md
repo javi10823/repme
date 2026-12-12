@@ -407,3 +407,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · Medición de lo ya enviado (planilla + Gmail, solo lectura)
 - ~130–150 primeros contactos desde el 25/11; ~10 rebotes (casi todos tanda 26/11 con casillas genéricas/adivinadas; 0 en las tandas verificadas por Apollo del 04 y 09/12); ≈ 14–16 conversaciones con interés y ≈ 5 negativas (~10 % de respuesta; cohorte 04/12: 1/30). Prueba manual de 6 descartada. Detalle y salvedades en `docs/VALIDACION-LEADS.md`.
+
+## 2026-12-12 · Validación de 3 semanas: modalidad decidida
+- El dueño aprueba cada tanda antes de enviar; emails publicados + ZeroBounce; tope 10 USD (OpenAI + ZeroBounce). Registro en `docs/VALIDACION-TANDAS.md`.
