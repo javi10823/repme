@@ -5,7 +5,7 @@ import { useT } from '@/i18n';
 import { decisionReason } from '@/i18n/reasons';
 import type { TKey } from '@/i18n/dict';
 import type { OpportunityView } from '@/types/ui';
-import { Avatar, Chip } from './ui';
+import { Avatar, Chip, ComplementChip } from './ui';
 import { deriveChannels, type ChannelKind } from './channelActions';
 import { decisionLabel } from './util';
 
@@ -78,7 +78,7 @@ export function Queue({ follow, todo, selectedId, onSelect, others, skipped, oth
                     <span className="truncate text-[14px] font-bold text-ink">{o.full_name}</span>
                     {chip && <Chip tone={chip === 'follow' ? 'amber' : chip === 'ready' ? 'green' : 'gray'} className="shrink-0">{t(`opps.chip.${chip}` as TKey)}</Chip>}
                   </span>
-                  <span className="block truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || '—'}</span>
+                  <span className="block truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || '—'}</span><ComplementChip o={o} />
                   {ch && Icon && <span className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-ink3"><Icon size={12} aria-hidden /> {t(`cp.ch.${ch.kind}` as TKey)}</span>}
                 </span>
               </button>
@@ -121,7 +121,7 @@ export function OthersList({ others, skipped, onOpen, onBack, focusKey }: {
             <span className="text-[14px] font-bold text-ink">{o.full_name}</span>
             <Chip tone={o.skipped ? 'gray' : o.decision === 'rejected' ? 'red' : o.decision === 'pending_contact' ? 'amber' : 'gray'}>{decisionLabel(t, o)}</Chip>
           </span>
-          <span className="block truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || '—'}</span>
+          <span className="block truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || '—'}</span><ComplementChip o={o} />
           <span className="mt-1 line-clamp-2 block text-[13px] text-ink3">{decisionReason(t, o)}</span>
         </span>
       </button>

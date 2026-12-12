@@ -9,3 +9,6 @@ assert.deepEqual(messageStyle('Austin, Texas, US', 'es'), { lang: 'es', treatmen
 assert.deepEqual(messageStyle('Austin, Texas, United States', 'es'), { lang: 'en', treatment: 'en' });
 assert.deepEqual(messageStyle('London, UK', 'es'), { lang: 'en', treatment: 'en' });
 console.log('test-message-style: ok');
+import { checkDraft as _cd } from '../src/lib/style';
+assert.ok(_cd('Café', 'Hola Ana,\n\nVi tu trabajo en procesos. Te ofrezco nuestros servicios de IA con un presupuesto a medida para tu equipo, seguro que te sirve y que nos podemos ver pronto para cerrar algo concreto esta semana.\n\nSaludos,\nJavi', 'email', 'es').includes('salesPitch'));
+assert.ok(!_cd('Café', 'Hola Ana,\n\nTrabajás en automatización de procesos y yo en agentes de IA para los mismos clientes. Podríamos ver dónde se complementan nuestros proyectos, sin compromiso, en un café corto de media hora.\n\nSaludos,\nJavi', 'email', 'es').includes('salesPitch'));

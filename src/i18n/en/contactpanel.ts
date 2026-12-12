@@ -42,6 +42,7 @@ export const contactpanel: Record<keyof typeof es, string> = {
   "cp.style.mixedTreatment": "mixes «vos» and «tú»",
   "cp.style.tooLong": "long for a first contact",
   "cp.style.tooShort": "very short",
+  "cp.style.salesPitch": "sounds like a sales pitch",
   "cp.style.openerVi": "opens with «I saw that…»",
   "cp.li.tabs": "What you'll copy for LinkedIn",
   "cp.li.step1": "Connection note",

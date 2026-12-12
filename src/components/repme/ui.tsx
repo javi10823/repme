@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { initials } from './util';
+import { useT } from '@/i18n';
 
 export function Btn({ v = 'secondary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'secondary' | 'ghost' | 'mint' }) {
   const base = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-semibold transition duration-150 active:scale-[0.98] disabled:opacity-50';
@@ -11,6 +12,12 @@ export function Btn({ v = 'secondary', className = '', ...p }: ButtonHTMLAttribu
 const TONES = { green: 'bg-okbg text-ok', amber: 'bg-warnbg text-warn', red: 'bg-errbg text-err', gray: 'bg-neutral text-ink3', blue: 'bg-provbg text-prov', mint: 'bg-tint text-primary border border-tintline' };
 export function Chip({ tone = 'gray', children, className = '' }: { tone?: keyof typeof TONES; children: ReactNode; className?: string }) {
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${TONES[tone]} ${className}`}>{children}</span>;
+}
+
+/** Marks a person whose work complements the user's instead of matching it (strategy key set by the evaluator). */
+export function ComplementChip({ o }: { o: { strategy_key?: string | null } }) {
+  const t = useT();
+  return o.strategy_key === 'complementary_expertise' ? <Chip tone="blue" className="shrink-0"><span title={t('opp.complementary.hint')}>{t('opp.complementary')}</span></Chip> : null;
 }
 
 const PALETTE = ['#2E8B65', '#1F4E80', '#7A5000', '#8A3B6B', '#3D4A43', '#B25E1A'];

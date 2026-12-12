@@ -1,7 +1,8 @@
 'use client';
 import { useRef, useState } from 'react';
 import { Camera, FileText, Trash2 } from 'lucide-react';
-import { useT } from '@/i18n';
+import { useI18n, useT } from '@/i18n';
+import { DISCIPLINES, parsePrefs, suggestDisciplines } from '@/lib/complement';
 import { errText } from '@/i18n/errors';
 import { defaultSignature, signatureFor } from '@/lib/style';
 import type { ProfessionalIdentity, ProfileView } from '@/types/ui';
@@ -18,7 +19,7 @@ const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3
 const EMPTY_ID: ProfessionalIdentity = { headline: null, years_experience: null, specialties: [], skills: [], industries: [], experience: [], value_offer: null, linkedin_url: null, github_url: null, portfolio_url: null, other_links: [], signature: null };
 
 export function Mission({ profile, api, live, onProfile }: { profile: ProfileView; api: RepmeApi; live: boolean; onProfile: (p: ProfileView) => void }) {
-  const t = useT();
+  const t = useT(); const loc = useI18n().locale === 'en' ? 'en' : 'es';
   const pi: ProfessionalIdentity = { ...EMPTY_ID, ...(profile.professional_identity ?? {}) };
   const [tab, setTab] = useState<'pro' | 'mission'>('pro');
   const [f, setF] = useState({
@@ -26,6 +27,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     value_offer: pi.value_offer ?? '', specialties: pi.specialties.join(', '), skills: pi.skills.join(', '), industries: pi.industries.join(', '),
     linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '',
     signature: pi.signature ?? '', goal: profile.goal, batch: profile.batch_size === 1 ? 1 : 2, radius: profile.search_radius_km ?? 0,
+    aff: parsePrefs(profile.affinity_prefs),
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(p => ({ ...p, [k]: v }));
   const [busy, setBusy] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
     const input: ProfileEditable = {
       display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url),
       professional_identity: identity, avatar_id: profile.avatar_id, whatsapp_number: profile.whatsapp_number, whatsapp_confirmed: profile.whatsapp_confirmed,
-      whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: profile.daily_contact_limit, frequency: 'manual', search_radius_km: f.radius,
+      whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: profile.daily_contact_limit, frequency: 'manual', search_radius_km: f.radius, affinity_prefs: parsePrefs(f.aff),
     };
     const r = await api.saveProfile(input);
     setBusy(null);
@@ -164,6 +166,19 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
               <legend className="text-[13px] font-semibold">{t('mission.batch.legend')}</legend>
               <div className="mt-2 flex gap-2">{[1, 2].map(n => <button key={n} type="button" disabled={dis} aria-pressed={f.batch === n} onClick={() => set('batch', n)} className={`min-h-11 min-w-16 rounded-xl border px-4 font-semibold ${f.batch === n ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{n}</button>)}</div>
               <p className="mt-1 text-[12px] text-ink2">{t('mission.batch.hint')}</p>
+            </fieldset>
+            <fieldset className="mt-4">
+              <legend className="text-[13px] font-semibold">{t('mission.aff.legend')}</legend>
+              <div className="mt-2 flex flex-wrap gap-2">{(['same', 'both', 'complementary'] as const).map(m => <button key={m} type="button" disabled={dis} aria-pressed={f.aff.mode === m} onClick={() => set('aff', { ...f.aff, mode: m, topics: m !== 'same' && !f.aff.topics.length ? suggestDisciplines(`${f.goal} ${f.specialties} ${f.headline}`, 2).map(d => d.id) : f.aff.topics })} className={`min-h-11 rounded-xl border px-4 font-semibold ${f.aff.mode === m ? 'border-primary bg-tint text-primary' : 'border-input bg-surface'}`}>{t(`mission.aff.${m}`)}</button>)}</div>
+              <p className="mt-1 text-[12px] text-ink2">{t('mission.aff.hint')}</p>
+              {f.aff.mode !== 'same' && (
+                <div className="mt-3">
+                  <p className="text-[12px] font-semibold">{t('mission.aff.topics')}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">{DISCIPLINES.map(d => { const on = f.aff.topics.includes(d.id); return <button key={d.id} type="button" disabled={dis || (!on && f.aff.topics.length >= 3)} aria-pressed={on} onClick={() => set('aff', { ...f.aff, topics: on ? f.aff.topics.filter(x => x !== d.id) : [...f.aff.topics, d.id] })} className={`min-h-9 rounded-full border px-3 text-[13px] ${on ? 'border-primary bg-tint font-semibold text-primary' : 'border-input bg-surface'}`}>{d.label[loc]}</button>; })}</div>
+                  <input className={`${inp} mt-2`} maxLength={60} disabled={dis} placeholder={t('mission.aff.extra')} value={f.aff.extra ?? ''} onChange={e => set('aff', { ...f.aff, extra: e.target.value })} />
+                  {!f.aff.topics.length && !(f.aff.extra ?? '').trim() && <p className="mt-1 text-[12px] font-semibold text-warn">{t('mission.aff.none')}</p>}
+                </div>
+              )}
             </fieldset>
             <fieldset className="mt-4">
               <legend className="text-[13px] font-semibold">{t('mission.radius.legend')}</legend>

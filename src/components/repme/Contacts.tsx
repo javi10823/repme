@@ -6,7 +6,7 @@ import type { T } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import type { RepmeApi } from '@/services/repme-api';
 import type { OpportunityView, PipelineStatus } from '@/types/ui';
-import { Avatar, Btn, Card, Chip, Spinner } from './ui';
+import { Avatar, Btn, Card, Chip, ComplementChip, Spinner } from './ui';
 import { channelLabel } from './util';
 
 type Bucket = 'approved' | 'contacted' | 'replied' | 'meeting' | 'closed' | 'dnc';
@@ -95,7 +95,7 @@ function ContactRow({ o, api, open, onToggle, onUpdate, onRemove }: { o: Opportu
         <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={40} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-bold">{o.full_name}</div>
-          <div className="truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</div>
+          <div className="truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</div><ComplementChip o={o} />
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <Chip tone={b ? TONE[b] : 'gray'}>{t(`contacts.s.${b ?? 'other'}` as never)}</Chip>
             <Chip tone="gray"><ChannelIcon o={o} /> {channelLabel(t, o)}</Chip>

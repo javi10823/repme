@@ -21,6 +21,7 @@ export type ProfileEditable = {
   daily_contact_limit: number;
   frequency: 'manual' | 'daily' | 'weekdays';
   search_radius_km?: number;
+  affinity_prefs?: { mode: 'same' | 'both' | 'complementary'; topics: string[]; extra?: string };
 };
 
 export type UserEventKind =

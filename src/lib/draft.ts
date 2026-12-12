@@ -25,10 +25,11 @@ export async function draftForOpportunity(profile: Profile, o: Opp, channelKind:
   const limit = CHAR_LIMIT[channel];
   const instructions = `Redactá UN mensaje de primer contacto del usuario hacia la persona indicada. ${messageStylePrompt(st.lang, st.treatment)}
 Canal del mensaje: ${channel}${limit ? ` (máx. ${limit} caracteres en total)` : ''}. ${channel === 'email' ? 'Con asunto.' : 'Sin asunto: subject=null.'}
-Usá SOLO los hechos de "persona.hechos_citados" y del perfil del usuario; no inventes nada. El servidor agrega la despedida y la firma.`;
+Usá SOLO los hechos de "persona.hechos_citados" y del perfil del usuario; no inventes nada. El servidor agrega la despedida y la firma.${s.key === 'complementary_expertise' ? `
+ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explorar cómo complementarse o trabajar en equipo (qué pone cada uno), en tono de colegas. Prohibido ofrecer servicios, precios, cotizaciones o propuestas comerciales; no la trates como cliente ni como proveedor.` : ''}`;
   const input = JSON.stringify({
     usuario: { nombre: profile.display_name, bio: String(profile.bio ?? '').slice(0, 600), titular: pi.headline ?? null, objetivo: profile.goal, ciudad: profile.city },
-    persona: { nombre: o.full_name, cargo: o.role, organizacion: o.organization, por_que_encaja: s.why_this_person ?? null, angulo_de_apertura: s.opening_angle ?? null, hechos_citados: evid.slice(0, 4).map(e => e.claim), hecho_de_apertura: opening.claim },
+    persona: { nombre: o.full_name, cargo: o.role, organizacion: o.organization, afinidad: s.key === 'complementary_expertise' ? 'complementaria' : 'mismo_campo', por_que_encaja: s.why_this_person ?? null, angulo_de_apertura: s.opening_angle ?? null, hechos_citados: evid.slice(0, 4).map(e => e.claim), hecho_de_apertura: opening.claim },
   });
   const r = await callAI({ kind: 'adapt', userId: profile.user_id, runId: o.run_id ?? null, label: 'promote' }, {
     model: AI.model, instructions, input, reasoning: { effort: 'none' }, store: false, max_output_tokens: 700,

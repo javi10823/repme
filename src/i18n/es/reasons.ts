@@ -6,6 +6,8 @@ export const reasons = {
   "gate.reason.local.unmatched": "La ubicación no coincide con tu área de búsqueda",
   "gate.reason.professional_hook.hook": "Un hecho profesional concreto con fuente citada",
   "gate.reason.source_ids.source_ids": "Todas las fuentes citadas existen en el catálogo real de fuentes",
+  "gate.reason.complement.ok": "Su trabajo coincide con una disciplina complementaria que elegiste",
+  "gate.reason.complement.no": "Su trabajo no coincide con ninguna disciplina complementaria que elegiste",
   "gate.reason.mutual.mutual": "Se declara valor para ambas partes",
   "gate.reason.eligible.ok": "El evaluador la marcó como elegible",
   "gate.reason.eligible.no": "El evaluador la marcó como no elegible",

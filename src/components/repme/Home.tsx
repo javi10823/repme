@@ -4,7 +4,7 @@ import { ChevronRight, CircleCheck, Crosshair, MapPin, Search, Target } from 'lu
 import { useI18n } from '@/i18n';
 import type { DashboardView, MeView, OpportunityView, ProfileView } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
-import { Avatar, Btn, Card, Spinner } from './ui';
+import { Avatar, Btn, Card, ComplementChip, Spinner } from './ui';
 import { isFollowDue, isTodo } from './Queue';
 import { channelLabel, firstName } from './util';
 import { homeStats, searchesLeft } from './homeStats';
@@ -70,7 +70,7 @@ export function Home({ dash, profile, me, api, live, running, onFind, onOpenOpps
                     <Avatar name={o.full_name} url={o.photo_url} size={36} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-semibold text-ink">{o.full_name}</span>
-                      <span className="block truncate text-[13px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || channelLabel(t, o)}</span>
+                      <span className="block truncate text-[13px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || channelLabel(t, o)}</span><ComplementChip o={o} />
                     </span>
                     <ChevronRight size={16} className="shrink-0 text-ink2" aria-hidden />
                   </button>

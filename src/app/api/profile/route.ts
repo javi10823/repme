@@ -1,3 +1,4 @@
+import { parsePrefs } from '@/lib/complement';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
@@ -23,6 +24,7 @@ const Body = z.object({
   whatsapp_number: z.string().max(30).nullable().optional(), whatsapp_confirmed: z.boolean().optional(),
   whatsapp_share_enabled: z.boolean().optional(),
   search_radius_km: z.number().int().min(0).max(200).optional(),
+  affinity_prefs: z.object({ mode: z.enum(['same', 'both', 'complementary']), topics: z.array(z.string().max(40)).max(3), extra: z.string().max(60).optional() }).optional(),
   mode: z.literal('networking'), batch_size: z.number().int().min(1).max(2),
   daily_contact_limit: z.number().int().min(1).max(10).optional(), frequency: z.literal('manual').optional(),
 });
@@ -47,7 +49,7 @@ export const POST = handle(async (req: Request) => {
   // Resolve the search area once, at save time (cached 30 days). Any failure => no area => the engine searches the typed city only.
   const radius = d.search_radius_km ?? (current as any).search_radius_km ?? 0;
   const geo = radius > 0 ? await resolveArea(d.city, radius).catch(() => null) : null;
-  const { data, error } = await admin().from('repme_profiles').update({ ...d, search_radius_km: radius, geo }).eq('user_id', user.id).select('*').single();
+  const { data, error } = await admin().from('repme_profiles').update({ ...d, ...(d.affinity_prefs ? { affinity_prefs: parsePrefs(d.affinity_prefs) } : {}), search_radius_km: radius, geo }).eq('user_id', user.id).select('*').single();
   if (error) throw new ApiError(503, 'DB_ERROR', 'Could not save profile');
   return NextResponse.json({ profile: await view(data), capabilities: CAPS });
 });

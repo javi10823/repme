@@ -5,6 +5,7 @@ import { ApiError } from './env.server';
 import { AI, BatchSchema, withBody, type Cand } from './ai';
 import { callAI } from './usage';
 import { log as obsLog } from './log';
+import { complementBrief, complementOk, parsePrefs, type AffinityPrefs } from './complement';
 import { evalPromptFor, researchPrompt, researchPromptWide, type Area } from './prompts';
 import { draftForOpportunity } from './draft';
 import { decide, identityKey, rank, type Source } from './opportunity-score';
@@ -82,15 +83,18 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const area = areaOf(profile);
   const nearbyBlock = area ? `<nearby_places radius_km="${area.radius_km}">\n${area.nearby.map(n => `${n.name}${n.admin1 ? ' (' + n.admin1 + ')' : ''}`).join('; ')}\n</nearby_places>\n` : '';
   const publicProfile = { name: profile.display_name, bio: profile.bio, city: profile.city, goal: profile.goal, website: profile.website, headline: pi.headline ?? null, specialties: pi.specialties ?? [], skills: pi.skills ?? [], industries: pi.industries ?? [], value_offer: pi.value_offer ?? null };
-  const related = relatedTopics(`${profile.goal ?? ''} ${((pi as { specialties?: string[] }).specialties ?? []).join(' ')}`); // same-field vocabulary widens the pool
+  const aff = parsePrefs((profile as any).affinity_prefs);
+  // Complementary pass: 'complementary' = rings 1-2, 'both' = ring 2 only (ring 1 and 3 stay as they are). Never for seeds/wide (their own prompts).
+  const compPass = !seeds && !wide && ((aff.mode === 'complementary' && ring <= 2) || (aff.mode === 'both' && ring === 2));
+  const related = compPass ? [] : relatedTopics(`${profile.goal ?? ''} ${((pi as { specialties?: string[] }).specialties ?? []).join(' ')}`); // same-field vocabulary widens the pool
   const input = `<user_profile_data>\n${JSON.stringify(publicProfile)}\n</user_profile_data>\n` + nearbyBlock +
     (provided.length ? `<provided_profile_urls untrusted="true">\n${provided.join('\n')}\n</provided_profile_urls>\nInvestigá estos perfiles públicos con la herramienta de búsqueda.${enrich ? ' Para cada uno, buscá especialmente su página de contacto, sitio personal o de empresa para encontrar un email o WhatsApp profesional publicado, con la URL exacta de la fuente.' : ''}\n` : '') +
-    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}${related.length ? `\nVocabulario del mismo campo (también cuenta como el mismo tema; buscá a quienes trabajan en cualquiera de estos temas, sin alejarte del campo): ${related.join(', ')}.` : ''}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
+    `Ciudad objetivo: ${profile.city}. Objetivo: ${profile.goal}${compPass ? `\n${complementBrief(aff, (((profile as any).run_language as Locale) ?? 'es') === 'en' ? 'en' : 'es')}` : ''}${related.length ? `\nVocabulario del mismo campo (también cuenta como el mismo tema; buscá a quienes trabajan en cualquiera de estos temas, sin alejarte del campo): ${related.join(', ')}.` : ''}\nExclusiones: ${exclude.length ? 'no incluyas a estas personas ya evaluadas: ' + exclude.join(', ') + '. Mantené la afinidad temática con el objetivo; a igual afinidad, preferí quienes tengan canal publicado.' : 'ninguna.'}`;
   let research: any; const tR0 = Date.now();
   if (seeds) research = { output_text: seeds.text, output: [], usage: {} }; // seeds: facts from open APIs, no web search to pay for
   else try {
     research = await callAI({ kind: 'research', userId: profile.user_id, runId, label }, {
-      model: AI.model, instructions: wide ? researchPromptWide(area, ((profile as any).run_language as Locale) ?? 'es') : researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es'), input,
+      model: AI.model, instructions: wide ? researchPromptWide(area, ((profile as any).run_language as Locale) ?? 'es') : researchPrompt(ring, area, ((profile as any).run_language as Locale) ?? 'es', compPass ? aff : null), input,
       reasoning: { effort: 'low' }, tools: [webSearchTool(ring, enrich, provided.length > 0)], tool_choice: 'required', // 'none' was tried 2026-12-12 and reverted: it halves the web searches (docs/MOTOR-LOG.md)
       max_tool_calls: wide ? AI.wideWebCalls : maxWebCallsFor(ring, enrich), include: ['web_search_call.action.sources'], store: false,
       max_output_tokens: wide ? AI.wideResearchMaxTokens : AI.researchMaxTokens,
@@ -111,7 +115,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   let parsed; const tE0 = Date.now();
   try {
     parsed = await callAI({ kind: 'evaluation', userId: profile.user_id, runId, label }, {
-      model: AI.model, instructions: evalPromptFor(area, ((profile as any).run_language as Locale) ?? 'es', msgStyleOf(profile)), input: evalInput, reasoning: { effort: 'none' }, store: false,
+      model: AI.model, instructions: evalPromptFor(area, ((profile as any).run_language as Locale) ?? 'es', msgStyleOf(profile), parsePrefs((profile as any).affinity_prefs)), input: evalInput, reasoning: { effort: 'none' }, store: false,
       max_output_tokens: wide ? AI.wideDecisionMaxTokens : AI.decisionMaxTokens, text: { format: zodTextFormat(BatchSchema, 'batch') },
     }, { parse: true, signal: AbortSignal.any([deadline, AbortSignal.timeout(AI.decisionTimeoutMs)]) });
   } catch { throw new ApiError(502, 'EVALUATION_FAILED', 'Evaluation call failed or timed out'); }
@@ -129,7 +133,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
   if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
   funnel.kept = cands.length;
-  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? '') }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
+  return { catalog, research: String(research.output_text ?? ''), scored: decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
 
 export async function executeRun(opts: { runId: string; profile: Profile; provided: string[]; engine?: 'A' | 'B'; discovery?: 'off' | 'shadow' | 'on' }) {
@@ -172,7 +176,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     // Geographic escalation (docs/PLAN-DESCUBRIMIENTO.md §B): when the close zone is exhausted for this city+goal, start wider. `wp` is the profile the research model sees:
     // same person, but with the wider zone list and the goal stripped of place names (the zone decides WHERE; the goal only says WHO). The saved profile is untouched.
     const cityName = String(profile.city ?? '').split(',')[0].trim();
-    const gHash = goalHash(String(profile.goal ?? ''));
+    const affP = parsePrefs((profile as any).affinity_prefs);
+    const gHash = goalHash(String(profile.goal ?? '') + (affP.mode === 'same' ? '' : ` #aff:${affP.mode}:${[...affP.topics].sort().join(',')}`));
     let step: Step = 0; let wp: Profile = profile;
     const widenTo = async (to: Step): Promise<boolean> => {
       const z = await expandArea(String(profile.city ?? ''), to, areaOf(profile)).catch(() => null);
@@ -184,7 +189,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       try {
         const { data: past } = await admin().from('repme_runs').select('strategy_snapshot,started_at').eq('user_id', uid).eq('status', 'completed').order('started_at', { ascending: false }).limit(9);
         const recs: GeoRecord[] = (past ?? []).map(r => (r.strategy_snapshot as { geo?: GeoRecord } | null)?.geo).filter((g): g is GeoRecord => !!g && typeof g.step === 'number');
-        const want = startStep(recs, cityName, String(profile.goal ?? ''));
+        const want = startStep(recs, cityName, String(profile.goal ?? '') + (affP.mode === 'same' ? '' : ` #aff:${affP.mode}:${[...affP.topics].sort().join(',')}`));
         for (let t = 1; t <= want; t++) if (!(await widenTo(t as Step))) break;
       } catch { /* history unreadable: start close, as before */ }
     }
@@ -276,7 +281,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const photo = safePhotoUrl(photos.get(k)) ?? x.photo ?? null; // link only, from the person's own page; revalidated here
           const pagesOk = !!x.pagesOk || okKeys.has(k);
           if (!obs?.length) return { ...x, pagesRead: true, pagesOk, photo };
-          const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs });
+          const [s] = decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP });
           return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, pagesOk, photo } as Item;
         });
         merge();

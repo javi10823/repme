@@ -1,3 +1,4 @@
+import type { AffinityPrefs } from './complement';
 import type { Locale } from '@/i18n/core';
 import { LANG_NAME } from './lang';
 export const RESEARCH_PROMPT = `Investigás oportunidades de networking para un representante profesional.
@@ -47,9 +48,15 @@ IDIOMA DE SALIDA: todos los textos que devuelvas (claim, relevance, reason, stra
 Output schema.`;
 
 /** Extra instructions per affinity ring. Generic: the topic always comes from the user's own goal and profile. */
-export function researchPrompt(ring: 1 | 2 | 3, area: Area | null = null, lang: Locale = 'es'): string {
-  return researchPromptRaw(ring, area).split('{{LANG_NAME}}').join(LANG_NAME[lang]);
+export function researchPrompt(ring: 1 | 2 | 3, area: Area | null = null, lang: Locale = 'es', comp: AffinityPrefs | null = null): string {
+  return (comp ? complementaryResearch(researchPromptRaw(1, area)) : researchPromptRaw(ring, area)).split('{{LANG_NAME}}').join(LANG_NAME[lang]);
 }
+/** Complementary pass: the user chose to meet people whose work COMPLEMENTS theirs (docs/PLAN-COMPLEMENTARIOS.md). Same verification rules as every pass. */
+const complementaryResearch = (base: string) => `${base}
+MODO COMPLEMENTARIO: el usuario NO quiere personas que hagan lo mismo que él. Buscá personas cuyo trabajo CENTRAL es una de las "Disciplinas COMPLEMENTARIAS" indicadas
+(no el tema del objetivo en sí) y con quienes el usuario podría trabajar en equipo: mismos clientes o proyectos, piezas que se necesitan entre sí. Esto reemplaza la regla de no alejarse del tema
+y la de descartar otros rubros, pero conservá TODAS las exigencias de identidad pública, vínculo comprobable con la ciudad y un hecho profesional específico con URL.
+Descartá a quienes solo comparten una palabra, a quienes serían clientes o proveedores del usuario en lugar de colegas con quienes complementarse, y los falsos amigos (p. ej. automatización industrial/PLC/SCADA no es automatización de procesos de negocio).`;
 function researchPromptRaw(ring: 1 | 2 | 3, area: Area | null): string {
   const base = area ? RESEARCH_PROMPT + areaResearchNote(area) : RESEARCH_PROMPT;
   if (ring === 1) return base;
@@ -127,10 +134,17 @@ ${EXAMPLE[treatment]}
 Escribí en primera persona. Terminá con UN CTA claro.`;
 }
 
-export const evalPromptFor = (a: Area | null, lang: Locale = 'es', style?: { lang: MsgLang; treatment: Treatment }) => {
+const AFFINITY_EVAL = `AFINIDAD COMPLEMENTARIA (el usuario eligió conocer también a personas complementarias; ver "Disciplinas COMPLEMENTARIAS" en la investigación y el perfil):
+- Una persona cuyo trabajo central ES una disciplina complementaria elegida NO es "otro rubro": goal = 100 si además hay una superficie de contacto documentada (mismo tipo de cliente, proyecto o ecosistema que el del usuario); 75 si es la disciplina sin esa superficie; 50 o menos si solo comparte una palabra. Para quienes hacen lo mismo que el usuario rige la escala normal.
+- Para cada complementaria usá strategy.key = "complementary_expertise"; para las del mismo campo, "shared_topic". value_we_offer y value_for_user deben describir cómo se complementan (qué pone cada uno), nunca un servicio que el usuario le venda.
+- mutual: exigí valor plausible para AMBOS; si la persona sería solo cliente o proveedor del usuario, mutual ≤ 40 y eligible=false.
+- El mensaje (subject, greeting, paragraphs) propone explorar cómo complementarse o colaborar, en tono de colegas. Prohibido ofrecer servicios, precios, cotizaciones o propuestas comerciales.`;
+
+export const evalPromptFor = (a: Area | null, lang: Locale = 'es', style?: { lang: MsgLang; treatment: Treatment }, aff?: AffinityPrefs) => {
   const st = style ?? { lang: lang as MsgLang, treatment: (lang === 'en' ? 'en' : 'tu') as Treatment };
   const base = a ? `${EVAL_PROMPT}
 UBICACIÓN: hay un radio de búsqueda. Si la persona se vincula con una localidad de <nearby_places> (no con la ciudad principal ${a.name}), poné en "place" el nombre EXACTO de esa localidad tal como figura en la lista,
 y marcá city_supported=true solo si una evidencia de tipo location, con fuente, nombra esa localidad. Si se vincula con la ciudad principal, "place" = null. Nunca escribas distancias.` : EVAL_PROMPT;
-  return base.split('{{MSG_STYLE}}').join(messageStylePrompt(st.lang, st.treatment)).split('{{LANG_NAME}}').join(LANG_NAME[lang]);
+  const withAff = aff && aff.mode !== 'same' ? `${base}\n${AFFINITY_EVAL}` : base;
+  return withAff.split('{{MSG_STYLE}}').join(messageStylePrompt(st.lang, st.treatment)).split('{{LANG_NAME}}').join(LANG_NAME[lang]);
 };

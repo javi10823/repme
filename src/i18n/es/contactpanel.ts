@@ -42,6 +42,7 @@ export const contactpanel = {
   "cp.style.mixedTreatment": "mezcla «vos» y «tú»",
   "cp.style.tooLong": "largo para un primer contacto",
   "cp.style.tooShort": "muy corto",
+  "cp.style.salesPitch": "suena a oferta de servicios",
   "cp.style.openerVi": "abre con «Vi que…»",
   "cp.li.tabs": "Qué vas a copiar para LinkedIn",
   "cp.li.step1": "Nota de conexión",

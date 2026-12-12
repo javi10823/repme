@@ -103,7 +103,10 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
   return { subject: subject && o.channel === 'email' ? humanSubject(subject, o.keep) : null, body: b };
 }
 
-export type StyleIssue = 'dash' | 'emoji' | 'cliche' | 'noParagraphs' | 'noSignoff' | 'longSubject' | 'titleCase' | 'mixedTreatment' | 'tooLong' | 'tooShort' | 'openerVi';
+/** A first message that sells instead of proposing to complement (also flagged for same-field messages: neither should quote prices or offer services). */
+const SALES = /\b(cotizaci[oó]n|cotizar|presupuesto|precio|tarifa|nuestros servicios|mis servicios|te ofrezco|le ofrezco|ofrecemos|propuesta comercial|quote|pricing|our services|my services|i offer)\b/i;
+
+export type StyleIssue = 'dash' | 'emoji' | 'cliche' | 'noParagraphs' | 'noSignoff' | 'longSubject' | 'titleCase' | 'mixedTreatment' | 'tooLong' | 'tooShort' | 'openerVi' | 'salesPitch';
 
 /** Live checklist for the editor: each issue code maps to a hint in the UI. */
 export function checkDraft(subject: string, body: string, channel: Channel, lang: MsgLang): StyleIssue[] {
@@ -129,6 +132,7 @@ export function checkDraft(subject: string, body: string, channel: Channel, lang
     if (vos && tu) out.push('mixedTreatment');
   }
   if (FILLER_OPENERS.test(body.replace(/^(hola|hi|hello)[^\n]*\n+/i, '').trim())) out.push('openerVi');
+  if (SALES.test(body)) out.push('salesPitch');
   return out;
 }
 

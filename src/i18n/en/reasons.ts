@@ -6,6 +6,8 @@ export const reasons: Record<keyof typeof es, string> = {
   "gate.reason.local.unmatched": "Location not matched to your search area",
   "gate.reason.professional_hook.hook": "A specific professional fact with a cited source",
   "gate.reason.source_ids.source_ids": "All evidence/strategy source IDs exist in the real source catalog",
+  "gate.reason.complement.ok": "Their work matches a complementary discipline you chose",
+  "gate.reason.complement.no": "Their work does not match any complementary discipline you chose",
   "gate.reason.mutual.mutual": "Value for both sides is stated",
   "gate.reason.eligible.ok": "Evaluator marked eligible",
   "gate.reason.eligible.no": "Evaluator marked not eligible",

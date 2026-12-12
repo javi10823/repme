@@ -1,3 +1,4 @@
+import { complementOk, type AffinityPrefs } from './complement';
 import { cityEvidenceOk, identityOk, type EvLite } from './semantic-gates';
 import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
@@ -104,7 +105,7 @@ export type Scored = {
  * `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run).
  * `opts.observed`: contact points the server's page reader saw in the person's own/cited pages (provenance 'page'; see validateObserved).
  */
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined } = {}): Scored[] {
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined } = {}): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
@@ -112,13 +113,16 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     const dup = seen.has(key); seen.add(key);
     const gates = professionalGates(c, catalog, blockedKeys.has(key), area);
     const where = placeOf(c, area);
+    // Complementary candidates (docs/PLAN-COMPLEMENTARIOS.md): same verification as everyone, plus the person's own role/organization/claims must name a chosen discipline.
+    const isComp = !!opts.affinity && opts.affinity.mode !== 'same' && c.strategy.key === 'complementary_expertise';
+    if (isComp) { const okc = complementOk(opts.affinity!, [c.role, c.organization, ...c.evidence.filter(e => e.kind === 'professional_hook').map(e => e.claim)]); gates.push({ key: 'complement', passed: okc, reason: okc ? 'Their work matches a complementary discipline you chose' : 'Their work does not match a complementary discipline you chose', code: okc ? 'ok' : 'no' }); }
     gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run', code: dup ? 'dup' : 'unique' });
     const base = baseScore(c.dimensions);
     const thr: Gate[] = [
       { key: 'threshold_goal', passed: c.dimensions.goal.value >= RING_MIN[3], reason: `Topic fit with your goal ${c.dimensions.goal.value}${ringOf(c.dimensions.goal.value) ? ` (${RING_LABEL[ringOf(c.dimensions.goal.value)!]})` : ''}; min ${RING_MIN[3]}`, code: 'v', params: { v: c.dimensions.goal.value, min: RING_MIN[3], ring: ringOf(c.dimensions.goal.value) ?? 0 } },
       { key: 'threshold_base', passed: base >= MIN_BASE, reason: `Overall score ${base} (min ${MIN_BASE})`, code: 'v', params: { v: base, min: MIN_BASE } },
       { key: 'threshold_evidence', passed: c.dimensions.evidence.value >= 60, reason: `Evidence ${c.dimensions.evidence.value} (min 60)`, code: 'v', params: { v: c.dimensions.evidence.value, min: 60 } },
-      { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= 60, reason: `Mutual value ${c.dimensions.mutual.value} (min 60)`, code: 'v', params: { v: c.dimensions.mutual.value, min: 60 } },
+      { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= (isComp ? 70 : 60), reason: `Mutual value ${c.dimensions.mutual.value} (min ${isComp ? 70 : 60})`, code: 'v', params: { v: c.dimensions.mutual.value, min: isComp ? 70 : 60 } },
     ];
     const why: string[] = [];
     let channels = validChannels(c, catalog, why, { researchText: opts.researchText, observed: opts.observed?.(c) });

@@ -7,7 +7,7 @@ import { decisionReason } from '@/i18n/reasons';
 import type { TKey } from '@/i18n/dict';
 import type { GoogleStatus, OpportunityView, PipelineStatus, ProfileView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
-import { Avatar, Btn, Chip, Spinner } from './ui';
+import { Avatar, Btn, Chip, ComplementChip, Spinner } from './ui';
 import { firstName, placeLabel, ringLabel } from './util';
 import { ContactPanel } from './ContactPanel';
 import { RefreshContacts } from './RefreshContacts';
@@ -160,7 +160,7 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
           <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={56} />
           <div className="min-w-0 flex-1">
             <h2 ref={head} id={`pp-title-${o.id}`} tabIndex={-1} className="rounded text-[20px] font-bold leading-tight outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">{o.full_name}</h2>
-            <p className="mt-0.5 text-[14px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</p>
+            <p className="mt-0.5 text-[14px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ')}</p><ComplementChip o={o} />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {ring && <Chip tone={ring.ring === 1 ? 'mint' : ring.ring === 2 ? 'amber' : 'gray'}>{ring.text}</Chip>}
               {place && <Chip tone="gray">{place}</Chip>}
