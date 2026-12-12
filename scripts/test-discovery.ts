@@ -6,6 +6,7 @@ import { prefilter, runDiscovery, toSeeds } from '../src/lib/discovery';
 import { pickUrls } from '../src/lib/page-reader';
 import { orgsFromOverpass, extractTeam, looksLikePersonName } from '../src/lib/discovery/team';
 import { orgTeamSource } from '../src/lib/discovery/orgs';
+import { braveSource, braveQueries, sitesFromResults } from '../src/lib/discovery/brave';
 import { openAlexSource, searchTerms, isResearchGoal, leadsFromWorks } from '../src/lib/discovery/openalex';
 import { parseNews, selectItems, blocksAI, leadsFromNews, newsSource, outletsFor } from '../src/lib/discovery/news';
 import type { JsonFetcher } from '../src/lib/discovery/types';
@@ -121,6 +122,19 @@ await test('openalex source: institutions cached, degrades without network, skip
   const r2 = await openAlexSource().discover(qq, { json, budgetMs: 5000, maxRequests: 10, cache }); assert.equal(r2.requests, 1); // institutions from cache
   assert.equal((await openAlexSource().discover({ ...qq, topics: ['panaderia'] }, { json, budgetMs: 5000, maxRequests: 10 })).requests, 0);
   assert.equal((await openAlexSource().discover(qq, { json: async () => null, budgetMs: 5000, maxRequests: 10 })).error, 'openalex_unavailable');
+});
+await test('brave: Spanish queries, sites from results (no social/jobs hosts, one per host), people read by OUR reader, results not kept', async () => {
+  assert.equal(braveQueries('Rosario', ['ai', 'agent', 'automation'])[0], 'empresa inteligencia artificial agentes Rosario'); assert.deepEqual(braveQueries('Rosario', []), []);
+  const sites = sitesFromResults([{ url: 'https://acme.example/', title: 'Acme IA - Agencia de IA en Rosario' }, { url: 'https://acme.example/blog', title: 'dup' }, { url: 'https://www.linkedin.com/company/x', title: 'LI' }, { url: 'https://ar.indeed.com/x', title: 'jobs' }]);
+  assert.deepEqual(sites.map(s => s.host), ['acme.example']); assert.equal(sites[0].name, 'Acme IA');
+  const urls: string[] = [];
+  const json: JsonFetcher = async u => { urls.push(u); return { web: { results: [{ url: 'https://acme.example/', title: 'Acme IA - x' }] } }; };
+  const pages: Record<string, string> = { 'https://acme.example/': '<a href="/equipo">Equipo</a>', 'https://acme.example/equipo': '<h3>Carla Ruiz</h3><p>Directora de ingeniería</p>' };
+  const page = async (u: string) => (pages[u] ? { ok: true as const, html: pages[u], url: u } : { ok: false as const });
+  const r = await braveSource(page).discover({ ...q, center: { lat: 1, lon: 1, country: 'AR' }, topics: ['ai'], excludeNames: new Set(), excludeKeys: new Set() }, { json, budgetMs: 8000, maxRequests: 20 });
+  assert.equal(urls.length, 2); assert.ok(urls[0].includes('country=AR') && urls[0].includes('search_lang=es'));
+  assert.equal(r.leads.length, 1); assert.equal(r.leads[0].source, 'brave'); assert.equal(r.leads[0].evidence[0].url, 'https://acme.example/equipo');
+  assert.equal((await braveSource(page).discover({ ...q, topics: ['ai'], excludeNames: new Set(), excludeKeys: new Set() }, { json: async () => null, budgetMs: 8000, maxRequests: 20 })).error, 'brave_unavailable');
 });
 await test('cityIs: exact city only', () => {
   for (const ok of ['Rosario', 'Rosario, Santa Fe', 'Rosario, Argentina', 'rosario - Argentina', 'Rosario, Santa Fe, Argentina']) assert.ok(cityIs(ok, 'Rosario'), ok);

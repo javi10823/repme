@@ -14,6 +14,26 @@ const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const TEAM_HINT = /equipo|team|nosotros|about|quienes|staff|people|personas/i;
 const topicOk = (text: string, topics: string[]) => !topics.length || topics.some(t => text.toLowerCase().includes(t.toLowerCase()));
 
+/** Reads an organization's home + one team page and turns the people it names into leads (shared by OpenStreetMap organizations and web-search results). */
+export async function readOrgSite(page: PageFn, org: Org, q: { city: string; topics: string[]; now: number }, signal: AbortSignal | undefined, left: () => number, source = 'overpass', why = 'La organización figura en OpenStreetMap en la zona de'): Promise<{ leads: Lead[]; requests: number; truncated: boolean }> {
+  const leads: Lead[] = []; let requests = 1; let truncated = false;
+  const home = await page(org.website, signal); if (!home.ok) return { leads, requests, truncated };
+  const pages: { url: string; html: string }[] = [{ url: home.url, html: home.html }];
+  for (const link of contactLinks(home.html, home.url, 3).filter(l => TEAM_HINT.test(l)).slice(0, 1)) {
+    if (left() < 1000) { truncated = true; break; }
+    requests++; const p = await page(link, signal); if (p.ok) pages.push({ url: p.url, html: p.html });
+  }
+  for (const pg of pages) for (const person of extractTeam(pg.html)) {
+    const key = `${org.host}/${person.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-')}`;
+    const ctx = `${org.name} ${person.role ?? ''}`;
+    if (leads.some(l => l.key === key)) continue;
+    leads.push({ source, key, name: person.name, org: org.name, bio: person.role, place: q.city, homepage: org.website,
+      evidence: [{ url: pg.url, title: `Página de ${org.name}`, claim: `Figura en el sitio de ${org.name}${person.role ? ` como "${person.role}"` : ''}. ${why} ${q.city}.`, date: iso(q.now), kind: 'identity' }],
+      score: 2 + (topicOk(ctx, q.topics) ? 3 : 0) + (person.role && /founder|fundador|director|ceo|cto|head|lead|l[ií]der/i.test(person.role) ? 1 : 0) });
+  }
+  return { leads, requests, truncated };
+}
+
 export const orgTeamSource = (page: PageFn): DiscoverySource => ({
   id: 'overpass',
   async discover(q, io) {
@@ -38,22 +58,8 @@ export const orgTeamSource = (page: PageFn): DiscoverySource => ({
     const leads: Lead[] = [];
     await Promise.all(pick.map(async org => {
       if (left() < 1500 || io.signal?.aborted) { truncated = true; return; }
-      requests++;
-      const home = await page(org.website, io.signal); if (!home.ok) return;
-      const pages: { url: string; html: string }[] = [{ url: home.url, html: home.html }];
-      for (const link of contactLinks(home.html, home.url, 3).filter(l => TEAM_HINT.test(l)).slice(0, 1)) {
-        if (left() < 1000) { truncated = true; break; }
-        requests++; const p = await page(link, io.signal); if (p.ok) pages.push({ url: p.url, html: p.html });
-      }
-      for (const pg of pages) for (const person of extractTeam(pg.html)) {
-        const key = `${org.host}/${person.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-')}`;
-        const ctx = `${org.name} ${person.role ?? ''}`;
-        leads.push({ source: 'overpass', key, name: person.name, org: org.name, bio: person.role, place: q.city, homepage: org.website,
-          evidence: [
-            { url: pg.url, title: `Página de ${org.name}`, claim: `Figura en el sitio de ${org.name}${person.role ? ` como "${person.role}"` : ''}. La organización figura en OpenStreetMap en la zona de ${q.city}.`, date: iso(q.now), kind: 'identity' },
-          ],
-          score: 2 + (topicOk(ctx, q.topics) ? 3 : 0) + (person.role && /founder|fundador|director|ceo|cto|head|lead|l[ií]der/i.test(person.role) ? 1 : 0) });
-      }
+      const r = await readOrgSite(page, org, q, io.signal, left);
+      requests += r.requests; truncated = truncated || r.truncated; leads.push(...r.leads);
     }));
     return { leads, requests, truncated, error: null };
   },
