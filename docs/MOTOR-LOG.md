@@ -422,3 +422,6 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-12 · Regla de LinkedIn ajustada (decisión del dueño)
 - `CLAUDE.md`: LinkedIn y todas las redes sociales siguen prohibidos como fuente de descubrimiento, login, scraping y canal de contacto; se permite solo leer fragmentos públicos vía Google para confirmar identidad y cargo de una persona ya encontrada por otra vía.
+
+## 2026-12-13 · Fuentes, segmento "fundador solo" y grupo exploratorio
+- `docs/PLAN-LEADS-FUENTES-Y-SEGMENTOS.md`: qué se puede leer, directorios por país, segmento "fundador solo no técnico" (no se construye; prueba manual de 3 en tanda 2), grupo "exploratorio" (≤ 1 de cada 3 envíos) y candidatas de Premios Tech.La, LEGADO 2026 y DevFactory (sin verificar).
