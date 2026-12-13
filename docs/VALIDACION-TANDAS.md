@@ -60,3 +60,14 @@ Se consultó `people_match` por email exacto (6 consultas, hasta 6 créditos; cu
 | 5 | Muu | MF | alta | CEO |
 | 6 | Subastas Electrónicas | MA | alta | Owner (también socio de un estudio jurídico) |
 Conclusión: identidad y cargo confirmados en 5 de 6; ChytaPay queda sin confirmar. Para cumplir la regla del dueño (`email_status=verified`) en la tanda 2 hay que obtener ese campo (p. ej. búsqueda de personas o validación de Apollo) antes de enviar.
+
+## Tanda 2: propuesta (2026-12-13, sin enviar, a la espera del OK del dueño)
+Investigación de Opus en solo lectura sobre web pública; cruce con "Control de envíos" y Gmail: ninguna candidata estaba contactada. Premios Tech.La confirmados por iProUP y Ecosistema Startup (01/12/2026).
+| # | Empresa | Grupo | Decisor (iniciales) | Email | Estado |
+|---|---|---|---|---|---|
+| 1 | DevFactory (Mendoza, 5 personas) | caliente (ronda seed en preparación, 20/04/2026; vigencia a revisar) | MA, CEO | solo `contact@` genérico en la ficha de Cancillería | falta email propio |
+| 2 | Alloc | caliente (premio Tech.La 26/11/2026) | no verificado | solo `alloc@` | falta decisor y email propio |
+| 3 | P4D | caliente (premio Tech.La) | no verificado | solo `hola@` | riesgo de competencia y tamaño |
+| 4 | cer0.ai | caliente (premio) | no verificado | ninguno (solo WhatsApp) | sin canal de email |
+| 5 | Empujón | caliente (premio) | ML (por el BID; no confirmado que sea la misma empresa) | ninguno | sin sitio |
+Descartadas: CORE Desarrollos y Launchkit (sin sitio ni contacto verificable), Berry (encaje débil, ya levantó 2 M USD), Nat4BIO y Sylvarum (sin software). Lección: las notas de premios casi nunca traen decisor ni email; se necesita Apollo o una fuente propia por empresa, y los emails genéricos (`info@`, `hola@`) ya dieron `do_not_mail` en ZeroBounce en la tanda 1.
