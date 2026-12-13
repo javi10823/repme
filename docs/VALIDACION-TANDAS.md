@@ -81,3 +81,9 @@ Descartadas: CORE Desarrollos y Launchkit (sin sitio ni contacto verificable), B
 | cer0.ai | sin personas en Apollo | — | — | sin candidato |
 Nota: las fuentes (premios, notas) eran ejemplos del dueño, no la lista final; el descubrimiento debe hacerlo el motor.
 Observación: ambas casillas son de dominios catch-all donde `verified` no garantiza que el buzón exista; es el mismo cuello de botella documentado en Norteamérica (19 de 26 catch-all).
+
+### Tanda 2: descubrimiento por filtros en Apollo (2026-12-13, búsqueda gratuita, 0 créditos)
+Filtros: persona en Rosario / Córdoba / Buenos Aires; empresa de 1–10 u 11–50 personas; cargo fundador, cofundador, CEO o CTO; palabras clave de IA, SaaS, desarrollo de software, logística, fintech; email `verified`; no guardado antes en la cuenta. Resultados totales: Rosario 52, Córdoba 132, Buenos Aires 769 (se leyeron las primeras 25 de cada una).
+Ya contactadas (excluidas por la hoja): Juri IA, Sensify, Pollux, Clash Beneficios, Noclon, qombo.
+Preselección sin contactar, por nombre y rubro (falta verificar señal fechada, tamaño real y dominio; el email catch-all se conoce solo al gastar el crédito): Rosario: Neuronic, HEDGIT, IoT Cloud, NEOWYZE, EmpleoTecnia, Digital Space Argentina, Finwaise, NEXFY, PSIWARE, OXY46, Solvant, TEPY. Córdoba: SumTech Labs, Xcapit, GHITS, Pyplan, Rocbird, Invera, trama., REXIA, Devtal.co, Dux Software, SmartDof, Kinetic Software, Biarlabs, IA Box, Dr Call, Cuos. Buenos Aires: Edvai, GOIAR, PlusZero, Commet, SURUS Labs, Foxford AI, AnalitysIQ, Fidu Labs, TITANPush, NotChatbot, Zentor, Nautt Finance, Baloon Technology, DataPulso.
+Siguiente: investigar señal pública fechada de las más afines, quedarse con 8–10, enriquecer en Apollo solo esas (1 crédito cada una), descartar catch-all, redactar y presentar para aprobación.
