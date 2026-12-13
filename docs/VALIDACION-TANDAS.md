@@ -91,3 +91,13 @@ Siguiente: investigar señal pública fechada de las más afines, quedarse con 8
 ### Tanda 2: investigación de señal sobre la preselección de Apollo (2026-12-13, Opus, solo web pública)
 De ~50 nombres, solo 2 con señal fechada ≤ 90 días: Rexia (Córdoba; programa Semilla 2026 de ProCórdoba y pilotos en clínicas, nota del 03/12/2026) y Rocbird (Córdoba; sponsor y charla en la Córdoba Tech Week, 12–13/11/2026). Exploratorio (buen encaje, señal vieja o sin fecha): SURUS Labs (paper de evaluación de agentes, 04/08/2026), Commet (lanzamiento 22/01/2026, país sin confirmar), NotChatbot, PlusZero, HEDGIT. Descartadas por tamaño o rubro: Fidu, PSIWARE, GOIAR, entre otras; más de la mitad sin ningún resultado público.
 Aprendizaje para el motor: el buscador web casi no indexa startups tan chicas; Apollo da el universo pero no la señal. La señal fechada sale mejor de notas de programas, premios y prensa local, y de las fichas oficiales. Hay que medir esa tasa (aquí, 2 de 50 = 4 %) antes de decidir cuántas empresas investigar por tanda.
+
+### Tanda 2: enriquecimiento en Apollo y ZeroBounce (2026-12-13, 5 créditos de Apollo; quedan ~2646)
+| Empresa | Decisor | Equipo (Apollo) | Email en Apollo | Catch-all | ZeroBounce | Resultado |
+|---|---|---|---|---|---|---|
+| Rexia (Córdoba) | AC, CEO y cofundador | ~10 | verified | no | valid | pasa (caliente: nota del 03/12/2026) |
+| Rocbird (Córdoba) | BM, CEO y cofundador | ~42 | verified | no | valid | pasa (caliente: Córdoba Tech Week, 12–13/11/2026) |
+| SURUS Labs (Buenos Aires) | FF, cofundador y CEO | ~3 | verified | no | valid | pasa (exploratorio: sin señal ≤90 días) |
+| Commet | GI, cofundador y CEO | ~3 | verified | **sí** | no se consultó | bloqueada por la regla de catch-all; Apollo la ubica en San Francisco |
+| NotChatbot | MR, fundador y CEO | ~14 | verified | **sí** | no se consultó | bloqueada por la regla de catch-all |
+Ninguna figura en 'Control de envíos'. La tanda 2 queda en 3 mensajes (2 calientes y 1 exploratorio), pendientes de aprobación del dueño.
