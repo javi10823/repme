@@ -71,3 +71,13 @@ Investigación de Opus en solo lectura sobre web pública; cruce con "Control de
 | 4 | cer0.ai | caliente (premio) | no verificado | ninguno (solo WhatsApp) | sin canal de email |
 | 5 | Empujón | caliente (premio) | ML (por el BID; no confirmado que sea la misma empresa) | ninguno | sin sitio |
 Descartadas: CORE Desarrollos y Launchkit (sin sitio ni contacto verificable), Berry (encaje débil, ya levantó 2 M USD), Nat4BIO y Sylvarum (sin software). Lección: las notas de premios casi nunca traen decisor ni email; se necesita Apollo o una fuente propia por empresa, y los emails genéricos (`info@`, `hola@`) ya dieron `do_not_mail` en ZeroBounce en la tanda 1.
+
+### Tanda 2: resultado de Apollo (2026-12-13; 2 créditos gastados, ~2651 restantes)
+| Empresa | Persona | `email_status` | Dominio catch-all | Decisión |
+|---|---|---|---|---|
+| DevFactory (4 personas según Apollo) | MA, fundador y CEO | verified | **sí** (Apollo: "allow") | **bloqueado por la regla del dueño** (se rechaza catch-all positivo) |
+| Alloc (6 personas) | LD, fundadora | verified | **sí** (Apollo: "allow") | **bloqueado por la misma regla** |
+| P4D | sin decisor en Apollo | — | — | sin candidato |
+| cer0.ai | sin personas en Apollo | — | — | sin candidato |
+Nota: las fuentes (premios, notas) eran ejemplos del dueño, no la lista final; el descubrimiento debe hacerlo el motor.
+Observación: ambas casillas son de dominios catch-all donde `verified` no garantiza que el buzón exista; es el mismo cuello de botella documentado en Norteamérica (19 de 26 catch-all).
