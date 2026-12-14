@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sendQuotaFrom, normLimit, sendCeiling, effectiveLimit, HARD_MAX } from '../src/lib/send-quota';
+import { isFirstContactEvent, sendQuotaFrom, normLimit, sendCeiling, effectiveLimit, HARD_MAX } from '../src/lib/send-quota';
 const now = Date.parse('2026-12-12T15:00:00Z'); const ago = (h: number) => new Date(now - h * 3600_000).toISOString();
 assert.deepEqual(sendQuotaFrom([], 10, now), { used: 0, limit: 10, left: 10, next_free_at: null });
 assert.deepEqual(sendQuotaFrom([ago(1), ago(2)], 10, now), { used: 2, limit: 10, left: 8, next_free_at: null });
@@ -31,4 +31,7 @@ assert.deepEqual(sendCeiling(5, h(), now), { ceiling: 5, reason: 'admin_low' });
 assert.equal(sendCeiling(0, h(), now).ceiling, 10);                                               // junk admin value → basic
 // the user's own choice: 10 means "the most allowed"; a lower choice is respected
 assert.equal(effectiveLimit(10, 20), 20); assert.equal(effectiveLimit(4, 20), 4); assert.equal(effectiveLimit(10, 5), 5); assert.equal(effectiveLimit(8, 5), 5); assert.equal(effectiveLimit(null, 10), 10);
+assert.equal(isFirstContactEvent({ kind: 'sent', payload: { state: 'sent', to: 'a@b.c' } }), true);
+assert.equal(isFirstContactEvent({ kind: 'sent', payload: { state: 'sent', reply: true } }), false);   // a reply from Seguimientos does not use the daily allowance
+assert.equal(isFirstContactEvent({ kind: 'sent' }), true); assert.equal(isFirstContactEvent({ kind: 'bounced', payload: {} }), true);
 console.log('test-send-quota ok');

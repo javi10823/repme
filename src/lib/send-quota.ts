@@ -3,6 +3,8 @@
  *  according to the health of the account (docs/MOTOR-LOG.md, 2026-12-12). Sending always stays one by one from the user's own mailbox. */
 export type SendQuota = { used: number; limit: number; left: number; next_free_at: string | null; ceiling?: number; ceiling_reason?: CeilingReason };
 export type CeilingReason = 'base' | 'ramp' | 'admin_low' | 'frozen' | 'bounces';
+/** Replies sent from Seguimientos (payload.reply) are 'sent' events too, but they are NOT first contacts: they neither use nor count in the daily allowance or the bounce rate. */
+export const isFirstContactEvent = (e: { kind: string; payload?: unknown }): boolean => !(e.kind === 'sent' && (e.payload as { reply?: unknown } | null | undefined)?.reply === true);
 export const BASE_LIMIT = 10;
 export const HARD_MAX = 25;
 export const RAMP_STEP = 5;

@@ -10,7 +10,6 @@ import { AI } from './ai';
 import { callAI } from './usage';
 import { followupDraftQuota, guardSpend } from './access';
 import { getOrCreateProfile } from './profile';
-import { sendQuotaOf } from './send-quota.server';
 import { isRemoteRow, schedulingForRow } from './draft';
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
@@ -197,7 +196,7 @@ export async function draftReply(user: User, oppId: string): Promise<void> {
     }, { parse: true, signal: AbortSignal.timeout(25_000) });
     const d = r.output_parsed as z.infer<typeof ReplySchema> | null;
     if (!d || r.status === 'incomplete') throw new ApiError(502, 'DRAFT_FAILED', 'Could not write the reply. Try again.');
-    const body = assembleReply({ name: o.full_name, paragraphs: d.paragraphs, classification: d.classification, wantsMeeting: d.wants_meeting, link, altLink: isRemoteRow(profile, o) ? null : schedulingUrlOf(profile), lang, signature: signatureFor(profile as never) });
+    const body = assembleReply({ name: o.full_name, paragraphs: d.paragraphs, classification: d.classification, wantsMeeting: d.wants_meeting, link, altLink: isRemoteRow(profile, o) ? null : schedulingUrlOf(profile), whatsapp: profile.whatsapp_number, lang, signature: signatureFor(profile as never) });
     if (!body && d.classification !== 'out_of_office') throw new ApiError(502, 'DRAFT_FAILED', 'Could not write the reply. Try again.');
     const { error } = await db.from('repme_followups').update({ classification: d.classification, wants_meeting: d.wants_meeting, reply_subject: body ? replySubject(f.subject || o.subject) : null, reply_body: body, draft_version: (f.draft_version ?? 0) + 1, auto_reply: d.classification === 'out_of_office' ? true : f.auto_reply }).eq('id', f.id).eq('user_id', user.id);
     if (error) throw new ApiError(503, 'DB_ERROR', 'Could not save the draft');
@@ -234,7 +233,7 @@ export async function sendReply(user: User, oppId: string, expectedVersion: numb
   const body = String(f.reply_body ?? '').trim(); const subject = String(f.reply_subject ?? '').trim(); const to = String(f.from_email ?? '').trim();
   const hdrs = replyHeaders({ messageIdHeader: f.message_id_header, references: f.references_header });
   if (!body || !subject || PLACEHOLDER.test(body) || PLACEHOLDER.test(subject) || !EMAIL.test(to) || !hdrs || !f.thread_id) throw new ApiError(409, 'REPLY_NOT_SENDABLE', 'This reply cannot be sent');
-  if ((await sendQuotaOf(db, user.id)).left <= 0) throw new ApiError(429, 'DAILY_LIMIT', 'Daily sending limit reached');
+  // Replies to people who already answered have NO daily limit (the limit is for new first contacts); they are not counted in it either (see sendHealthOf).
   const { data: prof } = await db.from('repme_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
   const { token, email: from } = await accessTokenFor(user.id);
   if (to.toLowerCase() === from.toLowerCase()) throw new ApiError(409, 'REPLY_NOT_SENDABLE', 'This reply cannot be sent');

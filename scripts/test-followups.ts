@@ -107,6 +107,12 @@ const wrapped: GmailMessage = { id: 'w1', internalDate: String(now), snippet: 'x
 assert.equal(extractMessage(wrapped, me).snippet, 'En la semana por la tarde está bien pero coordinamos el lunes por wp Slds !');
 assert.equal(extractMessage({ ...wrapped, payload: { ...wrapped.payload!, body: { data: enc('Ok. On Mon, Dec 14, 2026 at 9:32 AM Javier <me@devlabs.dev> wrote:\n> hi') } } }, me).snippet, 'Ok.');
 assert.match(replyText({ id: 'k', payload: { mimeType: 'text/plain', body: { data: enc('El mensaje que me escribió ayer lo vi, gracias') } } }), /escribió ayer/);   // legit text is not cut
+const withWa = assembleReply({ name: 'Juan', paragraphs: ['Genial.'], classification: 'proposes_times', wantsMeeting: true, link: 'https://c.example/coffee', altLink: 'https://c.example/video', whatsapp: '+54 9 341 000-0000', lang: 'es', signature: sig })!;
+assert.match(withWa, /videollamada[^\n]*\n\nPor las dudas, mi WhatsApp es \+54 9 341 000-0000\n\nSaludos,/);   // after the links, before the sign-off
+assert.match(assembleReply({ name: 'Sam', paragraphs: ['Great.'], classification: 'interested', wantsMeeting: false, link: null, whatsapp: '+1 555 123 4567', lang: 'en', signature: sig })!, /Just in case, my WhatsApp is \+1 555 123 4567/);
+assert.ok(!assembleReply({ name: 'Juan', paragraphs: ['Gracias.'], classification: 'declines', wantsMeeting: false, link: null, whatsapp: '+5491100000000', lang: 'es', signature: sig })!.includes('WhatsApp'));
+assert.ok(!assembleReply({ name: 'Juan', paragraphs: ['Genial.'], classification: 'interested', wantsMeeting: false, link: null, whatsapp: null, lang: 'es', signature: sig })!.includes('WhatsApp'));
+assert.ok(!assembleReply({ name: 'Juan', paragraphs: ['Genial.'], classification: 'interested', wantsMeeting: false, link: null, whatsapp: 'x"><script>', lang: 'es', signature: sig })!.includes('WhatsApp'));
 assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Gracias.'], classification: 'declines', wantsMeeting: true, link: 'https://calendly.com/x', lang: 'es', signature: sig })!.includes('calendly'));   // rejection: no link, no insistence
 assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Gracias.'], classification: 'asks_info', wantsMeeting: false, link: 'https://calendly.com/x', lang: 'es', signature: sig })!.includes('calendly'));
 assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Great.'], classification: 'interested', wantsMeeting: true, link: null, lang: 'en', signature: sig })!.includes('http'));
