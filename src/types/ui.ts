@@ -159,15 +159,16 @@ export type InviteView = { code: string; note: string | null; uses: number; max_
 export type PipelineStatus = 'contacted' | 'replied' | 'meeting_confirmed' | 'closed';
 
 /** Seguimientos: people RepMe emailed where something is missing (src/lib/followups.server.ts). */
-export type FollowState = 'needs_reply' | 'bounced' | 'follow_up' | 'close' | 'waiting';
+export type FollowState = 'needs_reply' | 'meeting' | 'bounced' | 'follow_up' | 'close' | 'waiting';
 export type FollowupRowView = {
   opportunity_id: string; full_name: string; role: string | null; organization: string | null; status: string; state: FollowState;
   sent_at: string | null; days_since: number | null; sent_to: string | null; subject: string | null;
   followup_id: string | null; received_at: string | null; from_name: string | null; snippet: string | null; auto_reply: boolean;
   classification: 'interested' | 'asks_info' | 'proposes_times' | 'declines' | 'out_of_office' | 'other' | null; wants_meeting: boolean | null;
   draft: { subject: string; body: string; version: number } | null; meeting_link: string | null; alt_link: string | null; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
+  photo_url: string | null; gmail_url: string | null; answered_at: string | null;
 };
-export type FollowupsView = { rows: FollowupRowView[]; migration_pending: boolean; gmail: { connected: boolean; can_read: boolean; needs_reconnect: boolean } };
+export type FollowupsView = { rows: FollowupRowView[]; migration_pending: boolean; last_checked_at: string | null; gmail: { connected: boolean; can_read: boolean; needs_reconnect: boolean } };
 export type FollowupAction =
   | { action: 'review' } | { action: 'draft'; opportunity_id: string } | { action: 'edit'; opportunity_id: string; subject: string; body: string }
-  | { action: 'send'; opportunity_id: string; expected_version: number } | { action: 'dismiss'; opportunity_id: string; close?: boolean };
+  | { action: 'send'; opportunity_id: string; expected_version: number } | { action: 'dismiss'; opportunity_id: string; close?: boolean; answered_elsewhere?: boolean } | { action: 'confirm_meeting'; opportunity_id: string };

@@ -1,6 +1,6 @@
 // Run: npx tsx scripts/test-followups.ts   (offline: no Gmail, no OpenAI, no Supabase)
 import assert from 'node:assert/strict';
-import { assembleReply, cleanParagraph, daysSince, detectLang, extractMessage, followStateOf, judgeThread, parseAddress, pickMeetingLink, replyHeaders, replySubject, replyText, statusAfterReply, type GmailMessage } from '../src/lib/followups';
+import { ageOf, gmailThreadUrl, groupFollowups, shouldAutoReview, assembleReply, cleanParagraph, daysSince, detectLang, extractMessage, followStateOf, judgeThread, parseAddress, pickMeetingLink, replyHeaders, replySubject, replyText, statusAfterReply, type GmailMessage } from '../src/lib/followups';
 import { buildRaw } from '../src/lib/google';
 import { schedulingForRow } from '../src/lib/draft';
 import { followupDraftQuotaFor, LIMITS } from '../src/lib/access';
@@ -25,6 +25,28 @@ assert.equal(st({ status: 'candidate', sentAt: null, followup: null }), 'none');
 assert.equal(st({ status: 'closed', sentAt: ago(20), followup: null }), 'none');
 assert.equal(st({ status: 'do_not_contact', sentAt: ago(20), followup: null }), 'none');
 assert.equal(st({ status: 'meeting_confirmed', sentAt: ago(20), followup: null }), 'none');
+
+// ---- pantalla de bandeja: reunión por cerrar, secciones, antigüedad, revisión, link a Gmail
+assert.equal(st({ status: 'meeting_proposed', sentAt: ago(5), followup: { kind: 'reply', answeredAt: ago(2), dismissedAt: null } }), 'meeting'); // contestada con agenda: queda por cerrar
+assert.equal(st({ status: 'meeting_proposed', sentAt: ago(30), followup: null }), 'meeting'); // nunca desaparece sola, ni pasados los 14 días
+assert.equal(st({ status: 'meeting_proposed', sentAt: ago(5), followup: { kind: 'reply', answeredAt: null, dismissedAt: null } }), 'needs_reply'); // la persona volvió a escribir
+assert.equal(st({ status: 'meeting_proposed', sentAt: null, followup: null }), 'none');
+assert.equal(st({ status: 'replied', sentAt: ago(3), followup: { kind: 'reply', answeredAt: ago(0), dismissedAt: null } }), 'answered'); // "ya respondí por fuera"
+{
+  const g = groupFollowups([
+    { state: 'waiting' as const, sent_at: ago(2) }, { state: 'needs_reply' as const, received_at: ago(1), sent_at: ago(5) }, { state: 'needs_reply' as const, received_at: ago(3), sent_at: ago(6) },
+    { state: 'meeting' as const, sent_at: ago(4) }, { state: 'follow_up' as const, sent_at: ago(8) },
+  ]);
+  assert.deepEqual(g.map(x => x.state), ['needs_reply', 'meeting', 'follow_up', 'waiting']); // por urgencia, sin secciones vacías
+  assert.equal(g[0].rows[0].received_at, ago(3)); // el que lleva más tiempo sin contestar, primero
+}
+assert.deepEqual(ageOf(ago(0.01), now), { unit: 'min', n: 14 }); assert.deepEqual(ageOf(new Date(now - 5 * 3600_000).toISOString(), now), { unit: 'h', n: 5 });
+assert.deepEqual(ageOf(ago(3), now), { unit: 'd', n: 3 }); assert.equal(ageOf(null, now), null); assert.equal(ageOf('basura', now), null);
+assert.equal(shouldAutoReview(null, now), true); assert.equal(shouldAutoReview('basura', now), true);
+assert.equal(shouldAutoReview(new Date(now - 9 * 60_000).toISOString(), now), false); assert.equal(shouldAutoReview(new Date(now - 10 * 60_000).toISOString(), now), false); assert.equal(shouldAutoReview(new Date(now - 10 * 60_000 - 1).toISOString(), now), true);
+assert.equal(gmailThreadUrl('18c2f3a4b5d6e7f8'), 'https://mail.google.com/mail/#all/18c2f3a4b5d6e7f8');
+assert.equal(gmailThreadUrl('18c2f3a4b5d6e7f8', 'yo@devlabs.dev'), 'https://mail.google.com/mail/?authuser=yo%40devlabs.dev#all/18c2f3a4b5d6e7f8');
+assert.equal(gmailThreadUrl(''), null); assert.equal(gmailThreadUrl(null), null); assert.equal(gmailThreadUrl('../../evil"><x'), null); assert.equal(gmailThreadUrl('18c2f3a4b5d6e7f8', 'no es un mail'), 'https://mail.google.com/mail/#all/18c2f3a4b5d6e7f8');
 assert.equal(daysSince(ago(9), now), 9); assert.equal(daysSince(null, now), null);
 
 // ---- meeting link: in person -> in-person link; video call -> remote link; never the other one

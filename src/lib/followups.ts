@@ -5,8 +5,9 @@ export const CLOSE_FROM_DAY = 14;      // desde acá se sugiere cerrar
 const DAY = 86400_000;
 export const SNIPPET_MAX = 280;
 
-export type FollowState = 'needs_reply' | 'bounced' | 'follow_up' | 'close' | 'waiting' | 'answered' | 'none';
-export const STATE_ORDER: FollowState[] = ['needs_reply', 'bounced', 'follow_up', 'close', 'waiting'];
+export type FollowState = 'needs_reply' | 'meeting' | 'bounced' | 'follow_up' | 'close' | 'waiting' | 'answered' | 'none';
+/** Orden de las secciones de la pantalla: lo que pide acción primero, lo que solo espera al final. */
+export const STATE_ORDER: FollowState[] = ['needs_reply', 'meeting', 'bounced', 'follow_up', 'close', 'waiting'];
 
 export type FollowInput = {
   status: string;                       // estado de la oportunidad
@@ -21,6 +22,8 @@ export function followStateOf(i: FollowInput, now = Date.now()): FollowState {
   if (!i.sentAt) return 'none';
   if (['closed', 'do_not_contact', 'meeting_confirmed', 'candidate', 'approved'].includes(i.status)) return 'none';
   const f = i.followup;
+  // Ya se contestó y se propuso una reunión (o la contestó por fuera): queda "Reunión por cerrar" hasta confirmarla o cerrarla. Nunca desaparece sola.
+  if (i.status === 'meeting_proposed' && !(f && !f.dismissedAt && !f.answeredAt && !f.autoReply)) return 'meeting';
   if (f && !f.dismissedAt) {
     if (f.autoReply) return 'waiting';                // fuera de oficina: no cuenta como respuesta humana
     return f.answeredAt ? 'answered' : 'needs_reply';
@@ -30,6 +33,32 @@ export function followStateOf(i: FollowInput, now = Date.now()): FollowState {
   if (days >= CLOSE_FROM_DAY) return 'close';
   if (days >= FOLLOW_UP_FROM_DAY) return 'follow_up';
   return 'waiting';
+}
+/** Antigüedad legible: minutos (<1 h), horas (<48 h) o días. */
+export function ageOf(iso: string | null | undefined, now = Date.now()): { unit: 'min' | 'h' | 'd'; n: number } | null {
+  const t = iso ? Date.parse(iso) : NaN; if (!Number.isFinite(t)) return null;
+  const ms = Math.max(0, now - t);
+  if (ms < 3600_000) return { unit: 'min', n: Math.max(1, Math.floor(ms / 60_000)) };
+  if (ms < 48 * 3600_000) return { unit: 'h', n: Math.floor(ms / 3600_000) };
+  return { unit: 'd', n: Math.floor(ms / DAY) };
+}
+/** Secciones de la pantalla, en orden de urgencia: lo que lleva más tiempo sin respuesta va primero dentro de cada sección. */
+export function groupFollowups<T extends { state: FollowState; received_at?: string | null; sent_at?: string | null }>(rows: T[]): { state: FollowState; rows: T[] }[] {
+  const at = (r: T) => Date.parse((r.state === 'needs_reply' ? r.received_at : r.sent_at) ?? r.sent_at ?? r.received_at ?? '') || 0;
+  return STATE_ORDER.map(state => ({ state, rows: rows.filter(r => r.state === state).sort((a, b) => at(a) - at(b)) })).filter(g => g.rows.length);
+}
+/** Revisar Gmail al abrir la pantalla solo si la última revisión tiene más de `minutes` minutos (o nunca se hizo). */
+export const REVIEW_EVERY_MIN = 10;
+export function shouldAutoReview(lastCheckedAt: string | null | undefined, now = Date.now(), minutes = REVIEW_EVERY_MIN): boolean {
+  const t = lastCheckedAt ? Date.parse(lastCheckedAt) : NaN;
+  return !Number.isFinite(t) || now - t > minutes * 60_000;
+}
+/** Link para abrir el hilo en Gmail (con la cuenta correcta si se conoce). null si el id no parece un id de hilo de Gmail. */
+export function gmailThreadUrl(threadId: unknown, accountEmail?: string | null): string | null {
+  const id = String(threadId ?? '').trim();
+  if (!/^[0-9a-f]{8,32}$/i.test(id)) return null;
+  const acc = /^[^\s@<>"]+@[^\s@<>"]+$/.test(String(accountEmail ?? '')) ? `?authuser=${encodeURIComponent(String(accountEmail))}` : '';
+  return `https://mail.google.com/mail/${acc}#all/${id}`;
 }
 export const daysSince = (iso: string | null, now = Date.now()) => (iso ? Math.max(0, Math.floor((now - Date.parse(iso)) / DAY)) : null);
 

@@ -1,14 +1,16 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MailCheck, RefreshCw, Send, Sparkles, TriangleAlert } from 'lucide-react';
+import { ExternalLink, MailCheck, RefreshCw, Send, Sparkles, TriangleAlert } from 'lucide-react';
 import { useT } from '@/i18n';
 import type { TKey } from '@/i18n/dict';
 import { errText } from '@/i18n/errors';
 import type { RepmeApi } from '@/services/repme-api';
 import type { FollowupRowView, FollowupsView, FollowState } from '@/types/ui';
-import { Btn, Card, Chip, Spinner } from './ui';
+import { ageOf, groupFollowups, shouldAutoReview } from '@/lib/followups';
+import { Avatar, Btn, Card, Chip, Spinner } from './ui';
 
-const TONE: Record<FollowState, 'amber' | 'red' | 'mint' | 'gray'> = { needs_reply: 'mint', bounced: 'red', follow_up: 'amber', close: 'amber', waiting: 'gray' };
+const TONE: Record<FollowState, 'amber' | 'red' | 'mint' | 'gray'> = { needs_reply: 'amber', meeting: 'mint', bounced: 'red', follow_up: 'gray', close: 'amber', waiting: 'gray' };
+const ageText = (t: ReturnType<typeof useT>, iso: string | null | undefined, key: 'fu.ago' | 'fu.replied') => { const a = ageOf(iso); return a ? t(key, { n: a.n, u: t(`fu.unit.${a.unit}` as TKey) }) : ''; };
 
 /** "Seguimientos": people RepMe emailed where something is missing. The agent reads only the threads RepMe sent; every send needs the owner's click. */
 export function Followups({ api }: { api: RepmeApi }) {
@@ -18,6 +20,7 @@ export function Followups({ api }: { api: RepmeApi }) {
   const [info, setInfo] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const alive = useRef(true);
+  const top = useRef<HTMLHeadingElement>(null);
 
   const load = useCallback(async () => {
     const r = await api.getFollowups();
@@ -30,7 +33,7 @@ export function Followups({ api }: { api: RepmeApi }) {
     setReviewing(true); setInfo(null); setErr(null);
     const r = await api.followupAction({ action: 'review' });
     if (!alive.current) return;
-    if (r.ok) { const d = r.data as { checked: number; replies: number; bounces: number; errors: number }; setInfo(t('fu.reviewed', { n: d.checked, r: d.replies, b: d.bounces }) + (d.errors ? t('fu.reviewedErrors', { e: d.errors }) : '')); }
+    if (r.ok) { const d = r.data as { errors?: number }; if (d.errors) setInfo(t('fu.reviewedErrors', { e: d.errors }).trim()); }
     else setErr(errText(t, r.code, r.message));
     await load();
     if (alive.current) setReviewing(false);
@@ -39,7 +42,7 @@ export function Followups({ api }: { api: RepmeApi }) {
   // Opening the view: show the list at once, then check Gmail (only if the read permission is there).
   useEffect(() => {
     alive.current = true;
-    (async () => { const v = await load(); if (v?.gmail.connected && v.gmail.can_read && !v.gmail.needs_reconnect && !v.migration_pending) await review(); })();
+    (async () => { const v = await load(); if (v?.gmail.connected && v.gmail.can_read && !v.gmail.needs_reconnect && !v.migration_pending && shouldAutoReview(v.last_checked_at)) await review(); })();
     return () => { alive.current = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once on open
 
@@ -49,19 +52,22 @@ export function Followups({ api }: { api: RepmeApi }) {
     window.location.assign(r.data.authUrl);
   };
   const g = view?.gmail;
+  const la = ageOf(view?.last_checked_at);
+  const lastAge = la ? `${la.n} ${t(`fu.unit.${la.unit}` as TKey)}` : '';
   const canReview = !!g?.connected && g.can_read && !g.needs_reconnect && !view?.migration_pending;
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-[22px] font-bold sm:text-[28px]"><MailCheck size={24} aria-hidden /> {t('fu.title')}</h1>
+        <h1 ref={top} tabIndex={-1} className="flex items-center gap-2 text-[22px] font-bold outline-none sm:text-[28px]"><MailCheck size={24} aria-hidden /> {t('fu.title')}</h1>
+        <div className="flex items-center gap-3">
+          <span className="text-[12px] text-ink3">{reviewing ? t('fu.reviewing') : lastAge ? t('fu.updated', { a: lastAge }) : ''}</span>
         <Btn onClick={review} disabled={reviewing || !canReview}>{reviewing ? <><Spinner /> {t('fu.reviewing')}</> : <><RefreshCw size={16} aria-hidden /> {t('fu.review')}</>}</Btn>
+        </div>
       </div>
       <p className="mt-1 max-w-2xl text-[14px] text-ink2">{t('fu.intro')}</p>
-      <div role="status" aria-live="polite">
-        {info && <p className="mt-3 rounded-xl bg-tint p-3 text-[14px] text-primary">{info}</p>}
-        {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
-      </div>
+      <div role="status" aria-live="polite">{info && <p className="mt-3 rounded-xl bg-tint p-3 text-[14px] text-primary">{info}</p>}</div>
+      {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
       {view?.migration_pending && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{t('fu.migration')}</p>}
       {g && !g.connected && <p className="mt-3 rounded-xl bg-neutral p-3 text-[14px] text-ink2">{t('fu.notConnected')}</p>}
       {g && g.connected && (!g.can_read || g.needs_reconnect) && (
@@ -72,14 +78,19 @@ export function Followups({ api }: { api: RepmeApi }) {
       )}
       {!view && !err ? <p className="mt-6 text-ink2">{t('fu.loading')}</p>
         : view && !view.rows.length ? <p className="mt-6 rounded-xl bg-neutral p-4 text-[14px] text-ink2">{t('fu.empty')}</p>
-        : <ul className="mt-5 grid gap-3">{view?.rows.map(r => <li key={r.opportunity_id}><FollowCard row={r} api={api} onChange={load} setInfo={setInfo} /></li>)}</ul>}
+        : <div className="mt-5 grid gap-6">{groupFollowups(view?.rows ?? []).map(gp => {
+            const list = <ul className="grid gap-3">{gp.rows.map(r => <li key={r.opportunity_id}><FollowCard row={r} api={api} onChange={async () => { await load(); top.current?.focus(); }} setInfo={setInfo} /></li>)}</ul>;
+            return gp.state === 'waiting'
+              ? <details key={gp.state}><summary className="cursor-pointer text-[14px] font-bold text-ink2">{t('fu.sec.waiting')} ({gp.rows.length})</summary><div className="mt-3">{list}</div></details>
+              : <section key={gp.state} aria-label={t(`fu.sec.${gp.state}` as TKey)}><h2 className="mb-2 text-[14px] font-bold uppercase tracking-wide text-ink2">{t(`fu.sec.${gp.state}` as TKey)} ({gp.rows.length})</h2>{list}</section>;
+          })}</div>}
     </div>
   );
 }
 
 function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; api: RepmeApi; onChange: () => Promise<unknown>; setInfo: (s: string | null) => void }) {
   const t = useT();
-  const [busy, setBusy] = useState<null | 'draft' | 'send' | 'dismiss'>(null);
+  const [busy, setBusy] = useState<null | 'draft' | 'send' | 'dismiss' | 'meeting'>(null);
   const [err, setErr] = useState<string | null>(null);
   const [subject, setSubject] = useState(r.draft?.subject ?? '');
   const [body, setBody] = useState(r.draft?.body ?? '');
@@ -88,7 +99,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
   useEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 4}px`; } }, [body, r.draft?.version]);
   useEffect(() => { setSubject(r.draft?.subject ?? ''); setBody(r.draft?.body ?? ''); }, [r.draft?.version]); // eslint-disable-line react-hooks/exhaustive-deps -- reset only when the server draft changes
   const who = [r.role, r.organization].filter(Boolean).join(' · ');
-  const when = r.days_since === null ? '' : r.days_since === 0 ? t('fu.sentToday') : t('fu.sent', { n: r.days_since });
+  const when = r.state === 'needs_reply' ? ageText(t, r.received_at, 'fu.replied') : r.days_since === null ? '' : r.days_since === 0 ? t('fu.sentToday') : t('fu.sent', { n: r.days_since });
   const fail = (c: string, m: string) => { setErr(errText(t, c, m)); setBusy(null); };
 
   const draft = async () => {
@@ -112,23 +123,31 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
     setInfo(t(st === 'closed' ? 'fu.draft.sentClosed' : st === 'meeting_proposed' ? 'fu.draft.sentMeeting' : 'fu.draft.sent'));
     await onChange(); setBusy(null);
   };
-  const dismiss = async (close: boolean) => {
+  const confirmMeeting = async () => {
+    setBusy('meeting'); setErr(null);
+    const x = await api.followupAction({ action: 'confirm_meeting', opportunity_id: r.opportunity_id });
+    if (!x.ok) return fail(x.code, x.message);
+    setInfo(t('fu.meeting.done', { name: r.full_name })); await onChange(); setBusy(null);
+  };
+  const dismiss = async (close: boolean, answeredElsewhere = false) => {
     setBusy('dismiss'); setErr(null);
-    const x = await api.followupAction({ action: 'dismiss', opportunity_id: r.opportunity_id, close });
+    const x = await api.followupAction({ action: 'dismiss', opportunity_id: r.opportunity_id, close, ...(answeredElsewhere ? { answered_elsewhere: true } : {}) });
     if (!x.ok) return fail(x.code, x.message);
     await onChange(); setBusy(null);
   };
-  const note = r.state === 'bounced' ? t('fu.note.bounced') : r.state === 'follow_up' ? t('fu.note.follow_up', { n: r.days_since ?? 0 }) : r.state === 'close' ? t('fu.note.close', { n: r.days_since ?? 0 }) : r.state === 'waiting' ? (r.auto_reply ? t('fu.autoReply') : t('fu.note.waiting')) : '';
+  const note = r.state === 'bounced' ? t('fu.note.bounced') : r.state === 'meeting' ? t('fu.note.meeting', { n: r.days_since ?? 0 }) : r.state === 'follow_up' ? t('fu.note.follow_up', { n: r.days_since ?? 0 }) : r.state === 'close' ? t('fu.note.close', { n: r.days_since ?? 0 }) : r.state === 'waiting' ? (r.auto_reply ? t('fu.autoReply') : t('fu.note.waiting')) : '';
   const hasLink = !!r.meeting_link && body.includes(r.meeting_link);
 
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[16px] font-bold">{r.full_name}</p>
-          {who && <p className="text-[13px] text-ink2">{who}</p>}
-          {r.place && <p className="text-[13px] text-ink2">{r.place}</p>}
-          {r.why && <p className="mt-1 max-w-2xl text-[13px] text-ink3">{r.why}</p>}
+        <div className="flex min-w-0 items-start gap-3">
+          <Avatar name={r.full_name} url={r.photo_url} oid={r.opportunity_id} size={40} />
+          <div className="min-w-0">
+            <h3 className="text-[16px] font-bold">{r.full_name}</h3>
+            {(who || r.place) && <p className="text-[13px] text-ink2">{[who, r.place].filter(Boolean).join(' · ')}</p>}
+            {r.why && r.state === 'needs_reply' && <p className="mt-1 max-w-2xl text-[13px] text-ink3">{r.why}</p>}
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {r.classification && r.state === 'needs_reply' && <Chip>{t(`fu.class.${r.classification}` as TKey)}</Chip>}
@@ -157,7 +176,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
               <label className="mt-2 block text-[12px] font-semibold text-ink2">{t('fu.draft.subject')}
                 <input className="mt-1 w-full rounded-lg border border-input bg-surface px-3 py-2 text-[14px] font-normal text-ink" value={subject} onChange={e => setSubject(e.target.value)} maxLength={200} disabled={!!busy} />
               </label>
-              <textarea ref={ta} aria-label={t('fu.draft.title')} className="mt-2 min-h-48 w-full resize-y overflow-hidden rounded-lg border border-input bg-surface px-3 py-2 text-[14px] text-ink" value={body} onChange={e => setBody(e.target.value)} maxLength={4000} disabled={!!busy} />
+              <textarea ref={ta} aria-label={t('fu.draft.title')} className="rm-grow mt-2 min-h-48 w-full resize-y rounded-lg border border-input bg-surface px-3 py-2 text-[14px] text-ink" value={body} onChange={e => setBody(e.target.value)} maxLength={4000} disabled={!!busy} />
               {r.wants_meeting && r.classification !== 'declines' && <p className="mt-1 text-[12px] text-ink2">{hasLink ? t('fu.draft.link', { url: r.meeting_link ?? '' }) + ` (${t(`fu.link.${r.link_kind}` as TKey)})` + (r.alt_link && body.includes(r.alt_link) ? ` · ${r.alt_link} (${t('fu.link.remote')})` : '') : r.meeting_link ? '' : t('fu.draft.noLink')}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Btn v="primary" onClick={approve} disabled={!!busy || !body.trim() || !subject.trim()}>{busy === 'send' ? <><Spinner /> {t('fu.draft.sending')}</> : <><Send size={16} aria-hidden /> {t('fu.draft.approve')}</>}</Btn>
@@ -167,9 +186,12 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
           )}
         </div>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {(r.state === 'needs_reply' || r.state === 'close' || r.state === 'follow_up') && <Btn v="ghost" onClick={() => dismiss(true)} disabled={!!busy}>{t('fu.close.btn')}</Btn>}
-        {(r.state === 'bounced' || r.state === 'needs_reply') && <Btn v="ghost" onClick={() => dismiss(false)} disabled={!!busy}>{t('fu.dismiss')}</Btn>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {r.state === 'meeting' && <Btn v="primary" onClick={confirmMeeting} disabled={!!busy}>{busy === 'meeting' ? <Spinner /> : null} {t('fu.meeting.confirm')}</Btn>}
+        {(r.state === 'needs_reply' || r.state === 'meeting' || r.state === 'close' || r.state === 'follow_up') && <Btn v="ghost" onClick={() => dismiss(true)} disabled={!!busy}>{t('fu.close.btn')}</Btn>}
+        {r.state === 'needs_reply' && <Btn v="ghost" onClick={() => dismiss(false, true)} disabled={!!busy}>{t('fu.answeredElsewhere')}</Btn>}
+        {r.state === 'bounced' && <Btn v="ghost" onClick={() => dismiss(false)} disabled={!!busy}>{t('fu.discard')}</Btn>}
+        {r.gmail_url && <a href={r.gmail_url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary underline-offset-2 hover:underline"><ExternalLink size={14} aria-hidden /> {t('fu.openGmail')}</a>}
       </div>
     </Card>
   );

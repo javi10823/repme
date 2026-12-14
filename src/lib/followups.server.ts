@@ -13,7 +13,8 @@ import { getOrCreateProfile } from './profile';
 import { isRemoteRow, schedulingForRow } from './draft';
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
-import { CLASSES, cutQuote, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
+import { safePhotoUrl } from './page-extract';
+import { CLASSES, cutQuote, gmailThreadUrl, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
 
 const PIPELINE = ['contacted', 'replied', 'meeting_proposed'];
 const EMAIL = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
@@ -116,15 +117,18 @@ export type FollowupRow = {
   followup_id: string | null; received_at: string | null; from_name: string | null; snippet: string | null; auto_reply: boolean;
   classification: ReplyClass | null; wants_meeting: boolean | null; draft: { subject: string; body: string; version: number } | null;
   meeting_link: string | null; alt_link: string | null; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
+  photo_url: string | null; gmail_url: string | null; answered_at: string | null;
 };
 
 /** The list of people RepMe emailed where something is missing. Waiting rows come last. Works (without replies) before migration 026 is applied. */
-export async function listFollowups(db: SupabaseClient, userId: string): Promise<{ rows: FollowupRow[]; migration_pending: boolean }> {
-  const [{ data: sent }, fu, { data: prof }] = await Promise.all([
+export async function listFollowups(db: SupabaseClient, userId: string): Promise<{ rows: FollowupRow[]; migration_pending: boolean; last_checked_at: string | null }> {
+  const [{ data: sent }, fu, { data: prof }, { data: gacc }] = await Promise.all([
     db.from('repme_opportunities').select('*').eq('user_id', userId).not('sent_at', 'is', null).in('status', PIPELINE).order('sent_at', { ascending: false }).limit(200),
     db.from('repme_followups').select('*').eq('user_id', userId),
     db.from('repme_profiles').select('*').eq('user_id', userId).maybeSingle(),
+    db.from('repme_google_accounts').select('email').eq('user_id', userId).maybeSingle(),
   ]);
+  const accountEmail = (gacc?.email as string | undefined) ?? null;
   const migrationPending = isMissingTable(fu.error);
   const fups = new Map(((fu.error ? [] : fu.data) as Row[]).map(f => [f.opportunity_id as string, f]));
   const opps = new Map(((sent ?? []) as Row[]).map(o => [o.id as string, o]));
@@ -144,10 +148,12 @@ export async function listFollowups(db: SupabaseClient, userId: string): Promise
       classification: f?.classification ?? null, wants_meeting: f?.wants_meeting ?? null,
       draft: f?.reply_body ? { subject: f.reply_subject ?? replySubject(f.subject ?? o.subject), body: f.reply_body, version: f.draft_version } : null,
       meeting_link: schedulingForRow(profile, o), alt_link: remote ? null : schedulingUrlOf(profile), place: o.place || o.city || null, why: whyOf(o), link_kind: remote ? 'remote' : 'in_person', can_draft: state === 'needs_reply' && !!f && !f.auto_reply,
+      photo_url: safePhotoUrl(o.photo_url), gmail_url: gmailThreadUrl(f?.thread_id ?? o.gmail_thread_id, accountEmail), answered_at: f?.answered_at ?? null,
     });
   }
-  rows.sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || Date.parse(b.received_at ?? b.sent_at ?? '') - Date.parse(a.received_at ?? a.sent_at ?? ''));
-  return { rows, migration_pending: migrationPending };
+  rows.sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || Date.parse(a.received_at ?? a.sent_at ?? '') - Date.parse(b.received_at ?? b.sent_at ?? ''));
+  const checked = [...fups.values()].map(f => Date.parse(f.checked_at ?? '')).filter(Number.isFinite);
+  return { rows, migration_pending: migrationPending, last_checked_at: checked.length ? new Date(Math.max(...checked)).toISOString() : null };
 }
 
 /** One relevant fact about the person already saved with the opportunity (never new research). */
@@ -213,9 +219,11 @@ export async function editReply(userId: string, oppId: string, subject: string, 
 }
 
 /** Dismisses a row (bounce already handled, reply the owner answered elsewhere). Optionally closes the opportunity. */
-export async function dismissFollowup(userId: string, oppId: string, close: boolean): Promise<void> {
+export async function dismissFollowup(userId: string, oppId: string, close: boolean, answeredElsewhere = false): Promise<void> {
   const db = admin();
-  const { error } = await db.from('repme_followups').update({ dismissed_at: new Date().toISOString() }).eq('opportunity_id', oppId).eq('user_id', userId);
+  const now = new Date().toISOString();
+  // "Ya respondí por fuera": the reply counts as answered (not dismissed, so the person does not fall back to the day counter).
+  const { error } = await db.from('repme_followups').update(answeredElsewhere ? { answered_at: now } : { dismissed_at: now }).eq('opportunity_id', oppId).eq('user_id', userId);
   if (error && !isMissingTable(error)) throw new ApiError(503, 'DB_ERROR', 'Could not update');
   if (close) {
     await db.from('repme_opportunities').update({ status: 'closed', next_action: null, next_action_at: null }).eq('id', oppId).eq('user_id', userId).in('status', PIPELINE);
@@ -268,4 +276,16 @@ export async function sendReply(user: User, oppId: string, expectedVersion: numb
   await db.from('repme_opportunities').update(patch).eq('id', o.id).eq('user_id', user.id);
   if (next === 'closed') await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: `status:${o.id}:closed:${Date.now()}`, scenario: 'live', kind: 'closed', payload: { source: 'followups' } });
   return { status: next };
+}
+
+/** "Reunión confirmada": the person agreed a time. Only for people in the pipeline; stops the follow-up clock. */
+export async function confirmMeeting(userId: string, oppId: string): Promise<void> {
+  const db = admin();
+  const { data: o } = await db.from('repme_opportunities').select('id,status,replied_at').eq('id', oppId).eq('user_id', userId).maybeSingle();
+  if (!o) throw new ApiError(404, 'NOT_FOUND', 'Opportunity not found');
+  if (!PIPELINE.includes(o.status as string)) throw new ApiError(409, 'INVALID_TRANSITION', 'This person is not in the pipeline');
+  const now = new Date().toISOString();
+  const { error } = await db.from('repme_opportunities').update({ status: 'meeting_confirmed', meeting_confirmed_at: now, replied_at: o.replied_at ?? now, next_action: null, next_action_at: null }).eq('id', oppId).eq('user_id', userId);
+  if (error) throw new ApiError(503, 'DB_ERROR', 'Could not update');
+  await db.from('repme_events').insert({ user_id: userId, opportunity_id: oppId, request_key: `status:${oppId}:meeting_confirmed:${Date.now()}`, scenario: 'live', kind: 'meeting_confirmed', payload: { source: 'followups' } });
 }
