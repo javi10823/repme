@@ -85,4 +85,12 @@ export const followups = {
   "fu.meeting.confirm": "Reunión confirmada",
   "fu.meeting.done": "Reunión con {name} confirmada. Sale de esta lista.",
   "fu.note.meeting": "Le mandaste tu agenda hace {n} d. Confirmala cuando agenden o cerrá la conversación.",
+  "fu.thread.show": "Ver conversación",
+  "fu.thread.hide": "Ocultar conversación",
+  "fu.thread.loading": "Leyendo el hilo en Gmail…",
+  "fu.thread.yours": "Vos",
+  "fu.thread.theirs": "Respondió",
+  "fu.suggested.hint": "Sugerencia automática según el texto; la IA lo confirma al redactar.",
+  "fu.autoDrafted_one": "Llegó una respuesta nueva y ya te dejé el borrador escrito.",
+  "fu.autoDrafted_other": "Llegaron {count} respuestas nuevas y ya te dejé los borradores escritos."
 } as const;

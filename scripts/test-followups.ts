@@ -1,6 +1,6 @@
 // Run: npx tsx scripts/test-followups.ts   (offline: no Gmail, no OpenAI, no Supabase)
 import assert from 'node:assert/strict';
-import { ageOf, gmailThreadUrl, groupFollowups, shouldAutoReview, assembleReply, cleanParagraph, daysSince, detectLang, extractMessage, followStateOf, judgeThread, parseAddress, pickMeetingLink, replyHeaders, replySubject, replyText, statusAfterReply, type GmailMessage } from '../src/lib/followups';
+import { ageOf, conversationOf, gmailThreadUrl, quickClass, groupFollowups, shouldAutoReview, assembleReply, cleanParagraph, daysSince, detectLang, extractMessage, followStateOf, judgeThread, parseAddress, pickMeetingLink, replyHeaders, replySubject, replyText, statusAfterReply, type GmailMessage } from '../src/lib/followups';
 import { buildRaw } from '../src/lib/google';
 import { schedulingForRow } from '../src/lib/draft';
 import { followupDraftQuotaFor, LIMITS } from '../src/lib/access';
@@ -47,6 +47,25 @@ assert.equal(shouldAutoReview(new Date(now - 9 * 60_000).toISOString(), now), fa
 assert.equal(gmailThreadUrl('18c2f3a4b5d6e7f8'), 'https://mail.google.com/mail/#all/18c2f3a4b5d6e7f8');
 assert.equal(gmailThreadUrl('18c2f3a4b5d6e7f8', 'yo@devlabs.dev'), 'https://mail.google.com/mail/?authuser=yo%40devlabs.dev#all/18c2f3a4b5d6e7f8');
 assert.equal(gmailThreadUrl(''), null); assert.equal(gmailThreadUrl(null), null); assert.equal(gmailThreadUrl('../../evil"><x'), null); assert.equal(gmailThreadUrl('18c2f3a4b5d6e7f8', 'no es un mail'), 'https://mail.google.com/mail/#all/18c2f3a4b5d6e7f8');
+
+// ---- tipo sugerido (reglas fijas) y conversación
+assert.equal(quickClass('Sí, me parece buena idea, estoy disponible hasta el jueves'), 'proposes_times');
+assert.equal(quickClass('No me interesa, gracias'), 'declines'); assert.equal(quickClass('Thanks but not interested.'), 'declines');
+assert.equal(quickClass('Estoy fuera de la oficina hasta el lunes'), 'out_of_office'); assert.equal(quickClass('I am out of office until Monday'), 'out_of_office'); // fuera de oficina gana a "lunes"
+assert.equal(quickClass('Me parece genial, contá conmigo'), 'interested'); assert.equal(quickClass('Sounds great, happy to chat'), 'interested');
+assert.equal(quickClass('¿De qué se trata exactamente?'), 'asks_info'); assert.equal(quickClass('Can you send more info'), 'asks_info');
+assert.equal(quickClass('Hola'), null); assert.equal(quickClass(''), null); assert.equal(quickClass(null), null);
+{
+  const enc = (x: string) => Buffer.from(x, 'utf8').toString('base64url');
+  const msgs: GmailMessage[] = [
+    { id: 'm2', internalDate: String(now - 3600_000), labelIds: [], payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Ana <ana@x.com>' }], body: { data: enc('Dale, hablamos.\n\nEl lun, 7 dic 2026 escribió:\n> Hola Ana') } } },
+    { id: 'm1', internalDate: String(now - 5 * 86400_000), labelIds: ['SENT'], payload: { mimeType: 'text/plain', headers: [{ name: 'From', value: 'Yo <yo@x.com>' }], body: { data: enc('Hola Ana, ¿un café?') } } },
+  ];
+  const c = conversationOf(msgs, 'yo@x.com');
+  assert.deepEqual(c.map(x => [x.id, x.fromMe]), [['m1', true], ['m2', false]]); // del más viejo al más nuevo
+  assert.equal(c[1].text, 'Dale, hablamos.'); // sin la cita del mensaje anterior
+  assert.equal(conversationOf(msgs, 'yo@x.com', 1).length, 1); assert.deepEqual(conversationOf([], 'yo@x.com'), []);
+}
 assert.equal(daysSince(ago(9), now), 9); assert.equal(daysSince(null, now), null);
 
 // ---- meeting link: in person -> in-person link; video call -> remote link; never the other one

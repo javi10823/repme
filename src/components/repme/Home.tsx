@@ -21,9 +21,9 @@ function freeAt(iso: string | null): string {
   return d.toDateString() === new Date().toDateString() ? hm : `${d.toLocaleDateString([], { weekday: 'short' })} ${hm}`;
 }
 
-export function Home({ dash, profile, me, google, onMeChange, api, live, running, onFind, onOpenOpps, onOpenContacts, onOpenMission }: {
+export function Home({ dash, profile, me, google, onMeChange, api, live, running, onFind, onOpenOpps, onOpenContacts, onOpenMission, repliesCount = 0, onOpenFollowups }: {
   dash: DashboardView | null; profile: ProfileView; me: MeView | null; google?: GoogleStatus | null; onMeChange?: () => void; api: RepmeApi; live: boolean; running: boolean;
-  onFind: () => void; onOpenOpps: () => void; onOpenContacts: () => void; onOpenMission: () => void;
+  onFind: () => void; onOpenOpps: () => void; onOpenContacts: () => void; onOpenMission: () => void; repliesCount?: number; onOpenFollowups?: () => void;
 }) {
   const { t } = useI18n();
   const items = dash?.opportunities ?? [];
@@ -60,6 +60,12 @@ export function Home({ dash, profile, me, google, onMeChange, api, live, running
           </p>
         )}
       </header>
+      {live && me?.is_owner && repliesCount > 0 && onOpenFollowups && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-tint p-4">
+          <p className="text-[15px] font-bold text-primary">{t('home.replies', { count: repliesCount })}</p>
+          <Btn v="primary" onClick={onOpenFollowups}>{t('home.replies.open')}</Btn>
+        </div>
+      )}
 
       {/* Lo urgente */}
       <Card>

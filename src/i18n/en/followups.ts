@@ -82,5 +82,13 @@ export const followups: Record<keyof typeof es, string> = {
   "fu.discard": "Dismiss",
   "fu.meeting.confirm": "Meeting confirmed",
   "fu.meeting.done": "Meeting with {name} confirmed. It leaves this list.",
-  "fu.note.meeting": "You sent your calendar {n} d ago. Confirm it once they book, or close the conversation."
+  "fu.note.meeting": "You sent your calendar {n} d ago. Confirm it once they book, or close the conversation.",
+  "fu.thread.show": "View conversation",
+  "fu.thread.hide": "Hide conversation",
+  "fu.thread.loading": "Reading the thread in Gmail…",
+  "fu.thread.yours": "You",
+  "fu.thread.theirs": "Replied",
+  "fu.suggested.hint": "Automatic guess from the text; the AI confirms it when writing the reply.",
+  "fu.autoDrafted_one": "A new reply arrived and the draft is already written.",
+  "fu.autoDrafted_other": "{count} new replies arrived and the drafts are already written."
 } as const;

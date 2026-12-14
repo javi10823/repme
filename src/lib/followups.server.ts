@@ -14,7 +14,7 @@ import { isRemoteRow, schedulingForRow } from './draft';
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
 import { safePhotoUrl } from './page-extract';
-import { CLASSES, cutQuote, gmailThreadUrl, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
+import { CLASSES, conversationOf, cutQuote, gmailThreadUrl, quickClass, type ConversationItem, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
 
 const PIPELINE = ['contacted', 'replied', 'meeting_proposed'];
 const EMAIL = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
@@ -117,7 +117,7 @@ export type FollowupRow = {
   followup_id: string | null; received_at: string | null; from_name: string | null; snippet: string | null; auto_reply: boolean;
   classification: ReplyClass | null; wants_meeting: boolean | null; draft: { subject: string; body: string; version: number } | null;
   meeting_link: string | null; alt_link: string | null; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
-  photo_url: string | null; gmail_url: string | null; answered_at: string | null;
+  photo_url: string | null; gmail_url: string | null; answered_at: string | null; suggested: ReplyClass | null;
 };
 
 /** The list of people RepMe emailed where something is missing. Waiting rows come last. Works (without replies) before migration 026 is applied. */
@@ -149,6 +149,7 @@ export async function listFollowups(db: SupabaseClient, userId: string): Promise
       draft: f?.reply_body ? { subject: f.reply_subject ?? replySubject(f.subject ?? o.subject), body: f.reply_body, version: f.draft_version } : null,
       meeting_link: schedulingForRow(profile, o), alt_link: remote ? null : schedulingUrlOf(profile), place: o.place || o.city || null, why: whyOf(o), link_kind: remote ? 'remote' : 'in_person', can_draft: state === 'needs_reply' && !!f && !f.auto_reply,
       photo_url: safePhotoUrl(o.photo_url), gmail_url: gmailThreadUrl(f?.thread_id ?? o.gmail_thread_id, accountEmail), answered_at: f?.answered_at ?? null,
+      suggested: state === 'needs_reply' && !f?.classification && !f?.auto_reply ? quickClass(f?.snippet ? cutQuote(String(f.snippet)) : null) : null,
     });
   }
   rows.sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || Date.parse(a.received_at ?? a.sent_at ?? '') - Date.parse(b.received_at ?? b.sent_at ?? ''));
@@ -288,4 +289,33 @@ export async function confirmMeeting(userId: string, oppId: string): Promise<voi
   const { error } = await db.from('repme_opportunities').update({ status: 'meeting_confirmed', meeting_confirmed_at: now, replied_at: o.replied_at ?? now, next_action: null, next_action_at: null }).eq('id', oppId).eq('user_id', userId);
   if (error) throw new ApiError(503, 'DB_ERROR', 'Could not update');
   await db.from('repme_events').insert({ user_id: userId, opportunity_id: oppId, request_key: `status:${oppId}:meeting_confirmed:${Date.now()}`, scenario: 'live', kind: 'meeting_confirmed', payload: { source: 'followups' } });
+}
+
+/** The thread as a short conversation (the owner's message and the replies), read from Gmail on demand. Kept in memory, never saved. Free (no OpenAI). */
+export async function threadConversation(userId: string, oppId: string): Promise<ConversationItem[]> {
+  const db = admin();
+  const { data: o } = await db.from('repme_opportunities').select('id,gmail_thread_id').eq('id', oppId).eq('user_id', userId).maybeSingle();
+  if (!o?.gmail_thread_id) throw new ApiError(404, 'NOT_FOUND', 'No thread for this person');
+  const acc = await readAccess(db, userId);
+  if (!acc.canRead) throw new ApiError(409, 'GMAIL_READ_SCOPE', 'Gmail is connected without read permission');
+  const { token, email } = await accessTokenFor(userId);
+  const msgs = await fetchThread(token, o.gmail_thread_id as string);
+  if (!msgs) throw new ApiError(404, 'REPLY_NOT_FOUND', 'The thread is no longer in Gmail');
+  return conversationOf(msgs, email);
+}
+
+/** Numbers for the menu and Home: replies waiting for an answer and meetings still open. One cheap read, no Gmail. */
+export async function followupCounts(db: SupabaseClient, userId: string): Promise<{ needs_reply: number; meeting: number }> {
+  const { rows } = await listFollowups(db, userId);
+  return { needs_reply: rows.filter(r => r.state === 'needs_reply').length, meeting: rows.filter(r => r.state === 'meeting').length };
+}
+
+/** After a review that found new replies: writes the draft for up to `max` of them (oldest first). Paid, but capped by the daily draft quota and the spend guard; failures are skipped and refunded. Nothing is sent. */
+export async function autoDraftNew(db: SupabaseClient, user: User, max = 2): Promise<number> {
+  const { rows } = await listFollowups(db, user.id);
+  let n = 0;
+  for (const r of rows.filter(x => x.state === 'needs_reply' && x.can_draft && !x.draft && !x.classification).slice(0, max)) {
+    try { await draftReply(user, r.opportunity_id); n++; } catch (e) { if (e instanceof ApiError && ['FOLLOWUP_LIMIT', 'BUDGET_EXCEEDED', 'RUNS_DISABLED', 'NOT_ENTITLED', 'FOLLOWUP_UNAVAILABLE'].includes(e.code)) break; }
+  }
+  return n;
 }

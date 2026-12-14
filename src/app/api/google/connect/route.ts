@@ -12,6 +12,7 @@ export const POST = handle(async (req: Request) => {
   const { user } = await requireUser(req);
   requireOwner(user); // while the Google app is in testing mode only the owner can connect
   if (!googleConfigured()) throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Missing server configuration: Google OAuth');
+  const back = (await req.json().catch(() => null))?.return === 'followups' ? 'followups' : 'settings';
   const state = randomBytes(24).toString('base64url');
   const verifier = newVerifier();
   const { error } = await admin().from('repme_oauth_states').insert({ state_hash: sha256(state), user_id: user.id, verifier_enc: encrypt(verifier), expires_at: new Date(Date.now() + 10 * 60_000).toISOString() });
@@ -23,5 +24,6 @@ export const POST = handle(async (req: Request) => {
   }).toString();
   const res = NextResponse.json({ authUrl: url.toString() });
   res.cookies.set('repme_g_state', state, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/api/google', maxAge: 600 });
+  res.cookies.set('repme_g_return', back, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/api/google', maxAge: 600 });
   return res;
 });

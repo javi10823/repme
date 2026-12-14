@@ -8,9 +8,11 @@ export const runtime = 'nodejs';
 /** Google redirects the browser here. Identity comes from the one-time `state` row (+ matching httpOnly cookie), never from the query. */
 export async function GET(req: Request) {
   const origin = new URL(redirectUri(req)).origin;
+  const back = /(?:^|;\s*)repme_g_return=followups/.test(req.headers.get('cookie') ?? '') ? 'followups' : 'settings';
   const done = (ok: boolean) => {
-    const r = NextResponse.redirect(`${origin}/?screen=settings&google=${ok ? 'ok' : 'error'}`);
+    const r = NextResponse.redirect(`${origin}/?screen=${back}&google=${ok ? 'ok' : 'error'}`);
     r.cookies.set('repme_g_state', '', { path: '/api/google', maxAge: 0 });
+    r.cookies.set('repme_g_return', '', { path: '/api/google', maxAge: 0 });
     return r;
   };
   try {

@@ -47,6 +47,7 @@ export default function App() {
   const [me, setMe] = useState<MeView | null>(null);
   const [meErr, setMeErr] = useState<string | null>(null);
   const [dueCount, setDueCount] = useState(0);
+  const [fuCount, setFuCount] = useState(0);
   const avatarMap = useMemo(() => assignAvatars((dash?.opportunities ?? []).map(o => ({ id: o.id, name: o.full_name })), profile?.avatar_id ? [avatarSrc(profile.avatar_id)] : []), [dash?.opportunities, profile?.avatar_id]);
   const oppCount = (dash?.opportunities ?? []).filter(o => isTodo(o) || isFollowDue(o)).length;
   const [recovery, setRecovery] = useState(false);
@@ -100,14 +101,14 @@ export default function App() {
     const q = new URLSearchParams(window.location.search);
     const g = q.get('google');
     if (g !== 'ok' && g !== 'error') return;
-    setGNotice(g); setScreen('settings');
+    if (q.get('screen') === 'followups') setScreen('followups'); else { setGNotice(g); setScreen('settings'); }
     q.delete('google'); q.delete('screen');
     const qs = q.toString();
     window.history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
   }, []);
 
   const uid = session === undefined ? undefined : session?.user.id ?? null;
-  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setGoogle(null); setRunError(null); meRef.current = null; setMe(null); setMeErr(null); load(); if (uid) refreshMe(); setDueCount(0); if (uid) liveApi.getContacts().then(r => { if (r.ok && alive.current) setDueCount(r.data.due_count); }); if (uid) setScreen(s => (s === 'login' || s === 'signup' || s === 'forgot' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (uid !== undefined) { setDash(null); setProfile(null); setGoogle(null); setRunError(null); meRef.current = null; setMe(null); setMeErr(null); load(); if (uid) refreshMe(); setDueCount(0); if (uid) liveApi.getContacts().then(r => { if (r.ok && alive.current) setDueCount(r.data.due_count); }); setFuCount(0); if (uid) liveApi.getFollowupCounts().then(r => { if (r.ok && alive.current) setFuCount(r.data.needs_reply); }); if (uid) setScreen(s => (s === 'login' || s === 'signup' || s === 'forgot' ? 'opps' : s)); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
   // Poll the real run stage while a run is in flight (live only).
@@ -144,8 +145,8 @@ export default function App() {
     : screen === 'login' ? <Login notice={authNotice} onDone={() => setScreen('home')} onCancel={() => setScreen('home')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <ContentSkeleton />
-    : screen === 'home' ? <HomeScreen dash={dash} profile={profile} me={me} google={google} onMeChange={refreshMe} api={api} live={live} running={running} onFind={find} onOpenOpps={() => setScreen('opps')} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />
-    : screen === 'followups' && live && me?.is_owner ? <Followups api={api} />
+    : screen === 'home' ? <HomeScreen dash={dash} profile={profile} me={me} google={google} onMeChange={refreshMe} api={api} live={live} running={running} onFind={find} onOpenOpps={() => setScreen('opps')} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} repliesCount={fuCount} onOpenFollowups={() => setScreen('followups')} />
+    : screen === 'followups' && live && me?.is_owner ? <Followups api={api} onCountChange={setFuCount} />
     : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />
@@ -182,7 +183,7 @@ export default function App() {
         <div className="flex items-center gap-2"><Logo size={32} tile="mint" /><div><div className="font-bold text-white">RepMe</div><div className="text-[11px] leading-tight opacity-80">{t('shell.tagline')}</div></div></div>
         <ModeBadge className="mt-4" />
         <nav className="mt-4 space-y-1">
-          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-onprimary">{oppCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-surface">{dueCount}</span>}</button>)}
+          {nav.map(([k, l, I]) => <button key={k} onClick={() => setScreen(k)} aria-current={screen === k} className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-[14px] font-semibold ${screen === k ? 'bg-white/15 text-white' : 'hover:bg-white/10'}`}><I size={16} /> {l} {k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-onprimary">{oppCount}</span>}{k === 'followups' && fuCount > 0 && <span aria-label={`${fuCount}`} className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-[11px] font-bold leading-5 text-onprimary">{fuCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="ml-auto min-w-5 rounded-full bg-warn px-1.5 text-center text-[11px] font-bold leading-5 text-surface">{dueCount}</span>}</button>)}
         </nav>
         <LangSwitch className="mt-auto self-start" />
         <ThemeSwitch variant="sidebar" />
@@ -205,7 +206,7 @@ export default function App() {
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:pb-10">{content}</main>
         <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
-          {nav.filter(([k]) => k !== 'admin').map(([k, l, I]) => <button key={k} onClick={() => { setScreen(k); window.scrollTo({ top: 0 }); }} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[10.5px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={22} />{k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{oppCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span><span className="block max-w-full truncate">{l}</span></button>)}
+          {nav.filter(([k]) => k !== 'admin').map(([k, l, I]) => <button key={k} onClick={() => { setScreen(k); window.scrollTo({ top: 0 }); }} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[10.5px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={22} />{k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{oppCount}</span>}{k === 'followups' && fuCount > 0 && <span aria-label={`${fuCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{fuCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span><span className="block max-w-full truncate">{l}</span></button>)}
         </nav>
       </div>
     </div>

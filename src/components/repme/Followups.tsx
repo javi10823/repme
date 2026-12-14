@@ -5,6 +5,7 @@ import { useT } from '@/i18n';
 import type { TKey } from '@/i18n/dict';
 import { errText } from '@/i18n/errors';
 import type { RepmeApi } from '@/services/repme-api';
+import type { ConversationItem } from '@/lib/followups';
 import type { FollowupRowView, FollowupsView, FollowState } from '@/types/ui';
 import { ageOf, groupFollowups, shouldAutoReview } from '@/lib/followups';
 import { Avatar, Btn, Card, Chip, Spinner } from './ui';
@@ -13,7 +14,7 @@ const TONE: Record<FollowState, 'amber' | 'red' | 'mint' | 'gray'> = { needs_rep
 const ageText = (t: ReturnType<typeof useT>, iso: string | null | undefined, key: 'fu.ago' | 'fu.replied') => { const a = ageOf(iso); return a ? t(key, { n: a.n, u: t(`fu.unit.${a.unit}` as TKey) }) : ''; };
 
 /** "Seguimientos": people RepMe emailed where something is missing. The agent reads only the threads RepMe sent; every send needs the owner's click. */
-export function Followups({ api }: { api: RepmeApi }) {
+export function Followups({ api, onCountChange }: { api: RepmeApi; onCountChange?: (n: number) => void }) {
   const t = useT();
   const [view, setView] = useState<FollowupsView | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function Followups({ api }: { api: RepmeApi }) {
   const load = useCallback(async () => {
     const r = await api.getFollowups();
     if (!alive.current) return null;
-    if (r.ok) { setView(r.data); setErr(null); return r.data; }
+    if (r.ok) { setView(r.data); setErr(null); onCountChange?.(r.data.rows.filter(x => x.state === 'needs_reply').length); return r.data; }
     setErr(errText(t, r.code, r.message)); return null;
   }, [api, t]);
 
@@ -33,7 +34,7 @@ export function Followups({ api }: { api: RepmeApi }) {
     setReviewing(true); setInfo(null); setErr(null);
     const r = await api.followupAction({ action: 'review' });
     if (!alive.current) return;
-    if (r.ok) { const d = r.data as { errors?: number }; if (d.errors) setInfo(t('fu.reviewedErrors', { e: d.errors }).trim()); }
+    if (r.ok) { const d = r.data as { errors?: number; drafted?: number }; if (d.drafted) setInfo(t('fu.autoDrafted', { count: d.drafted })); else if (d.errors) setInfo(t('fu.reviewedErrors', { e: d.errors }).trim()); }
     else setErr(errText(t, r.code, r.message));
     await load();
     if (alive.current) setReviewing(false);
@@ -47,7 +48,7 @@ export function Followups({ api }: { api: RepmeApi }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once on open
 
   const connect = async () => {
-    const r = await api.connectGoogle();
+    const r = await api.connectGoogle({ returnTo: 'followups' });
     if (!r.ok) { setErr(errText(t, r.code, r.message)); return; }
     window.location.assign(r.data.authUrl);
   };
@@ -151,6 +152,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {r.classification && r.state === 'needs_reply' && <Chip>{t(`fu.class.${r.classification}` as TKey)}</Chip>}
+          {!r.classification && r.suggested && r.state === 'needs_reply' && <Chip><span title={t('fu.suggested.hint')}>{t(`fu.class.${r.suggested}` as TKey)}?</span></Chip>}
           <Chip tone={TONE[r.state]}>{t(`fu.state.${r.state}` as TKey)}</Chip>
         </div>
       </div>
@@ -158,6 +160,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
       {r.snippet && r.state === 'needs_reply' && (
         <blockquote className="mt-3 rounded-xl border-l-4 border-primary bg-neutral p-3 text-[14px]"><span className="block text-[12px] font-semibold text-ink2">{t('fu.theySaid')}{r.from_name ? ` · ${r.from_name}` : ''}</span>{r.snippet}</blockquote>
       )}
+      {(r.state === 'needs_reply' || r.state === 'meeting') && !!r.gmail_url && <Thread api={api} oppId={r.opportunity_id} />}
       {note && <p className="mt-2 text-[13px] text-ink2">{note}</p>}
       {err && <p role="alert" className="mt-2 rounded-xl bg-errbg p-2 text-[13px] text-err">{err}</p>}
 
@@ -194,5 +197,38 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
         {r.gmail_url && <a href={r.gmail_url} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary underline-offset-2 hover:underline"><ExternalLink size={14} aria-hidden /> {t('fu.openGmail')}</a>}
       </div>
     </Card>
+  );
+}
+
+/** The conversation of the thread, read from Gmail on demand (nothing is stored). */
+function Thread({ api, oppId }: { api: RepmeApi; oppId: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<ConversationItem[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toggle = async () => {
+    const next = !open; setOpen(next);
+    if (!next || items) return;
+    setBusy(true); setErr(null);
+    const r = await api.followupAction({ action: 'thread', opportunity_id: oppId });
+    if (r.ok) setItems((r.data as { messages: ConversationItem[] }).messages); else setErr(errText(t, r.code, r.message));
+    setBusy(false);
+  };
+  return (
+    <div className="mt-2">
+      <button type="button" onClick={toggle} aria-expanded={open} className="inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-primary">{open ? t('fu.thread.hide') : t('fu.thread.show')}</button>
+      {open && (
+        <div className="mt-1 max-h-96 overflow-y-auto rounded-xl border border-line p-3" aria-busy={busy}>
+          {busy && <p className="flex items-center gap-2 text-[13px] text-ink2"><Spinner /> {t('fu.thread.loading')}</p>}
+          {err && <p role="alert" className="text-[13px] text-err">{err}</p>}
+          <ol className="grid gap-3">{(items ?? []).map(m => (
+            <li key={m.id} className={m.fromMe ? 'border-l-4 border-line pl-3' : 'border-l-4 border-primary pl-3'}>
+              <p className="text-[12px] font-semibold text-ink2">{m.fromMe ? t('fu.thread.yours') : `${t('fu.thread.theirs')}${m.name ? ` · ${m.name}` : ''}`} · {new Date(m.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+              <p className="mt-1 whitespace-pre-wrap text-[14px]">{m.text}</p>
+            </li>))}</ol>
+        </div>
+      )}
+    </div>
   );
 }

@@ -50,4 +50,7 @@ export const home: Record<keyof typeof es, string> = {
   "home.idea.skipped.body": "Maybe they're worth contacting now.",
   "home.idea.goal.title": "Refine your goal",
   "home.idea.goal.body": "A more specific goal brings better-matched people.",
+  "home.replies_one": "{count} person replied and needs an answer.",
+  "home.replies_other": "{count} people replied and need an answer.",
+  "home.replies.open": "Go to Follow-ups"
 };

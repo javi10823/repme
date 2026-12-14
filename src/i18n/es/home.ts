@@ -50,4 +50,7 @@ export const home = {
   "home.idea.skipped.body": "Quizás ahora sí te sirve contactarlas.",
   "home.idea.goal.title": "Afinar tu objetivo",
   "home.idea.goal.body": "Un objetivo más concreto trae personas más afines.",
+  "home.replies_one": "Te respondió {count} persona y falta contestar.",
+  "home.replies_other": "Te respondieron {count} personas y falta contestar.",
+  "home.replies.open": "Ir a Seguimientos"
 } as const;

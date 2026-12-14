@@ -196,3 +196,25 @@ export function statusAfterReply(o: { classification: ReplyClass | null; wantsMe
   if (o.wantsMeeting && o.bodyHasLink) return 'meeting_proposed';
   return 'replied';
 }
+
+// ---------------------------------------------------------------- tipo de respuesta sugerido (reglas fijas, sin IA, sin costo)
+const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Primera impresión de una respuesta recibida con reglas simples (es/en). null = no se puede decir. Es solo una sugerencia: el tipo definitivo lo da la IA al redactar. */
+export function quickClass(text: string | null | undefined): ReplyClass | null {
+  const t = plain(String(text ?? ''));
+  if (!t.trim()) return null;
+  if (/fuera de (la )?oficina|out of (the )?office|respuesta automatica|automatic reply|auto-?reply/.test(t)) return 'out_of_office';
+  if (/no (me )?interesa|no estoy interesad|no gracias|por ahora no|no es (el )?momento|no me sirve|no tengo (tiempo|interes)|not interested|no thanks|no thank you|not a (good )?fit|pass on this/.test(t)) return 'declines';
+  if (/\b(lunes|martes|miercoles|jueves|viernes|sabado|domingo|manana|esta semana|la semana que viene|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|this week|next week)\b|\b\d{1,2}(:\d{2})?\s?(hs|h|am|pm)\b|disponible|available|calendly|mi agenda|my calendar/.test(t)) return 'proposes_times';
+  if (/me (parece|suena) (bien|buena|genial|perfecto)|me interesa|\b(claro|dale|perfecto|con gusto|encantad[oa]|sounds (good|great)|happy to|love to|great idea)\b|let'?s (do|chat|talk|meet)|buena idea|^\s*si\b/.test(t)) return 'interested';
+  if (/\?|mas info|more info|detalles|details|de que se trata|cuentame|contame|how does it work/.test(t)) return 'asks_info';
+  return null;
+}
+
+// ---------------------------------------------------------------- conversación (solo en memoria, nunca se guarda)
+export type ConversationItem = { id: string; fromMe: boolean; at: number; name: string; text: string };
+/** Los últimos `max` mensajes del hilo, del más viejo al más nuevo, con el texto sin la cita anterior. */
+export function conversationOf(messages: GmailMessage[], ownerEmail: string, max = 6): ConversationItem[] {
+  return messages.map(m => { const e = extractMessage(m, ownerEmail); return { id: e.id, fromMe: e.fromMe, at: e.at, name: e.fromName || e.fromEmail, text: replyText(m, 1500) || e.snippet }; })
+    .filter(x => x.text).sort((a, b) => a.at - b.at).slice(-max);
+}

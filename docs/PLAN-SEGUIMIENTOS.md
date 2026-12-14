@@ -14,3 +14,10 @@ Ver README («Follow-ups») y `docs/MOTOR-LOG.md` (2026-12-14, noche). Código: 
 - Detección incremental con `history.list` en vez de `threads.get` por hilo (menos llamadas).
 - Aviso por email/push cuando llega una respuesta (hoy: al abrir la pantalla o con el cron diario de las 04:00 UTC).
 - Extender a más usuarios requiere verificación de Google para `gmail.readonly` (restringido) o pasar a otra vía (reenvío a una casilla de RepMe).
+
+
+## Rediseño como bandeja (2026-12-14)
+- **Etapa 1 (en producción):** secciones por urgencia (te respondieron, reunión por cerrar, rebotaron, seguimiento día 7, cerrar día 14, esperando plegado), filas con avatar, "Respondió hace X", Abrir en Gmail, "Ya respondí por fuera", "Reunión confirmada", revisión de Gmail al abrir solo si pasaron más de 10 min.
+- **Etapa 2 (en producción):** "Ver conversación" (el hilo se lee de Gmail al momento, no se guarda), tipo sugerido con reglas fijas (gratis), número en el menú y tarjeta en Inicio, "Reconectar Gmail" vuelve a Seguimientos, y borrador automático (máx. 2 por revisión, con el tope diario de 20 y la guarda de gasto; nunca se envía solo).
+- **Diferido de la etapa 2:** revisión más liviana de Gmail (formato mínimo y solo leer completo si cambió el último mensaje). Con el límite de 10 min ya no pesa; se retoma si hace falta.
+- **Pendiente:** etapa 3 (seguimiento día 7 y cierre día 14 con plantilla y un solo reloj), etapa 4 (Calendar de solo lectura), etapa 5 (aviso por email y métricas).
