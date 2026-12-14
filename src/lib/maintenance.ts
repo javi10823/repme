@@ -3,6 +3,8 @@ import { admin } from './supabase-server';
 import { log } from './log';
 import { isStaleClaim } from './invite-claim';
 import { releaseInviteUse } from './invite-db';
+import { shouldPromoteEmailVerify } from './email-verify';
+import { clearSourceCache } from './source-control';
 
 /** The run endpoint has maxDuration 300 s; a run still 'running' after this long lost its function (timeout/crash) and will never finish. */
 export const STALE_RUN_MS = 6 * 60_000;
@@ -60,4 +62,17 @@ export async function purgeUnusedClaims(): Promise<number> {
   }
   if (n) log('info', 'admin', 'CLAIM_PURGE', `Removed ${n} invited account(s) never used`);
   return n;
+}
+
+/** Daily: when ZeroBounce has verified 30 mailboxes (repme_email_checks), switch `email_verify` from shadow/testing to 'on'. It only labels contacts and never blocks a send. Returns true when it switched. */
+export async function promoteEmailVerify(): Promise<boolean> {
+  const db = admin();
+  const { count } = await db.from('repme_email_checks').select('email_hash', { count: 'exact', head: true });
+  const { data } = await db.from('repme_source_settings').select('mode').eq('source_id', 'email_verify').maybeSingle();
+  if (!shouldPromoteEmailVerify((data?.mode as string | undefined) ?? undefined, count ?? 0)) return false;
+  const { error } = await db.from('repme_source_settings').upsert({ source_id: 'email_verify', mode: 'on', updated_at: new Date().toISOString() }, { onConflict: 'source_id' });
+  if (error) return false;
+  clearSourceCache();
+  log('info', 'admin', 'SOURCE_SETTING_CHANGED', 'email_verify switched to on after 30 verified mailboxes', { source: 'email_verify', mode: 'on', checked: count ?? 0 });
+  return true;
 }

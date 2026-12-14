@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { checkEmailDomain, _clearEmailCache } from '../src/lib/email-verify';
+import { checkEmailDomain, _clearEmailCache, shouldPromoteEmailVerify } from '../src/lib/email-verify';
 import { hasDirect, isGenericEmail, mailboxStateOf } from '../src/lib/contact-points';
 (async () => {
   const mx = (...ex: string[]) => async () => ex.map((exchange, i) => ({ exchange, priority: i }));
@@ -21,5 +21,9 @@ import { hasDirect, isGenericEmail, mailboxStateOf } from '../src/lib/contact-po
   for (const st of ['catch-all', 'unknown']) assert.equal(mailboxStateOf(st), 'unconfirmed');
   for (const st of ['invalid', 'spamtrap', 'abuse', 'do_not_mail']) assert.equal(mailboxStateOf(st), 'bad');
   assert.equal(mailboxStateOf('skipped'), null); assert.equal(mailboxStateOf(''), null);
+  // auto-switch to 'on' at 30 verified; never overrides 'off', never earlier
+  assert.equal(shouldPromoteEmailVerify('shadow', 29), false); assert.equal(shouldPromoteEmailVerify('shadow', 30), true);
+  assert.equal(shouldPromoteEmailVerify(undefined, 30), true); assert.equal(shouldPromoteEmailVerify('testing', 45), true);
+  assert.equal(shouldPromoteEmailVerify('off', 99), false); assert.equal(shouldPromoteEmailVerify('on', 99), false);
   console.log('test-email-verify ok');
 })();

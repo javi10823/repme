@@ -37,6 +37,9 @@ const ZB_STATUSES: MailboxStatus[] = ['valid', 'invalid', 'catch-all', 'unknown'
 const CACHE_DAYS = 30;
 /** Statuses where sending would hurt: a dead mailbox, a trap, a complainer, or an address the provider flags as not mailable. */
 export const BAD_MAILBOX = new Set<string>(['invalid', 'spamtrap', 'abuse', 'do_not_mail']);
+/** Owner decision (2026-12-14): move ZeroBounce from shadow/testing to 'on' once 30 mailboxes were verified. 'off' is never overridden. */
+export const PROMOTE_AFTER_CHECKS = 30;
+export const shouldPromoteEmailVerify = (mode: string | undefined, checked: number) => (mode === undefined || mode === 'shadow' || mode === 'testing') && checked >= PROMOTE_AFTER_CHECKS;
 export const emailHash = (e: string) => createHash('sha256').update(e.trim().toLowerCase()).digest('hex');
 
 type Fetcher = (url: string) => Promise<{ status?: string; sub_status?: string } | null>;
