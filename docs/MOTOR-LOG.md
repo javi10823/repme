@@ -425,3 +425,11 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 
 ## 2026-12-13 · Fuentes, segmento "fundador solo" y grupo exploratorio
 - `docs/PLAN-LEADS-FUENTES-Y-SEGMENTOS.md`: qué se puede leer, directorios por país, segmento "fundador solo no técnico" (no se construye; prueba manual de 3 en tanda 2), grupo "exploratorio" (≤ 1 de cada 3 envíos) y candidatas de Premios Tech.La, LEGADO 2026 y DevFactory (sin verificar).
+
+## 2026-12-14 · revisión automática de funciones en shadow (solo lectura)
+- **Verificación de emails (`email_verify`, ZeroBounce, shadow, tope 2 USD):** SEGUIR MIDIENDO. 4 emails verificados (3 valid, 1 catch-all, 0 malos); faltan 26 para llegar a 30. Sin filas de gasto en `repme_source_stats_daily` (no se registra el costo de ZeroBounce ahí). No existe el evento `bounced` en `repme_events` (solo sent 10, contacted 8, exported 11): los rebotes reales no se miden en la base.
+- **Fuentes (todas con datos de un solo día, 2026-12-12, 8 corridas):** brave 5 viables nuevos, 2 seleccionados, 0 errores, 0,26 USD → ENCENDER; github 1 viable, 1 seleccionado, 0 errores → ENCENDER (aporte chico); news_local 0 viables tras 8 corridas → APAGAR; openalex 5 errores de 10 requests (50 %), 0 viables → APAGAR/arreglar; overpass 8 errores de 8, 0 viables → APAGAR/arreglar.
+- **Modo complementario:** el perfil usa `mode: both`; 82 oportunidades complementarias (71 candidatas, 2 aprobadas, 9 contactadas); contactados complementarios 3, 0 respuestas (n<30).
+- **Ciudad de búsqueda libre:** 4 corridas en Miami (12/12), 7-8 candidatos cada una, 0 seleccionados, ~0,16 USD cada una (una 0,24). No se midió idioma de borradores ni cuántos eran de la ciudad de residencia (sin borradores: 0 seleccionados). Hoy `search_city` está vacío en el perfil.
+- **Resultados reales:** 8 contactados, 0 respuestas, 0 reuniones (n<30; por canal: linkedin 4, email 2, web 1, whatsapp 1).
+- **Costos:** 11,52 USD en el mes (23 % del tope de 50), proyectado ~25 USD (~51 %); 82 corridas, media 0,14 USD por corrida, por debajo de la referencia 0,19 (incluye pruebas, todo del usuario dueño).
