@@ -433,3 +433,8 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 - **Ciudad de búsqueda libre:** 4 corridas en Miami (12/12), 7-8 candidatos cada una, 0 seleccionados, ~0,16 USD cada una (una 0,24). No se midió idioma de borradores ni cuántos eran de la ciudad de residencia (sin borradores: 0 seleccionados). Hoy `search_city` está vacío en el perfil.
 - **Resultados reales:** 8 contactados, 0 respuestas, 0 reuniones (n<30; por canal: linkedin 4, email 2, web 1, whatsapp 1).
 - **Costos:** 11,52 USD en el mes (23 % del tope de 50), proyectado ~25 USD (~51 %); 82 corridas, media 0,14 USD por corrida, por debajo de la referencia 0,19 (incluye pruebas, todo del usuario dueño).
+
+## 2026-12-14 · verificación de buzón visible en el contacto (aviso, nunca bloqueo)
+- `run-agent.ts` guarda el veredicto de ZeroBounce en el canal (`mailbox`: `valid` / `unconfirmed` = catch-all o desconocido / `bad` = invalid, spamtrap, abuse, do_not_mail). Ya no se descarta ningún email, tampoco en modo `on`.
+- `ContactPanel`: "Buzón verificado" solo con `valid`; "No se pudo confirmar el buzón" (gris) y "Posible buzón inexistente" (ámbar, con aviso) en los otros casos. Sin verificar o sin clave/crédito: no se muestra nada. El envío por Gmail no cambia.
+- Aplica a recomendaciones nuevas (las anteriores no tienen el dato). Prueba: `test-email-verify.ts`.

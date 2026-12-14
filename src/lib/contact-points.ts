@@ -15,7 +15,13 @@ export type ContactPoint = {
   kind: StoredKind; value: string; url: string | null; label: string;
   source_id: string | null; source_url: string | null; attribution: string;
   confidence: Confidence; sendable: boolean; provenance: Provenance;
+  /** Mailbox check by the paid verifier (email only; absent = never checked). Informational: it never blocks a send. */
+  mailbox?: MailboxState;
 };
+export type MailboxState = 'valid' | 'unconfirmed' | 'bad';
+/** ZeroBounce status → what the UI says: valid = verified; catch-all/unknown = could not confirm; invalid/spamtrap/abuse/do_not_mail = the verifier says it will bounce or harm. */
+export const mailboxStateOf = (status: string): MailboxState | null =>
+  status === 'valid' ? 'valid' : status === 'catch-all' || status === 'unknown' ? 'unconfirmed' : ['invalid', 'spamtrap', 'abuse', 'do_not_mail'].includes(status) ? 'bad' : null;
 /** What the model returns (BatchSchema.contact_channels). */
 export type RawPoint = { kind: string; value: string; url: string | null; source_id: string; attribution: string; confidence: string };
 type Src = { id: string; url: string | null };

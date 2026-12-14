@@ -15,6 +15,7 @@ import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
 import { checkEmailDomain, verifyMailbox, BAD_MAILBOX } from './email-verify';
+import { mailboxStateOf } from './contact-points';
 import { hasDirect, isGenericEmail } from './contact-points';
 import { readPages, type ReadTarget } from './page-reader';
 import { collectSignals, httpJson, type Signal } from './signals';
@@ -431,10 +432,12 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           if (ch.kind !== 'email' || isGenericEmail(ch)) { keep.push(ch); continue; }
           const v = await verifyMailbox(ch.value);
           if (v.status !== 'skipped') { checked++; if (v.billed) billed++; if (BAD_MAILBOX.has(v.status)) bad++; }
-          if (v.mode === 'on' && BAD_MAILBOX.has(v.status)) { obsLog('warn', 'run', 'EMAIL_MAILBOX_INVALID', 'Email dropped: mailbox verifier says it cannot receive mail', { run_id: runId, user_id: uid }); continue; }
-          keep.push(v.mode === 'on' && v.status === 'catch-all' ? { ...ch, confidence: 'medium' } : ch);
+          // Never blocks: the verdict is stored on the channel and the UI shows "verified" / "could not confirm" / a warning; the user decides.
+          const mailbox = v.status === 'skipped' ? null : mailboxStateOf(v.status);
+          if (mailbox === 'bad') obsLog('warn', 'run', 'EMAIL_MAILBOX_INVALID', 'Mailbox verifier says this email cannot receive mail: kept with a warning', { run_id: runId, user_id: uid });
+          keep.push(mailbox ? { ...ch, mailbox, ...(v.mode === 'on' && v.status === 'catch-all' ? { confidence: 'medium' as const } : {}) } : ch);
         }
-        if (keep.length !== s.channels.length) { s.channels = keep; s.direct = hasDirect(keep); }
+        s.channels = keep;
       }
       if (checked) void bumpSourceStats(profile.user_id, [{ id: 'email_verify', leads: checked, after_prefilter: checked - bad, requests: billed, meta: { api_calls: billed } }]);
     }

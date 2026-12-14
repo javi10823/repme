@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { checkEmailDomain, _clearEmailCache } from '../src/lib/email-verify';
-import { hasDirect, isGenericEmail } from '../src/lib/contact-points';
+import { hasDirect, isGenericEmail, mailboxStateOf } from '../src/lib/contact-points';
 (async () => {
   const mx = (...ex: string[]) => async () => ex.map((exchange, i) => ({ exchange, priority: i }));
   assert.equal(await checkEmailDomain('a@acme.example', mx('mail.acme.example')), 'ok');
@@ -16,5 +16,10 @@ import { hasDirect, isGenericEmail } from '../src/lib/contact-points';
   assert.equal(isGenericEmail({ kind: 'email', value: 'hello@teramot.com' }), true); assert.equal(isGenericEmail({ kind: 'email', value: 'ana.perez@teramot.com' }), false);
   const pt = (kind: string, value: string) => ({ kind, value }) as never;
   assert.equal(hasDirect([pt('email', 'hello@x.com')]), false); assert.equal(hasDirect([pt('email', 'ana@x.com')]), true); assert.equal(hasDirect([pt('email', 'info@x.com'), pt('whatsapp', '5493410000000')]), true);
+  // verdict → UI state: only 'valid' reads as verified; catch-all/unknown never claim it; dead mailboxes warn (nothing blocks a send)
+  assert.equal(mailboxStateOf('valid'), 'valid');
+  for (const st of ['catch-all', 'unknown']) assert.equal(mailboxStateOf(st), 'unconfirmed');
+  for (const st of ['invalid', 'spamtrap', 'abuse', 'do_not_mail']) assert.equal(mailboxStateOf(st), 'bad');
+  assert.equal(mailboxStateOf('skipped'), null); assert.equal(mailboxStateOf(''), null);
   console.log('test-email-verify ok');
 })();

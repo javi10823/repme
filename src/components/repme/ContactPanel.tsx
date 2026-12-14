@@ -319,7 +319,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
           })}
         </div>
         <div className="mt-2 text-[13px] text-ink2">
-          <p className="flex flex-wrap items-center gap-1.5 text-[14px] text-ink"><Icon size={15} aria-hidden /> <span className="break-all font-semibold">{c.label}</span>{isGenericEmail(c) && <Chip tone="amber">{t('cp.generic')}</Chip>}{c.confidence && <Chip tone={c.confidence === 'high' ? 'mint' : c.confidence === 'medium' ? 'gray' : 'amber'}>{t('cp.confidence', { level: t(`cp.conf.${c.confidence}` as TKey) })}</Chip>}</p>
+          <p className="flex flex-wrap items-center gap-1.5 text-[14px] text-ink"><Icon size={15} aria-hidden /> <span className="break-all font-semibold">{c.label}</span>{isGenericEmail(c) && <Chip tone="amber">{t('cp.generic')}</Chip>}{c.kind === 'email' && c.mailbox === 'valid' && <Chip tone="mint">{t('cp.mailbox.valid')}</Chip>}{c.kind === 'email' && c.mailbox === 'unconfirmed' && <Chip tone="gray">{t('cp.mailbox.unconfirmed')}</Chip>}{c.kind === 'email' && c.mailbox === 'bad' && <Chip tone="amber">{t('cp.mailbox.bad')}</Chip>}{c.confidence && <Chip tone={c.confidence === 'high' ? 'mint' : c.confidence === 'medium' ? 'gray' : 'amber'}>{t('cp.confidence', { level: t(`cp.conf.${c.confidence}` as TKey) })}</Chip>}</p>
           {c.source_url && (
             <p className="mt-0.5">{t('cp.foundAt', { place: shortUrl(c.source_url) })} · <a className={linkCls} href={c.source_url} target="_blank" rel="noopener noreferrer">{t('cp.source')}<span aria-hidden> ↗</span><span className="sr-only"> {t('cp.newTab')}</span></a></p>
           )}
@@ -407,6 +407,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
             <div><dt className="text-[12px] font-semibold text-ink2">{t('cp.send.subject')}</dt><dd className="font-semibold">{o.subject}</dd></div>
             <div><dt className="text-[12px] font-semibold text-ink2">{t('cp.send.body')}</dt><dd className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border border-line bg-surface2 p-3">{o.body}</dd></div>
           </dl>
+          {c.kind === 'email' && c.mailbox === 'bad' && <p role="note" className="mt-3 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('cp.send.badWarn')}</p>}
           {isGenericEmail(c) && (
             <label className="mt-3 flex items-start gap-2 rounded-xl bg-warnbg p-3 text-[13px] text-warn">
               <input type="checkbox" className="mt-0.5 h-4 w-4" checked={ackGeneric} onChange={e => setAckGeneric(e.target.checked)} />
