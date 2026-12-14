@@ -65,8 +65,46 @@ export function humanSubject(subject: string, keep: string[] = [], lang: MsgLang
   return s;
 }
 
+/** Where the user lives and where the person is: decides if an in-person coffee is a real option. Pure (no geo imports: this file also runs in the browser). */
+export type MeetCtx = { userCity: string; personCity: string | null; searchCity: string | null; km: number | null };
+const COFFEE_KM = 15;
+const placeKey = (s: string | null | undefined) => String(s ?? '').split(',')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+/**
+ * In-person coffee only when the person is in the USER's own city (or a town up to 15 km away inside a search of that city).
+ * Unknown person city => false: never assume. The user's city never becomes the meeting place for someone elsewhere.
+ */
+export function inPersonOk(c: MeetCtx): boolean {
+  const user = placeKey(c.userCity), person = placeKey(c.personCity), search = placeKey(c.searchCity);
+  if (!person) return false;
+  if (!user) return c.km != null && c.km <= COFFEE_KM;
+  if (person === user) return c.km == null || c.km <= COFFEE_KM;
+  return !!search && search === user && c.km != null && c.km <= COFFEE_KM;
+}
+const IN_PERSON = /(?<![\p{L}])(caf[eé]s?|coffee|tomar algo|vernos|verte|encontrarnos|presencial(?:mente)?|in person|meet up)(?![\p{L}])/iu;
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * Deterministic repair for a draft that proposes an in-person coffee to someone who is not in the user's city:
+ * the subject becomes a video-call question, "un café" becomes "una videollamada", and "en <ciudad del usuario>" is dropped.
+ * checkDraft still flags whatever this cannot fix.
+ */
+export function toVideoCall(subject: string | null, body: string, lang: MsgLang, userCity: string): { subject: string | null; body: string } {
+  const city = String(userCity ?? '').split(',')[0].trim();
+  const inCity = city ? `(?:\\s+(?:en|in)\\s+${escRe(city)})?` : '';
+  let sub = subject;
+  if (sub) {
+    const m = sub.match(/^¿?\s*(?:un\s+)?(?:caf[eé]|coffee)\s+(?:sobre|about)\s+(.+?)(?:\s+(?:en|in)\s+[^?]+)?\s*\??$/i);
+    if (m) sub = lang === 'es' ? `¿Una videollamada sobre ${m[1].trim()}?` : `Video call about ${m[1].trim()}?`;
+    else if (IN_PERSON.test(sub) || (city && new RegExp(`\\b${escRe(city)}\\b`, 'i').test(sub))) sub = lang === 'es' ? '¿Una videollamada corta?' : 'A short video call?';
+  }
+  let b = body;
+  b = b.replace(new RegExp(`\\b(?:(?:tomar|compartir|tomarnos) )?(un|el) caf[eé]( corto| rápido| breve)?( de (?:media hora|30 minutos))?${inCity}`, 'gi'), (_m, _a, adj = '', dur = '') => `una videollamada${adj.replace('corto', 'corta').replace('rápido', 'rápida')}${dur}`);
+  b = b.replace(new RegExp(`\\b(?:grab )?a (quick |short )?coffee( chat)?${inCity}`, 'gi'), (_m, adj = '') => `a ${adj}video call`);
+  b = b.replace(/\b(?:tomar algo|vernos en persona|encontrarnos en persona|presencial(?:mente)?)\b/gi, m => (/tomar algo|vernos|encontrarnos/i.test(m) ? 'charlar por videollamada' : 'por videollamada'));
+  return { subject: sub, body: b.replace(/ {2,}/g, ' ') };
+}
+
 /** `scheduling`: the user's booking link, added by the SERVER (never written by the model) when the meeting is a video call. */
-export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[]; scheduling?: string | null };
+export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[]; scheduling?: string | null; /** when given and the person is not in the user's city, in-person coffee is rewritten as a video call */ meet?: MeetCtx };
 const schedulingLine = (url: string, lang: MsgLang) => (lang === 'es' ? `Si te queda cómodo, podés elegir un horario acá: ${url}` : `If it suits you, pick a time here: ${url}`);
 
 /**
@@ -74,6 +112,7 @@ const schedulingLine = (url: string, lang: MsgLang) => (lang === 'es' ? `Si te q
  * removes dashes/emojis/clichés, drops a model-written sign-off, guarantees paragraphs, then adds a closing and the user's signature.
  */
 export function polishDraft(subject: string | null, body: string, o: PolishOpts): { subject: string | null; body: string } {
+  if (o.meet && !inPersonOk(o.meet)) { const r = toVideoCall(subject, body, o.lang, o.meet.userCity); subject = r.subject; body = r.body; }
   let b = body.replace(/\r\n?/g, '\n').replace(EMOJI, '').replace(/\s+[—–]\s+/g, ', ').replace(/[—–]/g, '-');
   for (const re of CLICHES) { const next = b.replace(re, ''); if (wordCount(next) >= 25) b = next; }
   b = b.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
@@ -125,11 +164,12 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
 /** A first message that sells instead of proposing to complement (also flagged for same-field messages: neither should quote prices or offer services). */
 const SALES = /\b(cotizaci[oó]n|cotizar|presupuesto|precio|tarifa|nuestros servicios|mis servicios|te ofrezco|le ofrezco|ofrecemos|propuesta comercial|quote|pricing|our services|my services|i offer)\b/i;
 
-export type StyleIssue = 'dash' | 'emoji' | 'cliche' | 'noParagraphs' | 'noSignoff' | 'longSubject' | 'titleCase' | 'mixedTreatment' | 'tooLong' | 'tooShort' | 'openerVi' | 'salesPitch';
+export type StyleIssue = 'dash' | 'emoji' | 'cliche' | 'noParagraphs' | 'noSignoff' | 'longSubject' | 'titleCase' | 'mixedTreatment' | 'tooLong' | 'tooShort' | 'openerVi' | 'salesPitch' | 'wrongCity';
 
 /** Live checklist for the editor: each issue code maps to a hint in the UI. */
-export function checkDraft(subject: string, body: string, channel: Channel, lang: MsgLang): StyleIssue[] {
+export function checkDraft(subject: string, body: string, channel: Channel, lang: MsgLang, meet?: MeetCtx): StyleIssue[] {
   const out: StyleIssue[] = [];
+  if (meet && !inPersonOk(meet) && IN_PERSON.test(`${subject}\n${body}`)) out.push('wrongCity');
   if (/[—–]/.test(body + subject)) out.push('dash');
   if (EMOJI.test(body)) out.push('emoji'); EMOJI.lastIndex = 0;
   if ([...CLICHES, ...PHRASES].some(re => { const hit = re.test(body); re.lastIndex = 0; return hit; })) out.push('cliche');

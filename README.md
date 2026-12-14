@@ -56,7 +56,7 @@ Then plain TypeScript decides (`src/lib/opportunity-score.ts`):
 | `POST/GET/DELETE /api/profile/avatar` | Profile photo in Supabase Storage (JPG/PNG/WebP, max 2 MB, magic-byte check) |
 | `POST /api/run` | Owner only. `{request_id, provided_profiles?}`. One active run per user (409), idempotent by `request_id` |
 | `GET /api/dashboard?mode=networking` | Latest persisted run, opportunities, sources, gates, metrics |
-| `PATCH /api/opportunity` | `edit` / `approve` / `skip` / `undo_skip` / `prepare_copy` with `expected_version` (409 on conflict) |
+| `PATCH /api/opportunity` | `edit` / `approve` / `skip` / `undo_skip` / `prepare_copy` / `regenerate_draft` with `expected_version` (409 on conflict). `regenerate_draft` ("Rewrite with AI") writes a new version from the saved facts: spend guard, 10 per user per day, blocked for contacted / do-not-contact people, invalidates the approval |
 | `GET/DELETE /api/google`, `POST /api/google/connect`, `GET /api/google/callback` | Gmail connection: Google OAuth (code + PKCE), scope `gmail.send` only, refresh token encrypted at rest (AES-256-GCM). Owner-only while the Google app is in testing |
 | `POST /api/opportunity/send` | Sends ONE approved email through the connected Gmail on an explicit user click; recipient and body come from the database, once per draft version, daily limit enforced |
 | `POST /api/event` | `exported` only, after a successful copy |
@@ -150,3 +150,5 @@ Invite, password-reset, email-confirmation, email-change and magic-link emails u
 ## Message style
 
 Drafts are meant to read like a person wrote them. The generator prompt (`src/lib/prompts.ts`) fixes the structure (short natural-case subject, greeting, two short paragraphs, small proposal with an easy out) and bans boilerplate. The message language follows the **recipient's** city (voseo only for Argentina/Uruguay/Paraguay), not the UI language. `src/lib/style.ts` post-processes each draft once when it is generated (dashes/emoji/clichés, paragraphs, closing + the user's signature, sentence-case subject) and powers the editor's live checklist; manual edits are never rewritten. Gmail sends `From: "Name" <email>` with CRLF line breaks.
+
+**In-person coffee only in the user's city.** A coffee (or any in-person meeting) is proposed only to people who live in the user's own city (or up to 15 km away inside a search of that city). For anyone else, or when their city is unknown, the message proposes a short video call and never names the user's city as the meeting place. This is enforced in code (`inPersonOk`, `toVideoCall` and the `wrongCity` check in `src/lib/style.ts`), not only in the prompt; the editor's checklist flags old saved drafts that break it. Known limit: the check reads the city stored with the person; if a person was found in a search of the user's city but actually lives elsewhere and that was not recorded, it cannot see it. A proper noun such as "Café X" in the text also triggers the flag.

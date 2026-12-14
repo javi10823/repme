@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { schedulingFor, searchCityOf, searchPlaceOf } from '@/lib/geo-steps';
+import { searchCityOf, searchPlaceOf } from '@/lib/geo-steps';
 import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile } from '@/lib/profile';
-import { guardSpend, pageReadQuota, planOf } from '@/lib/access';
-import { draftForOpportunity } from '@/lib/draft';
+import { guardSpend, pageReadQuota, planOf, regenDraftQuota } from '@/lib/access';
+import { draftForOpportunity, meetCtxOf, schedulingForRow } from '@/lib/draft';
 import { hasDirect, recommendedOf, type ContactPoint } from '@/lib/contact-points';
 import { isMissingColumn, rereadContacts, withChannelGate } from '@/lib/contact-refresh';
 import { safePhotoUrl } from '@/lib/page-extract';
@@ -17,7 +17,7 @@ import type { User } from '@supabase/supabase-js';
 export const runtime = 'nodejs';
 const Body = z.object({
   id: z.string().uuid(),
-  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts', 'feedback', 'set_outcome', 'bounced']),
+  action: z.enum(['edit', 'approve', 'skip', 'undo_skip', 'add_contact', 'prepare_copy', 'set_status', 'set_note', 'do_not_contact', 'promote', 'refresh_contacts', 'feedback', 'set_outcome', 'bounced', 'regenerate_draft']),
   outcome: z.enum(['collab', 'keep_in_touch', 'no_match']).optional(),
   reason: z.enum(['not_my_field', 'wrong_city', 'not_relevant', 'bad_data', 'other']).optional(),
   status: z.enum(['contacted', 'replied', 'meeting_confirmed', 'closed']).optional(), note: z.string().max(1000).optional(),
@@ -125,6 +125,24 @@ export const PATCH = handle(async (req: Request) => {
     }).eq('id', b.id).eq('user_id', user.id).select('*');
     return NextResponse.json(strip(upd![0]));
   }
+  if (b.action === 'regenerate_draft') {
+    // "Rewrite with AI": a NEW, more specific version of the message, written from the facts already saved (nothing new is researched).
+    // The previous text comes from the database, never from the client. Paid call: spend guard + 10/day per user. Approval is invalidated.
+    if (LOCKED.has(o.status)) throw new ApiError(409, 'NOT_EDITABLE', 'This person was already contacted or is on your do-not-contact list');
+    if (o.decision !== 'selected' || o.skipped || !(o.body ?? '').trim()) throw new ApiError(409, 'NOT_EDITABLE', 'Only recommended people with a draft can be rewritten');
+    if (o.draft_version !== b.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.');
+    if ((await planOf(user)) === 'waitlist') throw new ApiError(403, 'NOT_ENTITLED', 'Not available on your plan');
+    await guardSpend(user);
+    const quota = await regenDraftQuota(user);
+    const profile = await getOrCreateProfile(user);
+    const draft = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: user.id }, o, o.recommended_channel as string | null, { label: 'regenerate_draft', previous: { subject: o.subject, body: o.body } }).catch(() => null);
+    if (!draft) { await quota.refund().catch(() => {}); throw new ApiError(502, 'DRAFT_FAILED', 'Could not write the draft. Try again.'); }
+    const { data: upd } = await db.from('repme_opportunities').update({
+      subject: draft.subject, body: draft.body, draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate', draft_trace_valid: true,
+    }).eq('id', b.id).eq('user_id', user.id).eq('draft_version', b.expected_version).select('*');
+    if (!upd?.length) { await quota.refund().catch(() => {}); throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.'); }
+    return NextResponse.json(strip(upd[0]));
+  }
   if (b.action === 'refresh_contacts') {
     // "Search for contact again": re-read the person's public pages (no OpenAI). Never for sent/closed/do-not-contact rows.
     if (LOCKED.has(o.status)) throw new ApiError(409, 'NOT_REFRESHABLE', 'This person was already contacted or is on your do-not-contact list');
@@ -139,7 +157,7 @@ export const PATCH = handle(async (req: Request) => {
     if (row.decision === 'selected' && better && better !== row.recommended_channel && (row.status === 'candidate' || row.status === 'approved') && row.body) {
       const profile = await getOrCreateProfile(user) as Record<string, any>;
       const st = personStyle(searchPlaceOf(profile as never), (profile.run_language === 'en' ? 'en' : 'es'), { name: row.full_name, role: row.role, organization: row.organization });
-      const p = polishDraft(better === 'email' ? row.subject : null, row.body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: schedulingFor(profile as never, row.place_km) });
+      const p = polishDraft(better === 'email' ? row.subject : null, row.body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: schedulingForRow(profile, row), meet: meetCtxOf(profile, row) });
       const { data: upd } = await db.from('repme_opportunities').update({
         recommended_channel: better, subject: better === 'email' ? p.subject : null, body: p.body,
         draft_version: row.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate',

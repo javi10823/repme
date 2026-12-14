@@ -9,7 +9,7 @@ import { complementBrief, complementOk, parsePrefs, type AffinityPrefs } from '.
 import type { Area } from './prompts';
 import { modeSpec } from './modes';
 import type { ObjectiveMode } from '@/types/ui';
-import { draftForOpportunity } from './draft';
+import { draftForOpportunity, meetCtxOf, schedulingForRow } from './draft';
 import { identityKey, type decide, type Source } from './opportunity-score';
 import { ringOf } from './affinity';
 import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
@@ -403,7 +403,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       const need = items.filter(x => x.decision === 'selected' && (!x.c.body || x.c.body === DRAFT_PENDING));
       await Promise.all(need.map(async x => {
         try {
-          const d = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: uid } as never, { full_name: x.c.full_name, organization: x.c.organization, role: x.c.role, strategy: x.c.strategy, evidence: x.c.evidence, run_id: runId, place_km: (x as { place_km?: number | null }).place_km ?? null }, x.channels[0]?.kind ?? null);
+          const d = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: uid } as never, { full_name: x.c.full_name, organization: x.c.organization, role: x.c.role, strategy: x.c.strategy, evidence: x.c.evidence, run_id: runId, place: (x as { place?: string | null }).place ?? null, city: searchCityOf(profile).split(',')[0].trim() || null, place_km: (x as { place_km?: number | null }).place_km ?? null }, x.channels[0]?.kind ?? null);
           if (d) x.draft = d;
         } catch { /* the panel offers "write the message" if it is still missing */ }
       }));
@@ -468,7 +468,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const cb = c.body === DRAFT_PENDING ? null : c.body;
           if (!selected || !cb) return { subject: null, body: selected ? cb : null };
           const st = msgStyleOf(profile);
-          const p = polishDraft(c.subject, cb, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? ''), searchCityOf(profile)], scheduling: schedulingFor(profile, s.place_km) });
+          const rowLoc = { place: s.place ?? null, city: searchCityOf(profile).split(',')[0].trim() || null, place_km: s.place_km ?? null };
+          const p = polishDraft(c.subject, cb, { channel: msgChannelOf(rec), lang: st.lang, signature: signatureOf(profile), keep: [c.full_name, c.organization ?? '', s.place ?? '', String(profile.city ?? ''), searchCityOf(profile)], scheduling: schedulingForRow(profile as never, rowLoc), meet: meetCtxOf(profile as never, rowLoc) });
           return { subject: rec === 'email' ? p.subject : null, body: p.body };
         })(),
         review_status: 'needs_review', draft_version: 1, approved_version: null, status: 'candidate',

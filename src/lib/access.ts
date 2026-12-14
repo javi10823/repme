@@ -10,7 +10,7 @@ import type { BudgetView } from '@/types/admin';
 export type Plan = 'owner' | 'beta' | 'waitlist';
 export type Kind = 'run' | 'cv';
 /** Beta quotas, shown to the user in the UI. UTC days/months. */
-export const LIMITS = { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 }, invite: { day: 10, month: 50 }, page_read: { day: 20, month: 300 } } as const;
+export const LIMITS = { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 }, invite: { day: 10, month: 50 }, page_read: { day: 20, month: 300 }, regen_draft: { day: 10, month: 150 } } as const;
 export const TERMS_VERSION = process.env.TERMS_VERSION || '2026-12';
 
 export async function accessOf(user: User): Promise<{ plan: Plan; monthlyUsdCap: number | null }> {
@@ -153,4 +153,25 @@ export async function pageReadQuota(user: User): Promise<'ok' | 'limit' | 'error
   const { data, error } = await admin().rpc('consume_quota', { p_user: user.id, p_kind: 'page_read', p_day_limit: LIMITS.page_read.day, p_month_limit: LIMITS.page_read.month });
   if (error) return 'error';
   return data === 'ok' ? 'ok' : 'limit';
+}
+
+/**
+ * "Rewrite with AI" (regenerate_draft): 10 per user per day, 150 per month; each one is a paid OpenAI call. Owner: no limit.
+ * Atomic via consume_quota (migration 025). If that migration is not applied yet the RPC fails: fall back to counting today's
+ * 'regenerate_draft' rows of repme_usage_log (approximate, but still a cap). Returns a refund for failed attempts.
+ */
+export async function regenDraftQuota(user: User): Promise<{ refund: () => Promise<void> }> {
+  const none = { refund: async () => {} };
+  if ((await planOf(user)) === 'owner') return none;
+  const { data, error } = await admin().rpc('consume_quota', { p_user: user.id, p_kind: 'regen_draft', p_day_limit: LIMITS.regen_draft.day, p_month_limit: LIMITS.regen_draft.month });
+  if (!error) {
+    if (data !== 'ok') throw new ApiError(429, 'REGEN_LIMIT', 'You reached today\'s limit of rewrites');
+    let done = false;
+    return { refund: async () => { if (done) return; done = true; await admin().rpc('refund_quota', { p_user: user.id, p_kind: 'regen_draft' }); } };
+  }
+  const since = new Date(); since.setUTCHours(0, 0, 0, 0);
+  const { count, error: e2 } = await admin().from('repme_usage_log').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('pass_label', 'regenerate_draft').gte('created_at', since.toISOString());
+  if (e2) throw new ApiError(503, 'REGEN_UNAVAILABLE', 'Rewriting is not available right now');
+  if ((count ?? 0) >= LIMITS.regen_draft.day) throw new ApiError(429, 'REGEN_LIMIT', 'You reached today\'s limit of rewrites');
+  return none;
 }

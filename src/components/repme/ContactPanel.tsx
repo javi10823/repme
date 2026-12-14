@@ -1,8 +1,8 @@
 'use client';
 import { isGenericEmail } from '@/lib/contact-points';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { CalendarDays, Check, Copy, ExternalLink, FileText, Globe, Link2, Mail, MessageCircle, Phone, SearchX, Send } from 'lucide-react';
-import { checkDraft } from '@/lib/style';
+import { CalendarDays, Check, Copy, ExternalLink, FileText, Globe, Link2, Mail, MessageCircle, Phone, SearchX, Send, Sparkles } from 'lucide-react';
+import { checkDraft, type MeetCtx } from '@/lib/style';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import type { TKey } from '@/i18n/dict';
@@ -16,8 +16,8 @@ import {
   type ChannelKind, type DerivedChannel,
 } from './channelActions';
 
-type Props = { o: OpportunityView; api: RepmeApi; scenario: Scenario; google: GoogleStatus | null; onUpdated: (o: OpportunityView) => void; onNext?: () => void };
-type Busy = null | 'primary' | 'copy' | 'skip' | 'send' | 'sent' | 'reload';
+type Props = { o: OpportunityView; api: RepmeApi; scenario: Scenario; google: GoogleStatus | null; /** The user's home city: an in-person coffee is only proposed to people who live there. */ homeCity?: string; onUpdated: (o: OpportunityView) => void; onNext?: () => void };
+type Busy = null | 'primary' | 'copy' | 'skip' | 'send' | 'sent' | 'reload' | 'regen';
 
 const ICON: Record<ChannelKind, typeof Mail> = {
   email: Mail, whatsapp: MessageCircle, phone: Phone, website: Globe, contact_form: FileText, linkedin: Link2,
@@ -66,7 +66,7 @@ function Dialog({ title, labelId, children, onClose, initial, canClose }: { titl
   );
 }
 
-export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Props) {
+export function ContactPanel({ o, api, scenario, google, homeCity, onUpdated, onNext }: Props) {
   const { t, locale } = useI18n();
   const name = firstName(o.full_name);
   const channels = useMemo(() => deriveChannels(o), [o]);
@@ -135,7 +135,8 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
   const over = limit != null && shown.length > limit;
   const noteLinks = useNote && hasUrl(note);
   const chName = (k: ChannelKind) => t(`cp.ch.${k}` as TKey);
-  const issues = useMemo(() => (c && !locked ? checkDraft(showSubject ? subject : '', shown, styleChannel(c.kind), locale === 'es' ? 'es' : 'en') : []), [c, locked, showSubject, subject, shown, locale]);
+  const meet = useMemo<MeetCtx | undefined>(() => (homeCity ? { userCity: homeCity, personCity: o.place || o.city || null, searchCity: o.city ?? null, km: o.place_km ?? null } : undefined), [homeCity, o.place, o.city, o.place_km]);
+  const issues = useMemo(() => (c && !locked ? checkDraft(showSubject ? subject : '', shown, styleChannel(c.kind), locale === 'es' ? 'es' : 'en', meet) : []), [c, locked, showSubject, subject, shown, locale, meet]);
   const fmtDate = (d: Date) => d.toLocaleDateString(locale === 'es' ? 'es' : 'en-US', { day: 'numeric', month: 'long' });
   const blocked = !!busy || incomplete || over || noteLinks || (useNote && !note.trim());
 
@@ -228,6 +229,13 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
     const cur = await prepare(); if (!cur) return;
     const copied = await copyText(textFor(cur)); const logged = await logExport(cur);
     if (copied) { setMsg({ kind: 'ok', text: logged ? t('cp.copied') : t('cp.copiedNoLog') }); expectReturn(); }
+  });
+  /** "Rewrite with AI": a new version from the saved facts. Asks first when the user edited the text (it would be replaced). Errors are shown, never faked. */
+  const regen = () => run('regen', async () => {
+    if (dirty && !window.confirm(t('cp.regen.confirm'))) return;
+    const r = await api.updateOpportunity({ id: o.id, action: 'regenerate_draft', expected_version: o.draft_version });
+    if (!r.ok) return fail(r.code, r.message);
+    setSubject(r.data.subject ?? ''); setBody(r.data.body ?? ''); setNoteTouched(false); onUpdated(r.data);
   });
   const skip = () => run('skip', async () => {
     const r = await api.updateOpportunity({ id: o.id, action: 'skip', expected_version: o.draft_version });
@@ -393,6 +401,7 @@ export function ContactPanel({ o, api, scenario, google, onUpdated, onNext }: Pr
         </button>
         {action!.id !== 'copy' && action!.id !== 'copy_phone' && <button type="button" onClick={copyOnly} disabled={blocked} className={textBtnCls}>{busy === 'copy' ? <Spinner /> : <Copy size={15} aria-hidden />} <span className="max-sm:sr-only">{t('cp.act.copy')}</span></button>}
         <button type="button" onClick={alreadySent} disabled={!!busy || blocked} className={textBtnCls}>{busy === 'sent' ? <Spinner /> : <Check size={15} aria-hidden />} {t('cp.sent.already')}</button>
+        <button type="button" onClick={regen} disabled={!!busy} title={t('cp.regen.hint')} aria-busy={busy === 'regen'} className={textBtnCls}>{busy === 'regen' ? <Spinner /> : <Sparkles size={15} aria-hidden />} {busy === 'regen' ? t('cp.regen.busy') : t('cp.regen.btn')}</button>
         <button type="button" onClick={skip} disabled={!!busy} className={`${textBtnCls} text-ink2`}>{busy === 'skip' ? <Spinner /> : null} {t('cp.act.skip')}</button>
       </div>
       <p className="text-[12px] text-ink2">{t('cp.neverSends')}</p>

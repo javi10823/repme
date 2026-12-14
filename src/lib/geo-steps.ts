@@ -103,3 +103,6 @@ export function regionOf(label: string | null | undefined): { cc: string | null;
   const tokens = [...parts.slice(1).map(strip), ...(cc ? [cc.toLowerCase(), ...(CC_NAMES[cc] ?? [])] : [])].filter(Boolean);
   return { cc: cc ? cc.toLowerCase() : null, tokens: [...new Set(tokens)] };
 }
+
+/** The user's booking link when valid (https). Used when the meeting is a video call for ANY reason (distance or a different city), not only km. */
+export const schedulingUrlOf = (p: object): string | null => { const u = String((p as { scheduling_url?: unknown }).scheduling_url ?? '').trim(); return /^https:\/\/\S+$/.test(u) ? u : null; };

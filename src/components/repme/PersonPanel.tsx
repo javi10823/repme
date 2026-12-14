@@ -317,7 +317,7 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
       {/* Contactar por · mensaje · acción */}
       {(selected || o.decision === 'pending_contact' || locked) && !(selected && o.skipped && !locked) && !(selected && !locked && !(o.body ?? '').trim()) && (
         <div className="mt-4 rounded-3xl bg-surface p-4 pb-0 shadow-soft sm:p-6">
-          <ContactPanel key={o.id} o={o} api={api} scenario={scenario} google={google} onUpdated={onUpdated} onNext={onAdvance} />
+          <ContactPanel key={o.id} o={o} api={api} scenario={scenario} google={google} homeCity={you.city} onUpdated={onUpdated} onNext={onAdvance} />
           <div className="h-4 sm:h-0" />
         </div>
       )}
