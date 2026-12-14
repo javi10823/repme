@@ -14,7 +14,7 @@ import { sendQuotaOf } from './send-quota.server';
 import { isRemoteRow, schedulingForRow } from './draft';
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
-import { CLASSES, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
+import { CLASSES, cutQuote, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
 
 const PIPELINE = ['contacted', 'replied', 'meeting_proposed'];
 const EMAIL = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
@@ -141,7 +141,7 @@ export async function listFollowups(db: SupabaseClient, userId: string): Promise
     rows.push({
       opportunity_id: o.id, full_name: o.full_name, role: o.role ?? null, organization: o.organization ?? null, status: o.status, state,
       sent_at: o.sent_at ?? null, days_since: daysSince(o.sent_at), sent_to: o.sent_to ?? null, subject: o.subject ?? null,
-      followup_id: f?.id ?? null, received_at: f?.received_at ?? null, from_name: f?.from_name ?? null, snippet: f?.kind === 'reply' ? f.snippet ?? null : null, auto_reply: !!f?.auto_reply,
+      followup_id: f?.id ?? null, received_at: f?.received_at ?? null, from_name: f?.from_name ?? null, snippet: f?.kind === 'reply' && f.snippet ? cutQuote(String(f.snippet)).trim() || null : null, auto_reply: !!f?.auto_reply,
       classification: f?.classification ?? null, wants_meeting: f?.wants_meeting ?? null,
       draft: f?.reply_body ? { subject: f.reply_subject ?? replySubject(f.subject ?? o.subject), body: f.reply_body, version: f.draft_version } : null,
       meeting_link: schedulingForRow(profile, o), alt_link: remote ? null : schedulingUrlOf(profile), place: o.place || o.city || null, why: whyOf(o), link_kind: remote ? 'remote' : 'in_person', can_draft: state === 'needs_reply' && !!f && !f.auto_reply,

@@ -111,7 +111,7 @@ export function judgeThread(messages: GmailMessage[], ownerEmail: string): Threa
 const b64 = (d: string) => Buffer.from(d, 'base64url').toString('utf8');
 const stripHtml = (h: string) => unescapeHtml(h.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/[ \t]+/g, ' ');
 /** Cuts the quoted previous message ("El … escribió:", "On … wrote:", "Original message") from a text. */
-const cutQuote = (t: string) => { const cut = t.search(/(\bel\s[^\n]{5,120}?escribi[oó]:|\bon\s[^\n]{5,120}?wrote:|^\s*-{2,}\s*(original message|mensaje original)|^\s*de:\s.+\n\s*enviado:)/im); return cut > 0 ? t.slice(0, cut) : t; };
+export const cutQuote = (t: string) => { const cut = t.search(/(\bel\s(?:(?:lun|mar|mi[eé]|jue|vie|s[aá]b|dom)[a-zé.]*,?\s+)?\d{1,2}\s(?:de\s)?[a-záé]{3,}[\s\S]{0,140}?escribi[oó]:|\bon\s(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}\s)?[a-z]{3,}\s+\d{1,2}[\s\S]{0,140}?wrote:|^\s*-{2,}\s*(original message|mensaje original)|^\s*de:\s.+\n\s*enviado:)/im); return cut > 0 ? t.slice(0, cut) : t; };
 /** Texto del mensaje (text/plain preferido) sin la cita del hilo anterior ("El … escribió:", "On … wrote:", líneas ">"), máx. `max` caracteres. */
 export function replyText(m: GmailMessage, max = 1500): string {
   const plain: string[] = []; const html: string[] = [];
