@@ -110,3 +110,8 @@ Enviados 3 correos aprobados por el dueño (13/12), desde javier@devlabs.dev, te
 | Rocbird | BM | Caliente | 1a274367b99f73bf |
 | SURUS Labs | FF | Exploratorio | 1a27436805082573 |
 Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles en el mismo hilo; revisar rebotes y respuestas.
+
+### Revisión del 2026-12-14 (Gmail)
+Tanda 1 (enviada el 12/12): 0 rebotes, 0 respuestas en los 6 hilos. Tanda 2 (enviada el 14/12 a las 08:00 ART, 3 hilos): 0 rebotes al momento de revisar. Único rebote de los últimos 3 días: hello@teramot.com (12/12), del otro flujo del dueño.
+Hilo ajeno a esta validación: la respuesta positiva de MostachIA (1/12) derivó en una reunión por Meet el martes 15/12 a las 14:00; registrada aquí como señal de que el mensaje de alianza funciona.
+Seguimiento único de la tanda 1 propuesto para el lunes 21/12 (día 9), en el mismo hilo, pendiente de aprobación del dueño.
