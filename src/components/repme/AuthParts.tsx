@@ -53,6 +53,10 @@ export function GoogleButton() {
   const go = async () => {
     setBusy(true); setErr(null);
     try {
+      // Supabase redirects the browser to a raw JSON error when the provider is off, so ask first.
+      const st = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! } })
+        .then(r => (r.ok ? r.json() : null)).catch(() => null);
+      if (st?.external && st.external.google === false) { setErr(t('auth.google.unavailable')); setBusy(false); return; }
       const { error } = await sb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
       if (error) { setErr(/provider|not enabled|unsupported/i.test(error.message) ? t('auth.google.unavailable') : t('auth.google.error')); setBusy(false); }
     } catch { setErr(t('auth.google.error')); setBusy(false); }
