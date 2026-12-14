@@ -2,7 +2,7 @@
 import { ModeBadge } from './ModeBadge';
 import { Logo } from './Logo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { House, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
+import { House, LogOut, MailCheck, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useI18n, useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
@@ -17,6 +17,7 @@ import { Opportunities } from './Opportunities';
 import { Mission } from './Mission';
 import { Settings } from './Settings';
 import { Contacts } from './Contacts';
+import { Followups } from './Followups';
 import { Admin } from './Admin';
 import { Login } from './Login';
 import { Signup } from './Signup';
@@ -32,7 +33,7 @@ import { Home as HomeScreen } from './Home';
 import { isFollowDue, isTodo } from './Queue';
 import { uuid } from './util';
 
-type Screen = 'home' | 'opps' | 'contacts' | 'mission' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
+type Screen = 'home' | 'opps' | 'contacts' | 'followups' | 'mission' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
 
 export default function App() {
   const t = useT(); const uiLocale = useI18n().locale;
@@ -135,7 +136,7 @@ export default function App() {
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('home'); };
 
-  const nav = [['home', t('home.nav'), House], ['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon],
+  const nav = [['home', t('home.nav'), House], ['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ...(live && me?.is_owner ? [['followups', t('fu.nav'), MailCheck]] as const : []), ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon],
     // Owner only: the API refuses everyone else (FORBIDDEN); hiding the entry is just UI.
     ...(live && me?.is_owner ? [['admin', t('admin.nav'), ShieldCheck]] as const : [])] as const;
   const prof = profile; // never show the fictional demo profile while a real profile is loading
@@ -144,6 +145,7 @@ export default function App() {
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <ContentSkeleton />
     : screen === 'home' ? <HomeScreen dash={dash} profile={profile} me={me} google={google} onMeChange={refreshMe} api={api} live={live} running={running} onFind={find} onOpenOpps={() => setScreen('opps')} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />
+    : screen === 'followups' && live && me?.is_owner ? <Followups api={api} />
     : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />

@@ -1,0 +1,39 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
+import { ApiError } from '@/lib/env.server';
+import { dismissFollowup, draftReply, editReply, listFollowups, readAccess, reviewFollowups, sendReply } from '@/lib/followups.server';
+
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+const Body = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('review') }),
+  z.object({ action: z.literal('draft'), opportunity_id: z.string().uuid() }),
+  z.object({ action: z.literal('edit'), opportunity_id: z.string().uuid(), subject: z.string().min(1).max(200), body: z.string().min(1).max(4000) }),
+  z.object({ action: z.literal('send'), opportunity_id: z.string().uuid(), expected_version: z.number().int().min(0) }),
+  z.object({ action: z.literal('dismiss'), opportunity_id: z.string().uuid(), close: z.boolean().optional() }),
+]);
+
+/** The list ("Seguimientos"). Owner only (Gmail sending/reading is owner-only while the Google app is Internal). Does not call Gmail: the review is explicit (POST review). */
+export const GET = handle(async (req: Request) => {
+  const { user } = await requireUser(req);
+  requireOwner(user);
+  const db = admin();
+  const [list, acc] = await Promise.all([listFollowups(db, user.id), readAccess(db, user.id)]);
+  return NextResponse.json({ ...list, gmail: { connected: acc.connected, can_read: acc.canRead, needs_reconnect: acc.needsReconnect } });
+});
+
+/** Actions. Nothing here sends anything except `send`, which the UI only calls from the owner's "Aprobar y enviar" click. */
+export const POST = handle(async (req: Request) => {
+  const { user } = await requireUser(req);
+  requireOwner(user);
+  const p = Body.safeParse(await req.json().catch(() => null));
+  if (!p.success) throw new ApiError(422, 'INVALID_INPUT', p.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '));
+  const b = p.data;
+  if (b.action === 'review') return NextResponse.json(await reviewFollowups(admin(), user.id));
+  if (b.action === 'draft') { await draftReply(user, b.opportunity_id); return NextResponse.json({ ok: true }); }
+  if (b.action === 'edit') { await editReply(user.id, b.opportunity_id, b.subject, b.body); return NextResponse.json({ ok: true }); }
+  if (b.action === 'dismiss') { await dismissFollowup(user.id, b.opportunity_id, !!b.close); return NextResponse.json({ ok: true }); }
+  return NextResponse.json(await sendReply(user, b.opportunity_id, b.expected_version));
+});

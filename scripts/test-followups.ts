@@ -1,0 +1,122 @@
+// Run: npx tsx scripts/test-followups.ts   (offline: no Gmail, no OpenAI, no Supabase)
+import assert from 'node:assert/strict';
+import { assembleReply, cleanParagraph, daysSince, detectLang, extractMessage, followStateOf, judgeThread, parseAddress, pickMeetingLink, replyHeaders, replySubject, replyText, statusAfterReply, type GmailMessage } from '../src/lib/followups';
+import { buildRaw } from '../src/lib/google';
+import { schedulingForRow } from '../src/lib/draft';
+import { followupDraftQuotaFor, LIMITS } from '../src/lib/access';
+
+const now = Date.parse('2026-12-14T12:00:00Z'); const ago = (d: number) => new Date(now - d * 86400_000).toISOString();
+
+// ---- states: falta responder / esperando / rebotó / seguimiento / cerrar
+const st = (i: Parameters<typeof followStateOf>[0]) => followStateOf(i, now);
+assert.equal(st({ status: 'contacted', sentAt: ago(2), followup: null }), 'waiting');
+assert.equal(st({ status: 'contacted', sentAt: ago(6), followup: null }), 'waiting');
+assert.equal(st({ status: 'contacted', sentAt: ago(7), followup: null }), 'follow_up');
+assert.equal(st({ status: 'contacted', sentAt: ago(13), followup: null }), 'follow_up');
+assert.equal(st({ status: 'contacted', sentAt: ago(14), followup: null }), 'close');
+assert.equal(st({ status: 'replied', sentAt: ago(3), followup: { kind: 'reply', answeredAt: null, dismissedAt: null } }), 'needs_reply');
+assert.equal(st({ status: 'replied', sentAt: ago(30), followup: { kind: 'reply', answeredAt: null, dismissedAt: null } }), 'needs_reply'); // reply beats the day count
+assert.equal(st({ status: 'replied', sentAt: ago(3), followup: { kind: 'reply', answeredAt: ago(1), dismissedAt: null } }), 'answered');
+assert.equal(st({ status: 'replied', sentAt: ago(3), followup: { kind: 'reply', answeredAt: null, dismissedAt: ago(1) } }), 'waiting'); // dismissed: back to the clock
+assert.equal(st({ status: 'contacted', sentAt: ago(3), followup: { kind: 'reply', answeredAt: null, dismissedAt: null, autoReply: true } }), 'waiting'); // out of office is not a reply
+assert.equal(st({ status: 'candidate', sentAt: null, followup: { kind: 'bounce', answeredAt: null, dismissedAt: null } }), 'bounced'); // bounce already processed: person back to "to contact"
+assert.equal(st({ status: 'candidate', sentAt: null, followup: { kind: 'bounce', answeredAt: null, dismissedAt: ago(0) } }), 'none');
+assert.equal(st({ status: 'candidate', sentAt: null, followup: null }), 'none');
+assert.equal(st({ status: 'closed', sentAt: ago(20), followup: null }), 'none');
+assert.equal(st({ status: 'do_not_contact', sentAt: ago(20), followup: null }), 'none');
+assert.equal(st({ status: 'meeting_confirmed', sentAt: ago(20), followup: null }), 'none');
+assert.equal(daysSince(ago(9), now), 9); assert.equal(daysSince(null, now), null);
+
+// ---- meeting link: in person -> in-person link; video call -> remote link; never the other one
+assert.equal(pickMeetingLink({ remote: false, remoteUrl: 'https://cal.example/video', inPersonUrl: 'https://cal.example/coffee' }), 'https://cal.example/coffee');
+assert.equal(pickMeetingLink({ remote: true, remoteUrl: 'https://cal.example/video', inPersonUrl: 'https://cal.example/coffee' }), 'https://cal.example/video');
+assert.equal(pickMeetingLink({ remote: false, remoteUrl: 'https://cal.example/video' }), null);          // no in-person link (e.g. migration 026 not applied): degraded, no link
+assert.equal(pickMeetingLink({ remote: true, inPersonUrl: 'https://cal.example/coffee' }), null);
+assert.equal(pickMeetingLink({ remote: false, inPersonUrl: 'http://insecure.example/x' }), null);        // https only
+assert.equal(pickMeetingLink({ remote: false, inPersonUrl: 'javascript:alert(1)' }), null);
+// through the real profile/row rules (src/lib/draft.ts)
+const prof = { city: 'Rosario, Santa Fe, Argentina', scheduling_url: 'https://cal.example/video', in_person_scheduling_url: 'https://cal.example/coffee' };
+assert.equal(schedulingForRow(prof, { place: 'Rosario', city: 'Rosario', place_km: 2 }), 'https://cal.example/coffee');   // same city: coffee
+assert.equal(schedulingForRow(prof, { place: 'Mendoza', city: 'Mendoza', place_km: 600 }), 'https://cal.example/video'); // other city: video call
+assert.equal(schedulingForRow({ ...prof, in_person_scheduling_url: undefined }, { place: 'Rosario', city: 'Rosario', place_km: 2 }), null);
+
+// ---- reply headers
+assert.equal(replySubject('¿Un café sobre agentes de IA en Rosario?'), 'Re: ¿Un café sobre agentes de IA en Rosario?');
+assert.equal(replySubject('Re: hola'), 'Re: hola'); assert.equal(replySubject('RE: hola'), 'RE: hola'); assert.equal(replySubject(''), 'Re: (sin asunto)');
+assert.deepEqual(replyHeaders({ messageIdHeader: '<abc@mail.gmail.com>', references: null }), { inReplyTo: '<abc@mail.gmail.com>', references: '<abc@mail.gmail.com>' });
+assert.deepEqual(replyHeaders({ messageIdHeader: '<c@x>', references: '<a@x> <b@x>' }), { inReplyTo: '<c@x>', references: '<a@x> <b@x> <c@x>' });
+assert.equal(replyHeaders({ messageIdHeader: '<c@x>', references: '<a@x> <c@x>' })!.references, '<a@x> <c@x>');   // no duplicates
+assert.equal(replyHeaders({ messageIdHeader: null, references: '<a@x>' }), null);
+assert.equal(replyHeaders({ messageIdHeader: 'no-brackets', references: null }), null);
+assert.equal(replyHeaders({ messageIdHeader: '<c@x>\r\nBcc: evil@x', references: null }), null);                  // header injection refused
+const raw = Buffer.from(buildRaw('Me <me@x.com>', 'a@y.com', 'Re: hola', 'Texto', { inReplyTo: '<c@x>', references: '<a@x> <c@x>' }), 'base64url').toString('utf8');
+assert.match(raw, /\r\nIn-Reply-To: <c@x>\r\n/); assert.match(raw, /\r\nReferences: <a@x> <c@x>\r\n/); assert.match(raw, /^From: Me <me@x\.com>\r\nTo: a@y\.com\r\n/);
+assert.ok(!/In-Reply-To/.test(Buffer.from(buildRaw('me@x.com', 'a@y.com', 's', 'b'), 'base64url').toString('utf8')));  // first contact unchanged
+assert.throws(() => buildRaw('me@x.com', 'a@y.com', 's', 'b', { inReplyTo: '<c@x>\nBcc: z@z', references: '<c@x>' }));
+
+// ---- Gmail extraction (fixtures; no network)
+const enc = (s: string) => Buffer.from(s, 'utf8').toString('base64url');
+const H = (o: Record<string, string>) => Object.entries(o).map(([name, value]) => ({ name, value }));
+const sentMsg: GmailMessage = { id: 'm1', threadId: 't1', internalDate: String(now - 3 * 3600_000), labelIds: ['SENT'], snippet: 'Hola Alejandro...', payload: { mimeType: 'text/plain', headers: H({ From: 'Javier Olivieri <me@devlabs.dev>', To: 'ale@x.com', Subject: '¿Un café sobre agentes de IA en Rosario?', 'Message-ID': '<m1@mail.gmail.com>' }), body: { data: enc('Hola Alejandro, ...') } } };
+const replyMsg: GmailMessage = { id: 'm2', threadId: 't1', internalDate: String(now - 1 * 3600_000), labelIds: ['INBOX'], snippet: 'Hola Javier ¿cómo estás?, si, me parece buena idea,  hacer un poco de networking para ver si podríamos llegar a hacer algo en conjunto.\n\nSi te parece cualquier día de esta semana desde mañana hasta el jueves, estoy disponible.', payload: { mimeType: 'multipart/alternative', headers: H({ From: 'Ale DC <ale@x.com>', To: 'me@devlabs.dev', Subject: 'Re: ¿Un café sobre agentes de IA en Rosario?', 'Message-ID': '<m2@mail.gmail.com>', References: '<m1@mail.gmail.com>', 'In-Reply-To': '<m1@mail.gmail.com>' }), parts: [
+  { mimeType: 'text/plain', body: { data: enc('Hola Javier ¿cómo estás?, si, me parece buena idea,  hacer un poco de networking para ver si podríamos llegar a hacer algo en conjunto.\n\nSi te parece cualquier día de esta semana desde mañana hasta el jueves, estoy disponible.\n\nSaludos\n\nEl dom, 13 dic 2026 a las 9:32, Javier Olivieri <me@devlabs.dev> escribió:\n> Hola Alejandro, Leí en tu actividad pública...') } },
+  { mimeType: 'text/html', body: { data: enc('<div>Hola Javier</div>') } }] } };
+const bounceMsg: GmailMessage = { id: 'm3', threadId: 't2', internalDate: String(now), labelIds: ['INBOX'], snippet: 'Address not found', payload: { mimeType: 'multipart/report', headers: H({ From: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>', Subject: 'Delivery Status Notification (Failure)' }), parts: [{ mimeType: 'message/delivery-status' }] } };
+const oooMsg: GmailMessage = { id: 'm4', threadId: 't3', internalDate: String(now), labelIds: ['INBOX'], snippet: 'Estoy fuera de la oficina', payload: { headers: H({ From: 'Bea <bea@x.com>', Subject: 'Respuesta automática: hola', 'Auto-Submitted': 'auto-replied' }) } };
+const me = 'me@devlabs.dev';
+
+const a = extractMessage(replyMsg, me);
+assert.deepEqual({ id: a.id, from: a.fromEmail, name: a.fromName, fromMe: a.fromMe, bounce: a.bounce, auto: a.auto, mid: a.messageIdHeader, refs: a.references }, { id: 'm2', from: 'ale@x.com', name: 'Ale DC', fromMe: false, bounce: false, auto: false, mid: '<m2@mail.gmail.com>', refs: '<m1@mail.gmail.com>' });
+assert.ok(a.snippet.length <= 280 && !/\n/.test(a.snippet));              // short, one line: the only content kept
+assert.equal(extractMessage(sentMsg, me).fromMe, true);
+assert.equal(extractMessage(bounceMsg, me).bounce, true);
+assert.equal(extractMessage(oooMsg, me).auto, true);
+assert.deepEqual(parseAddress('"Ale, DC" <ALE@X.com>'), { name: 'Ale, DC', email: 'ale@x.com' });
+assert.equal(parseAddress('nobody').email, '');
+
+// threads: reply not answered / answered later / bounce / nothing
+let v = judgeThread([sentMsg, replyMsg], me); assert.equal(v.kind, 'reply'); assert.equal((v as { answered: boolean }).answered, false); assert.equal((v as { msg: { id: string } }).msg.id, 'm2');
+v = judgeThread([replyMsg, sentMsg], me); assert.equal(v.kind, 'reply');                                         // order independent
+const mine2: GmailMessage = { ...sentMsg, id: 'm5', internalDate: String(now) };
+v = judgeThread([sentMsg, replyMsg, mine2], me); assert.equal((v as { answered: boolean }).answered, true);        // the owner already answered in Gmail
+assert.equal(judgeThread([sentMsg], me).kind, 'none');
+assert.equal(judgeThread([sentMsg, bounceMsg], me).kind, 'bounce');
+assert.equal((judgeThread([sentMsg, oooMsg], me) as { msg: { auto: boolean } }).msg.auto, true);
+assert.equal(judgeThread([], me).kind, 'none');
+
+// body: text only in memory, quoted history removed, capped
+const txt = replyText(replyMsg);
+assert.match(txt, /estoy disponible/); assert.ok(!/escribió|Leí en tu actividad/.test(txt)); assert.ok(replyText(replyMsg, 40).length <= 40);
+assert.match(replyText({ id: 'h', payload: { mimeType: 'text/html', body: { data: enc('<p>Hola <b>Ana</b></p><style>x{}</style>') } } }), /Hola Ana/);
+
+// ---- reply assembly: link only when it must be there
+assert.equal(detectLang('Hola Alejandro, te escribo por networking', 'Si, me parece buena idea, estoy disponible el jueves'), 'es');
+assert.equal(detectLang('Hi Sam, would love to chat', 'Sounds great, I am available tomorrow'), 'en');
+const sig = 'Javier Olivieri\nAI engineer';
+const ok = assembleReply({ name: 'Alejandro DC', paragraphs: ['¡Qué bueno, gracias por la respuesta!', 'Armemos un café esta semana.'], classification: 'proposes_times', wantsMeeting: true, link: 'https://calendly.com/x/coffee', lang: 'es', signature: sig })!;
+assert.match(ok, /^Hola Alejandro,\n\n¡Qué bueno/); assert.match(ok, /Si te queda cómodo, podés elegir un horario acá: https:\/\/calendly\.com\/x\/coffee\n\nSaludos,\nJavier Olivieri\nAI engineer$/);
+assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Gracias.'], classification: 'declines', wantsMeeting: true, link: 'https://calendly.com/x', lang: 'es', signature: sig })!.includes('calendly'));   // rejection: no link, no insistence
+assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Gracias.'], classification: 'asks_info', wantsMeeting: false, link: 'https://calendly.com/x', lang: 'es', signature: sig })!.includes('calendly'));
+assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Great.'], classification: 'interested', wantsMeeting: true, link: null, lang: 'en', signature: sig })!.includes('http'));
+assert.match(assembleReply({ name: 'Sam Lee', paragraphs: ['Great.'], classification: 'interested', wantsMeeting: true, link: 'https://c.example/x', lang: 'en', signature: sig })!, /^Hi Sam,[\s\S]*pick a time here: https:\/\/c\.example\/x[\s\S]*Best,\nJavier/);
+assert.equal(assembleReply({ name: 'Ale', paragraphs: [], classification: 'other', wantsMeeting: false, link: null, lang: 'es', signature: sig }), null);     // nothing invented
+assert.equal(assembleReply({ name: 'Ale', paragraphs: ['Hola [nombre], gracias'], classification: 'other', wantsMeeting: false, link: null, lang: 'es', signature: sig }), null);
+assert.equal(assembleReply({ name: 'Ale', paragraphs: ['x'], classification: 'out_of_office', wantsMeeting: false, link: null, lang: 'es', signature: sig }), null);
+assert.equal(cleanParagraph('Mirá https://evil.example/x ahora — ya'), 'Mirá ahora, ya');                           // model-written URLs and dashes are removed
+assert.equal(statusAfterReply({ classification: 'declines', wantsMeeting: false, bodyHasLink: false }), 'closed');
+assert.equal(statusAfterReply({ classification: 'proposes_times', wantsMeeting: true, bodyHasLink: true }), 'meeting_proposed');
+assert.equal(statusAfterReply({ classification: 'proposes_times', wantsMeeting: true, bodyHasLink: false }), 'replied');   // proposed nothing concrete
+assert.equal(statusAfterReply({ classification: 'asks_info', wantsMeeting: false, bodyHasLink: false }), 'replied');
+
+// ---- daily cap + refund (fake db, no network)
+const fake = (rpcData: unknown, rpcErr: unknown = null, count = 0) => { const calls: string[] = []; const db = {
+  rpc: async (fn: string) => { calls.push(fn); return fn === 'consume_quota' ? { data: rpcData, error: rpcErr } : { data: null, error: null }; },
+  from: () => { const q: any = { select: () => q, eq: () => q, gte: async () => ({ count, error: null }) }; return q; } } as any; return { db, calls }; };
+(async () => {
+  let f = fake('ok'); let q = await followupDraftQuotaFor(f.db, 'u'); await q.refund(); await q.refund();
+  assert.deepEqual(f.calls, ['consume_quota', 'refund_quota']);                                                    // refund happens once
+  f = fake('day'); await assert.rejects(followupDraftQuotaFor(f.db, 'u'), (e: any) => e.code === 'FOLLOWUP_LIMIT');
+  f = fake(null, { message: 'bad kind' }, LIMITS.followup_draft.day); await assert.rejects(followupDraftQuotaFor(f.db, 'u'), (e: any) => e.code === 'FOLLOWUP_LIMIT'); // fallback: still capped
+  f = fake(null, { message: 'bad kind' }, 1); await followupDraftQuotaFor(f.db, 'u');
+  console.log('test-followups ok');
+})();

@@ -1,6 +1,7 @@
 import 'server-only';
 import { cityCenter, haversineKm, normPlace } from './geo';
-import { isRemoteFor, schedulingUrlOf, searchCityOf, searchPlaceOf } from './geo-steps';
+import { inPersonUrlOf, isRemoteFor, schedulingUrlOf, searchCityOf, searchPlaceOf } from './geo-steps';
+import { pickMeetingLink } from './followups';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { z } from 'zod';
 import { AI } from './ai';
@@ -30,8 +31,10 @@ export async function profileForRow(profile: Profile, o: Opp): Promise<Profile> 
 /** Where the user lives vs where this person is: in-person coffee only when they are in the same city (src/lib/style.ts inPersonOk). */
 export const meetCtxOf = (profile: Record<string, any>, o: Opp): MeetCtx => ({ userCity: String(profile.city ?? ''), personCity: (o.place || o.city || null) as string | null, searchCity: (o.city ?? null) as string | null, km: o.place_km != null ? Number(o.place_km) : null });
 
-/** Booking link for a message about this person: only when the meeting will be a video call (far away OR not in the user's city). */
-export const schedulingForRow = (profile: Record<string, any>, o: Opp): string | null => (isRemoteFor(profile as never, o.place_km) || !inPersonOk(meetCtxOf(profile, o))) ? schedulingUrlOf(profile as never) : null;
+/** Whether the meeting with this person will be a video call (far away OR not in the user's city); otherwise it is an in-person coffee. */
+export const isRemoteRow = (profile: Record<string, any>, o: Opp): boolean => isRemoteFor(profile as never, o.place_km) || !inPersonOk(meetCtxOf(profile, o));
+/** Booking link for a message about this person: video call -> the remote link (scheduling_url); in-person -> the in-person link (in_person_scheduling_url) when the profile has it. Never the other one. */
+export const schedulingForRow = (profile: Record<string, any>, o: Opp): string | null => pickMeetingLink({ remote: isRemoteRow(profile, o), remoteUrl: schedulingUrlOf(profile as never), inPersonUrl: inPersonUrlOf(profile as never) });
 
 /** `opts.previous`: the current draft when the user asks to rewrite it (a different, more specific version). `opts.label`: usage-log label. */
 export async function draftForOpportunity(profile0: Profile, o: Opp, channelKind: string | null, opts: { label?: string; previous?: { subject: string | null; body: string }; version?: number } = {}): Promise<{ subject: string | null; body: string; unchanged?: boolean } | null> {
@@ -69,7 +72,7 @@ ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explor
     if (!d || r.status === 'incomplete') return null;
     const raw = [d.greeting?.trim(), ...d.paragraphs.slice(0, 3).map(p => p.trim())].filter((x): x is string => !!x).join('\n\n');
     if (!raw) return null;
-    const p = polishDraft(channel === 'email' ? d.subject : null, raw, { channel, lang: st.lang, signature: signatureFor(profile as never), keep: [o.full_name, o.organization ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: remote ? schedulingUrlOf(profile as never) : null, meet });
+    const p = polishDraft(channel === 'email' ? d.subject : null, raw, { channel, lang: st.lang, signature: signatureFor(profile as never), keep: [o.full_name, o.organization ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: pickMeetingLink({ remote, remoteUrl: schedulingUrlOf(profile as never), inPersonUrl: inPersonUrlOf(profile as never) }), meet });
     last = { subject: channel === 'email' ? p.subject : null, body: p.body };
     if (!opts.previous || containment(raw, opts.previous.body) < SAME_THRESHOLD) return last;
   }

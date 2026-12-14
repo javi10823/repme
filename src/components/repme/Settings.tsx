@@ -69,8 +69,10 @@ export function Settings({ google, api, live, notice, onGoogle, me }: {
               <div>
                 <p className="font-semibold break-all">{t('settings.gmail.connectedAs', { email: google.email ?? '' })}</p>
                 {reconnect && <p role="alert" className="mt-2 rounded-xl bg-warnbg p-3 text-warn">{t('settings.gmail.needsReconnect')}</p>}
+                {!reconnect && google.can_read === false && <p role="alert" className="mt-2 rounded-xl bg-warnbg p-3 text-warn">{t('settings.gmail.noRead')}</p>}
                 <p className="mt-2 flex items-start gap-2 text-ink2"><ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden /> {t('settings.gmail.scope')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {!reconnect && google.can_read === false && <Btn v="primary" onClick={connect} disabled={!!busy}>{busy === 'connect' ? <><Spinner /> {t('settings.gmail.connecting')}</> : t('settings.gmail.reconnectRead')}</Btn>}
                   {reconnect && <Btn v="primary" onClick={connect} disabled={!!busy}>{busy === 'connect' ? <><Spinner /> {t('settings.gmail.connecting')}</> : t('settings.gmail.reconnect')}</Btn>}
                   {!confirm && <Btn onClick={() => setConfirm(true)} disabled={!!busy}>{t('settings.gmail.disconnect')}</Btn>}
                 </div>

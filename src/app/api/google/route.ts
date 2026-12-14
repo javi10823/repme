@@ -2,15 +2,15 @@ import { NextResponse } from 'next/server';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { env } from '@/lib/env.server';
 import { decrypt } from '@/lib/crypto.server';
-import { googleConfigured } from '@/lib/google';
+import { canReadScope, googleConfigured } from '@/lib/google';
 
 export const runtime = 'nodejs';
 
 /** Connection status. Never returns tokens. `allowed` = Gmail sending is enabled for this account (owner only while the Google app is in testing). */
 export const GET = handle(async (req: Request) => {
   const { user } = await requireUser(req);
-  const { data: acc } = await admin().from('repme_google_accounts').select('email,needs_reconnect').eq('user_id', user.id).maybeSingle();
-  return NextResponse.json({ configured: googleConfigured(), allowed: user.id === env.ownerId, connected: !!acc, email: acc?.email ?? null, needs_reconnect: !!acc?.needs_reconnect });
+  const { data: acc } = await admin().from('repme_google_accounts').select('email,needs_reconnect,scopes').eq('user_id', user.id).maybeSingle();
+  return NextResponse.json({ configured: googleConfigured(), allowed: user.id === env.ownerId, connected: !!acc, email: acc?.email ?? null, needs_reconnect: !!acc?.needs_reconnect, can_read: !!acc && canReadScope(acc.scopes) });
 });
 
 /** Disconnect: revoke at Google (best effort) and delete the stored token. */

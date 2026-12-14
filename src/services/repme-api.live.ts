@@ -1,5 +1,5 @@
 import { sb } from '@/lib/supabase-browser';
-import type { CvSuggestion } from '@/types/ui';
+import type { CvSuggestion, FollowupsView } from '@/types/ui';
 import type { ActionResult, GoogleStatus, MeView, InviteView, DashboardView, ObjectiveMode, OpportunityView, ProfileView } from '@/types/ui';
 import type { AdminSettings, AdminSourcesView, DailyView, LogsPage, LogsSummaryView, SummaryView, UserDetailView, UsersView } from '@/types/admin';
 import type { AdminExportFile, ProfileEditable, RepmeApi } from './repme-api';
@@ -69,6 +69,8 @@ export const liveApi: RepmeApi = {
   },
   deleteAvatar: async () => unwrap<ProfileView>(await call('/api/profile/avatar', { method: 'DELETE' })),
   getGoogle: () => call<GoogleStatus>('/api/google'),
+  getFollowups: () => call<FollowupsView>('/api/followups'),
+  followupAction: (input) => call<Record<string, unknown>>('/api/followups', { method: 'POST', json: input }),
   connectGoogle: () => call<{ authUrl: string }>('/api/google/connect', { method: 'POST' }),
   disconnectGoogle: () => call<{ ok: true }>('/api/google', { method: 'DELETE' }),
   sendOpportunity: (input) => call<OpportunityView>('/api/opportunity/send', { method: 'POST', json: input }),

@@ -25,7 +25,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
   const [f, setF] = useState({
     display_name: profile.display_name, headline: pi.headline ?? '', city: profile.city, years: pi.years_experience?.toString() ?? '', bio: profile.bio,
     value_offer: pi.value_offer ?? '', specialties: pi.specialties.join(', '), skills: pi.skills.join(', '), industries: pi.industries.join(', '),
-    linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '', scheduling: profile.scheduling_url ?? '', devLat: profile.device_lat ?? null as number | null, devLon: profile.device_lon ?? null as number | null,
+    linkedin: pi.linkedin_url ?? '', github: pi.github_url ?? '', portfolio: pi.portfolio_url ?? '', website: profile.website ?? '', contact_url: profile.contact_url ?? '', scheduling: profile.scheduling_url ?? '', inPerson: profile.in_person_scheduling_url ?? '', devLat: profile.device_lat ?? null as number | null, devLon: profile.device_lon ?? null as number | null,
     signature: pi.signature ?? '', goal: profile.goal, batch: Math.min(5, Math.max(1, profile.batch_size || 2)), radius: profile.search_radius_km ?? 0, searchCity: profile.search_city ?? '',
     aff: parsePrefs(profile.affinity_prefs), daily: Math.min(10, Math.max(1, profile.daily_contact_limit || 10)),
   });
@@ -59,7 +59,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
       linkedin_url: link(f.linkedin), github_url: link(f.github), portfolio_url: link(f.portfolio), other_links: pi.other_links,
     };
     const input: ProfileEditable = {
-      display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url), scheduling_url: link(f.scheduling), device_lat: f.devLat, device_lon: f.devLon,
+      display_name: f.display_name.trim(), bio: f.bio.trim(), city: f.city.trim(), goal: f.goal.trim(), website: link(f.website), contact_url: link(f.contact_url), scheduling_url: link(f.scheduling), in_person_scheduling_url: link(f.inPerson), device_lat: f.devLat, device_lon: f.devLon,
       professional_identity: identity, avatar_id: profile.avatar_id, whatsapp_number: profile.whatsapp_number, whatsapp_confirmed: profile.whatsapp_confirmed,
       whatsapp_share_enabled: profile.whatsapp_share_enabled, mode: 'networking', batch_size: f.batch, daily_contact_limit: f.daily, frequency: 'manual', search_radius_km: f.radius, search_city: f.searchCity.trim() || null, affinity_prefs: parsePrefs(f.aff),
     };
@@ -155,6 +155,7 @@ export function Mission({ profile, api, live, onProfile }: { profile: ProfileVie
               <Field label={t('mission.links.website')}><input className={inp} disabled={dis} value={f.website} onChange={e => set('website', e.target.value)} /></Field>
               <Field label={t('mission.links.portfolio')}><input className={inp} disabled={dis} value={f.portfolio} onChange={e => set('portfolio', e.target.value)} /></Field>
               <Field label={t('mission.links.contact')}><input className={inp} disabled={dis} value={f.contact_url} onChange={e => set('contact_url', e.target.value)} /></Field>
+              <Field label={t('mission.links.inPerson')} hint={t('mission.links.inPersonHint')}><input className={inp} disabled={dis} inputMode="url" placeholder="https://calendly.com/tu-usuario/cafe" value={f.inPerson} onChange={e => set('inPerson', e.target.value)} /></Field>
               <Field label={t('mission.links.scheduling')} hint={t('mission.links.schedulingHint')}><input className={inp} disabled={dis} inputMode="url" placeholder="https://calendly.com/tu-usuario/30min" value={f.scheduling} onChange={e => set('scheduling', e.target.value)} /></Field>
             </div>
           </Card>

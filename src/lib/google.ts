@@ -4,8 +4,11 @@ import { admin } from './supabase-server';
 import { ApiError } from './env.server';
 import { decrypt } from './crypto.server';
 
-export const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/gmail.send'];
 export const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+/** Lectura de los hilos que RepMe envió (respuestas y rebotes). gmail.metadata no sirve: no da el cuerpo, que hace falta para redactar la respuesta. Restringido, pero la app es Internal y solo la usa el dueño. */
+export const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+export const SCOPES = ['openid', 'email', SEND_SCOPE, READ_SCOPE];
+export const canReadScope = (scopes: unknown) => String(scopes ?? '').split(/\s+/).includes(READ_SCOPE);
 
 export const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_TOKEN_KEY);
 export function redirectUri(req: Request): string {
@@ -47,10 +50,11 @@ export function fromHeader(name: string | null | undefined, email: string): stri
   if (!n) return email;
   return /^[\x20-\x7e]+$/.test(n) ? `"${n}" <${email}>` : `=?UTF-8?B?${Buffer.from(n, 'utf8').toString('base64')}?= <${email}>`;
 }
-export function buildRaw(from: string, to: string, subject: string, body: string): string {
+export function buildRaw(from: string, to: string, subject: string, body: string, reply?: { inReplyTo: string; references: string }): string {
   const head = [
     `From: ${clean(from)}`, `To: ${clean(to)}`,
     `Subject: =?UTF-8?B?${Buffer.from(clean(subject), 'utf8').toString('base64')}?=`,
+    ...(reply ? [`In-Reply-To: ${clean(reply.inReplyTo)}`, `References: ${clean(reply.references)}`] : []),
     'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64',
   ].join('\r\n');
   return b64url(Buffer.from(`${head}\r\n\r\n${wrap76(Buffer.from(body.replace(/\r?\n/g, '\r\n'), 'utf8').toString('base64'))}`, 'utf8'));

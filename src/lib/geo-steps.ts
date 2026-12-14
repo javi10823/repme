@@ -105,4 +105,6 @@ export function regionOf(label: string | null | undefined): { cc: string | null;
 }
 
 /** The user's booking link when valid (https). Used when the meeting is a video call for ANY reason (distance or a different city), not only km. */
+/** The user's booking link for IN-PERSON meetings (coffee, same city). null until the profile has it (migration 026). */
+export const inPersonUrlOf = (p: object): string | null => { const u = String((p as { in_person_scheduling_url?: unknown }).in_person_scheduling_url ?? '').trim(); return /^https:\/\/\S+$/.test(u) ? u : null; };
 export const schedulingUrlOf = (p: object): string | null => { const u = String((p as { scheduling_url?: unknown }).scheduling_url ?? '').trim(); return /^https:\/\/\S+$/.test(u) ? u : null; };

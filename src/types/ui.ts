@@ -34,7 +34,7 @@ export type ActionResult<T> =
   | { ok: false; code: string; message: string };
 export type ProfileView = {
   user_id: string; display_name: string; bio: string; city: string; goal: string;
-  website: string | null; contact_url: string | null; scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null; mode: ObjectiveMode;
+  website: string | null; contact_url: string | null; scheduling_url?: string | null; in_person_scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null; mode: ObjectiveMode;
   professional_identity: ProfessionalIdentity; avatar_id: number | null;
   whatsapp_number: string | null; whatsapp_confirmed: boolean; whatsapp_share_enabled: boolean;
   batch_size: number; daily_contact_limit: number;
@@ -98,7 +98,7 @@ export type OpportunityView = {
   note?: string | null; replied_at?: string | null; feedback_reason?: string | null;
   created_at: string;
 };
-export type GoogleStatus = { configured: boolean; connected: boolean; email: string | null; needs_reconnect: boolean; allowed: boolean };
+export type GoogleStatus = { configured: boolean; connected: boolean; email: string | null; needs_reconnect: boolean; allowed: boolean; /** gmail.readonly granted (Seguimientos can read replies) */ can_read?: boolean };
 export type RunView = {
   id: string; mode: ObjectiveMode; goal_snapshot: string;
   status: 'running' | 'completed' | 'partial' | 'failed'; stage: string;
@@ -157,3 +157,17 @@ export type MeView = {
 export type InviteView = { code: string; note: string | null; uses: number; max_uses: number; expires_at: string | null; created_at: string };
 
 export type PipelineStatus = 'contacted' | 'replied' | 'meeting_confirmed' | 'closed';
+
+/** Seguimientos: people RepMe emailed where something is missing (src/lib/followups.server.ts). */
+export type FollowState = 'needs_reply' | 'bounced' | 'follow_up' | 'close' | 'waiting';
+export type FollowupRowView = {
+  opportunity_id: string; full_name: string; role: string | null; organization: string | null; status: string; state: FollowState;
+  sent_at: string | null; days_since: number | null; sent_to: string | null; subject: string | null;
+  followup_id: string | null; received_at: string | null; from_name: string | null; snippet: string | null; auto_reply: boolean;
+  classification: 'interested' | 'asks_info' | 'proposes_times' | 'declines' | 'out_of_office' | 'other' | null; wants_meeting: boolean | null;
+  draft: { subject: string; body: string; version: number } | null; meeting_link: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
+};
+export type FollowupsView = { rows: FollowupRowView[]; migration_pending: boolean; gmail: { connected: boolean; can_read: boolean; needs_reconnect: boolean } };
+export type FollowupAction =
+  | { action: 'review' } | { action: 'draft'; opportunity_id: string } | { action: 'edit'; opportunity_id: string; subject: string; body: string }
+  | { action: 'send'; opportunity_id: string; expected_version: number } | { action: 'dismiss'; opportunity_id: string; close?: boolean };

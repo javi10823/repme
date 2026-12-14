@@ -57,8 +57,9 @@ Then plain TypeScript decides (`src/lib/opportunity-score.ts`):
 | `POST /api/run` | Owner only. `{request_id, provided_profiles?}`. One active run per user (409), idempotent by `request_id` |
 | `GET /api/dashboard?mode=networking` | Latest persisted run, opportunities, sources, gates, metrics |
 | `PATCH /api/opportunity` | `edit` / `approve` / `skip` / `undo_skip` / `prepare_copy` / `regenerate_draft` with `expected_version` (409 on conflict). `regenerate_draft` ("Rewrite with AI") writes a new version from the saved facts: spend guard, 10 per user per day, blocked for contacted / do-not-contact people, invalidates the approval |
-| `GET/DELETE /api/google`, `POST /api/google/connect`, `GET /api/google/callback` | Gmail connection: Google OAuth (code + PKCE), scope `gmail.send` only, refresh token encrypted at rest (AES-256-GCM). Owner-only while the Google app is in testing |
+| `GET/DELETE /api/google`, `POST /api/google/connect`, `GET /api/google/callback` | Gmail connection: Google OAuth (code + PKCE), scopes `gmail.send` + `gmail.readonly` (read is used only for the threads RepMe sent, see "Follow-ups"), refresh token encrypted at rest (AES-256-GCM). Owner-only while the Google app is in testing |
 | `POST /api/opportunity/send` | Sends ONE approved email through the connected Gmail on an explicit user click; recipient and body come from the database, once per draft version, daily limit enforced |
+| `GET/POST /api/followups` | Owner only. `GET` = the list (people emailed where a reply, a follow-up or a bounce is missing). `POST` actions: `review` (reads ONLY the Gmail threads RepMe sent), `draft` (classifies the reply and writes an answer with AI: `callAI`, spend guard, 20 per day cap, refund on failure), `edit`, `send` (the owner's "Approve and send" click: same thread, `In-Reply-To`/`References`, once per received message, shares the daily send limit), `dismiss` |
 | `POST /api/event` | `exported` only, after a successful copy |
 | `POST /api/reply` | `409 FEATURE_NOT_ENABLED` |
 
@@ -120,9 +121,21 @@ Tests are offline and use synthetic data only: no network, no Supabase, no OpenA
 
 Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres + RLS, Storage) · OpenAI Responses API · Zod. No ORM, queues, LangGraph, RAG or embeddings.
 
+## Follow-ups (Seguimientos, owner only)
+
+A screen that lists the people RepMe already emailed where something is missing: **needs a reply** (they answered, you did not), **follow up** (no answer from day 7), **close or retry** (day 14), **bounced** (delivery failure: marked automatically with the same mechanism as the "It bounced" button), and the ones still **waiting**. Opening the screen, the "Check replies" button and the daily cron (`/api/cron/maintenance`, best effort) run the review.
+
+- **What it reads:** only the Gmail threads whose id RepMe stored when it sent the message (`gmail_thread_id`, last 60 days, max 40 per pass) with `threads.get`. It never lists, searches or stores your inbox.
+- **What it stores** (`repme_followups`, migration 026): per person only the latest received message: Gmail id, date, sender address/name, subject, a snippet of at most 280 characters, a classification and the reply draft. The full thread and the body of the received message are **not** stored: when a reply has to be written the message is read again from Gmail, kept in memory for that call and sent to OpenAI as data.
+- **Scope decision:** `gmail.readonly`. `gmail.metadata` was discarded because it returns no message body (needed to write a reply) and cannot be combined with search. `gmail.readonly` is a restricted scope, but the Google app of the project has an *Internal* consent screen and only the owner (Workspace account) uses it, so no Google verification is needed. Going public or opening it to other users would require verification (and a security assessment). If the Gmail was connected before this feature (send only), the screen and Settings show a notice with a **Reconnect** button; sending keeps working meanwhile.
+- **Reply drafting:** `draft` classifies the reply (interested / asks for info / proposes times / declines / out of office / other) and writes 1 to 3 short paragraphs in the language and tone of the original message, from facts only (what the person wrote, what is saved about them, the owner's profile). The server adds the greeting, the booking link and the signature; model-written URLs are stripped. A rejection gets a kind closing (no link, closes the conversation when sent).
+- **Booking link:** in-person meeting (coffee, same city, `inPersonOk`) uses `profiles.in_person_scheduling_url` (editable in Mission → Links); video call uses the existing `scheduling_url`. Never the other one; no link if the right one is empty. It is also added to the first message of NEW opportunities when the meeting is in person. Without migration 026 everything works without the in-person link.
+- **Nothing is sent automatically.** The draft is editable; "Approve and send" is the owner's click, sends in the same thread, once per received message, and counts toward the daily limit. If Gmail fails the error is shown and nothing is marked as sent.
+- Not tried live yet (see `docs/MOTOR-LOG.md`, 2026-12-14). Stage 2 ideas: `docs/PLAN-SEGUIMIENTOS.md`.
+
 ## Gmail sending (setup)
 
-Create a Google Cloud OAuth client (Web), enable the Gmail API, and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (`openssl rand -base64 32`) and optionally `GOOGLE_REDIRECT_URI`. Redirect URI: `<origin>/api/google/callback`. In testing mode Google limits test users and expires refresh tokens after 7 days; `gmail.send` is a sensitive scope that needs Google verification to go public. Apply `supabase/migrations/004_gmail.sql`.
+Create a Google Cloud OAuth client (Web), enable the Gmail API, and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (`openssl rand -base64 32`) and optionally `GOOGLE_REDIRECT_URI`. Redirect URI: `<origin>/api/google/callback`. In testing mode Google limits test users and expires refresh tokens after 7 days; `gmail.send` is a sensitive scope and `gmail.readonly` (Follow-ups) a restricted one: both need Google verification to go public (with an *Internal* consent screen neither does). Apply `supabase/migrations/004_gmail.sql` and `026_followups.sql`; after deploying Follow-ups, reconnect Gmail once in Settings to grant the read permission.
 
 ## Access emails (Supabase Auth)
 

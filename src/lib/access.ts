@@ -1,5 +1,5 @@
 import 'server-only';
-import type { User } from '@supabase/supabase-js';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { admin } from './supabase-server';
 import { ApiError, env } from './env.server';
 import { log, track } from './log';
@@ -10,7 +10,7 @@ import type { BudgetView } from '@/types/admin';
 export type Plan = 'owner' | 'beta' | 'waitlist';
 export type Kind = 'run' | 'cv';
 /** Beta quotas, shown to the user in the UI. UTC days/months. */
-export const LIMITS = { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 }, invite: { day: 10, month: 50 }, page_read: { day: 20, month: 300 }, regen_draft: { day: 10, month: 150 } } as const;
+export const LIMITS = { run: { day: 3, month: 15 }, cv: { day: 3, month: 3 }, invite: { day: 10, month: 50 }, page_read: { day: 20, month: 300 }, regen_draft: { day: 10, month: 150 }, followup_draft: { day: 20, month: 300 } } as const;
 export const TERMS_VERSION = process.env.TERMS_VERSION || '2026-12';
 
 export async function accessOf(user: User): Promise<{ plan: Plan; monthlyUsdCap: number | null }> {
@@ -174,4 +174,24 @@ export async function regenDraftQuota(user: User): Promise<{ refund: () => Promi
   if (e2) throw new ApiError(503, 'REGEN_UNAVAILABLE', 'Rewriting is not available right now');
   if ((count ?? 0) >= LIMITS.regen_draft.day) throw new ApiError(429, 'REGEN_LIMIT', 'You reached today\'s limit of rewrites');
   return none;
+}
+
+/**
+ * Draft of a reply to a received message (Seguimientos): 20 per day, 300 per month; each one is a paid OpenAI call. The cap applies to the OWNER too
+ * (the feature is owner-only, so exempting him would leave no cap at all). Same pattern as regenDraftQuota: atomic via consume_quota (migration 026),
+ * with a fallback that counts today's 'followup_reply' rows of repme_usage_log. Returns a refund for failed attempts.
+ */
+export const followupDraftQuota = (user: User) => followupDraftQuotaFor(admin(), user.id);
+export async function followupDraftQuotaFor(db: Pick<SupabaseClient, 'rpc' | 'from'>, userId: string): Promise<{ refund: () => Promise<void> }> {
+  const { data, error } = await db.rpc('consume_quota', { p_user: userId, p_kind: 'followup_draft', p_day_limit: LIMITS.followup_draft.day, p_month_limit: LIMITS.followup_draft.month });
+  if (!error) {
+    if (data !== 'ok') throw new ApiError(429, 'FOLLOWUP_LIMIT', 'You reached the daily limit of reply drafts');
+    let done = false;
+    return { refund: async () => { if (done) return; done = true; await db.rpc('refund_quota', { p_user: userId, p_kind: 'followup_draft' }); } };
+  }
+  const since = new Date(); since.setUTCHours(0, 0, 0, 0);
+  const { count, error: e2 } = await db.from('repme_usage_log').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('pass_label', 'followup_reply').gte('created_at', since.toISOString());
+  if (e2) throw new ApiError(503, 'FOLLOWUP_UNAVAILABLE', 'Reply drafts are not available right now');
+  if ((count ?? 0) >= LIMITS.followup_draft.day) throw new ApiError(429, 'FOLLOWUP_LIMIT', 'You reached the daily limit of reply drafts');
+  return { refund: async () => {} };
 }

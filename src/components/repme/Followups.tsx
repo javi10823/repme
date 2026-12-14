@@ -1,0 +1,172 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MailCheck, RefreshCw, Send, Sparkles, TriangleAlert } from 'lucide-react';
+import { useT } from '@/i18n';
+import type { TKey } from '@/i18n/dict';
+import { errText } from '@/i18n/errors';
+import type { RepmeApi } from '@/services/repme-api';
+import type { FollowupRowView, FollowupsView, FollowState } from '@/types/ui';
+import { Btn, Card, Chip, Spinner } from './ui';
+
+const TONE: Record<FollowState, 'amber' | 'red' | 'mint' | 'gray'> = { needs_reply: 'mint', bounced: 'red', follow_up: 'amber', close: 'amber', waiting: 'gray' };
+
+/** "Seguimientos": people RepMe emailed where something is missing. The agent reads only the threads RepMe sent; every send needs the owner's click. */
+export function Followups({ api }: { api: RepmeApi }) {
+  const t = useT();
+  const [view, setView] = useState<FollowupsView | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const alive = useRef(true);
+
+  const load = useCallback(async () => {
+    const r = await api.getFollowups();
+    if (!alive.current) return null;
+    if (r.ok) { setView(r.data); setErr(null); return r.data; }
+    setErr(errText(t, r.code, r.message)); return null;
+  }, [api, t]);
+
+  const review = useCallback(async () => {
+    setReviewing(true); setInfo(null); setErr(null);
+    const r = await api.followupAction({ action: 'review' });
+    if (!alive.current) return;
+    if (r.ok) { const d = r.data as { checked: number; replies: number; bounces: number; errors: number }; setInfo(t('fu.reviewed', { n: d.checked, r: d.replies, b: d.bounces }) + (d.errors ? t('fu.reviewedErrors', { e: d.errors }) : '')); }
+    else setErr(errText(t, r.code, r.message));
+    await load();
+    if (alive.current) setReviewing(false);
+  }, [api, load, t]);
+
+  // Opening the view: show the list at once, then check Gmail (only if the read permission is there).
+  useEffect(() => {
+    alive.current = true;
+    (async () => { const v = await load(); if (v?.gmail.connected && v.gmail.can_read && !v.gmail.needs_reconnect && !v.migration_pending) await review(); })();
+    return () => { alive.current = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once on open
+
+  const connect = async () => {
+    const r = await api.connectGoogle();
+    if (!r.ok) { setErr(errText(t, r.code, r.message)); return; }
+    window.location.assign(r.data.authUrl);
+  };
+  const g = view?.gmail;
+  const canReview = !!g?.connected && g.can_read && !g.needs_reconnect && !view?.migration_pending;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-[22px] font-bold sm:text-[28px]"><MailCheck size={24} aria-hidden /> {t('fu.title')}</h1>
+        <Btn onClick={review} disabled={reviewing || !canReview}>{reviewing ? <><Spinner /> {t('fu.reviewing')}</> : <><RefreshCw size={16} aria-hidden /> {t('fu.review')}</>}</Btn>
+      </div>
+      <p className="mt-1 max-w-2xl text-[14px] text-ink2">{t('fu.intro')}</p>
+      <div role="status" aria-live="polite">
+        {info && <p className="mt-3 rounded-xl bg-tint p-3 text-[14px] text-primary">{info}</p>}
+        {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
+      </div>
+      {view?.migration_pending && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{t('fu.migration')}</p>}
+      {g && !g.connected && <p className="mt-3 rounded-xl bg-neutral p-3 text-[14px] text-ink2">{t('fu.notConnected')}</p>}
+      {g && g.connected && (!g.can_read || g.needs_reconnect) && (
+        <div role="alert" className="mt-3 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl bg-warnbg p-4 text-[14px] text-warn">
+          <div><p className="flex items-center gap-2 font-semibold"><TriangleAlert size={16} aria-hidden /> {t('fu.noRead.title')}</p><p className="mt-1">{g.needs_reconnect ? t('fu.reauth.body') : t('fu.noRead.body')}</p></div>
+          <Btn v="primary" onClick={connect}>{t('fu.connect')}</Btn>
+        </div>
+      )}
+      {!view && !err ? <p className="mt-6 text-ink2">{t('fu.loading')}</p>
+        : view && !view.rows.length ? <p className="mt-6 rounded-xl bg-neutral p-4 text-[14px] text-ink2">{t('fu.empty')}</p>
+        : <ul className="mt-5 grid gap-3">{view?.rows.map(r => <li key={r.opportunity_id}><FollowCard row={r} api={api} onChange={load} setInfo={setInfo} /></li>)}</ul>}
+    </div>
+  );
+}
+
+function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; api: RepmeApi; onChange: () => Promise<unknown>; setInfo: (s: string | null) => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState<null | 'draft' | 'send' | 'dismiss'>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [subject, setSubject] = useState(r.draft?.subject ?? '');
+  const [body, setBody] = useState(r.draft?.body ?? '');
+  const ver = r.draft?.version ?? 0;
+  useEffect(() => { setSubject(r.draft?.subject ?? ''); setBody(r.draft?.body ?? ''); }, [r.draft?.version]); // eslint-disable-line react-hooks/exhaustive-deps -- reset only when the server draft changes
+  const who = [r.role, r.organization].filter(Boolean).join(' · ');
+  const when = r.days_since === null ? '' : r.days_since === 0 ? t('fu.sentToday') : t('fu.sent', { n: r.days_since });
+  const fail = (c: string, m: string) => { setErr(errText(t, c, m)); setBusy(null); };
+
+  const draft = async () => {
+    setBusy('draft'); setErr(null);
+    const x = await api.followupAction({ action: 'draft', opportunity_id: r.opportunity_id });
+    if (!x.ok) return fail(x.code, x.message);
+    await onChange(); setBusy(null);
+  };
+  /** The click on this button IS the approval: save the (possibly edited) text, then send what is stored. */
+  const approve = async () => {
+    setBusy('send'); setErr(null); setInfo(null);
+    let version = ver;
+    if (body !== r.draft?.body || subject !== r.draft?.subject) {
+      const e = await api.followupAction({ action: 'edit', opportunity_id: r.opportunity_id, subject, body });
+      if (!e.ok) return fail(e.code, e.message);
+      version = ver + 1;
+    }
+    const s = await api.followupAction({ action: 'send', opportunity_id: r.opportunity_id, expected_version: version });
+    if (!s.ok) return fail(s.code, s.message);
+    const st = (s.data as { status?: string }).status;
+    setInfo(t(st === 'closed' ? 'fu.draft.sentClosed' : st === 'meeting_proposed' ? 'fu.draft.sentMeeting' : 'fu.draft.sent'));
+    await onChange(); setBusy(null);
+  };
+  const dismiss = async (close: boolean) => {
+    setBusy('dismiss'); setErr(null);
+    const x = await api.followupAction({ action: 'dismiss', opportunity_id: r.opportunity_id, close });
+    if (!x.ok) return fail(x.code, x.message);
+    await onChange(); setBusy(null);
+  };
+  const note = r.state === 'bounced' ? t('fu.note.bounced') : r.state === 'follow_up' ? t('fu.note.follow_up', { n: r.days_since ?? 0 }) : r.state === 'close' ? t('fu.note.close', { n: r.days_since ?? 0 }) : r.state === 'waiting' ? (r.auto_reply ? t('fu.autoReply') : t('fu.note.waiting')) : '';
+  const hasLink = !!r.meeting_link && body.includes(r.meeting_link);
+
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[16px] font-bold">{r.full_name}</p>
+          {who && <p className="text-[13px] text-ink2">{who}</p>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {r.classification && r.state === 'needs_reply' && <Chip>{t(`fu.class.${r.classification}` as TKey)}</Chip>}
+          <Chip tone={TONE[r.state]}>{t(`fu.state.${r.state}` as TKey)}</Chip>
+        </div>
+      </div>
+      {when && <p className="mt-1 text-[12px] text-ink3">{when}{r.sent_to ? ` · ${r.sent_to}` : ''}</p>}
+      {r.snippet && r.state === 'needs_reply' && (
+        <blockquote className="mt-3 rounded-xl border-l-4 border-primary bg-neutral p-3 text-[14px]"><span className="block text-[12px] font-semibold text-ink2">{t('fu.theySaid')}{r.from_name ? ` · ${r.from_name}` : ''}</span>{r.snippet}</blockquote>
+      )}
+      {note && <p className="mt-2 text-[13px] text-ink2">{note}</p>}
+      {err && <p role="alert" className="mt-2 rounded-xl bg-errbg p-2 text-[13px] text-err">{err}</p>}
+
+      {r.state === 'needs_reply' && (
+        <div className="mt-3">
+          {!r.draft ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Btn v="primary" onClick={draft} disabled={!!busy || !r.can_draft}>{busy === 'draft' ? <><Spinner /> {t('fu.draft.busy')}</> : <><Sparkles size={16} aria-hidden /> {t('fu.draft.btn')}</>}</Btn>
+              {r.classification && <p className="text-[13px] text-ink2">{t('fu.draft.none')}</p>}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-line p-3">
+              <p className="text-[13px] font-semibold">{t('fu.draft.title')}</p>
+              <p className="text-[12px] text-ink2">{t('fu.draft.hint')}</p>
+              {r.classification === 'declines' && <p className="mt-1 text-[12px] text-ink2">{t('fu.declines.hint')}</p>}
+              <label className="mt-2 block text-[12px] font-semibold text-ink2">{t('fu.draft.subject')}
+                <input className="mt-1 w-full rounded-lg border border-input bg-surface px-3 py-2 text-[14px] font-normal text-ink" value={subject} onChange={e => setSubject(e.target.value)} maxLength={200} disabled={!!busy} />
+              </label>
+              <textarea aria-label={t('fu.draft.title')} className="mt-2 min-h-48 w-full rounded-lg border border-input bg-surface px-3 py-2 text-[14px] text-ink" value={body} onChange={e => setBody(e.target.value)} maxLength={4000} disabled={!!busy} />
+              {r.wants_meeting && r.classification !== 'declines' && <p className="mt-1 text-[12px] text-ink2">{hasLink ? t('fu.draft.link', { url: r.meeting_link ?? '' }) + ` (${t(`fu.link.${r.link_kind}` as TKey)})` : r.meeting_link ? '' : t('fu.draft.noLink')}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Btn v="primary" onClick={approve} disabled={!!busy || !body.trim() || !subject.trim()}>{busy === 'send' ? <><Spinner /> {t('fu.draft.sending')}</> : <><Send size={16} aria-hidden /> {t('fu.draft.approve')}</>}</Btn>
+                <Btn onClick={draft} disabled={!!busy}>{busy === 'draft' ? <><Spinner /> {t('fu.draft.busy')}</> : t('fu.draft.rewrite')}</Btn>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {(r.state === 'needs_reply' || r.state === 'close' || r.state === 'follow_up') && <Btn v="ghost" onClick={() => dismiss(true)} disabled={!!busy}>{t('fu.close.btn')}</Btn>}
+        {(r.state === 'bounced' || r.state === 'needs_reply') && <Btn v="ghost" onClick={() => dismiss(false)} disabled={!!busy}>{t('fu.dismiss')}</Btn>}
+      </div>
+    </Card>
+  );
+}

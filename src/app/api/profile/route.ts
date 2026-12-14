@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
+import { isMissingColumn } from '@/lib/contact-refresh';
 import { getOrCreateProfile, signedAvatar } from '@/lib/profile';
 import { cityCenter, haversineKm, resolveArea } from '@/lib/geo';
 
@@ -19,7 +20,7 @@ const Identity = z.object({
 });
 const Body = z.object({
   display_name: z.string().min(1).max(120), bio: z.string().min(1).max(4000), city: z.string().min(1).max(160),
-  goal: z.string().max(1000), website: url.nullable(), contact_url: url.nullable(), scheduling_url: url.nullable().optional(),
+  goal: z.string().max(1000), website: url.nullable(), contact_url: url.nullable(), scheduling_url: url.nullable().optional(), in_person_scheduling_url: url.nullable().optional(),
   device_lat: z.number().min(-90).max(90).nullable().optional(), device_lon: z.number().min(-180).max(180).nullable().optional(),
   professional_identity: Identity.optional(), avatar_id: z.number().int().min(1).max(10).nullable().optional(),
   whatsapp_number: z.string().max(30).nullable().optional(), whatsapp_confirmed: z.boolean().optional(),
@@ -57,7 +58,14 @@ export const POST = handle(async (req: Request) => {
   // A search city somewhere else must resolve: falling back silently to the home city would search the wrong place.
   if (searchCity && !geo) throw new ApiError(422, 'INVALID_INPUT', 'search_city: could not locate that city');
   if (geo) { const hc = dev.lat != null && dev.lon != null ? { lat: dev.lat, lon: dev.lon } : await cityCenter(d.city).catch(() => null); geo = { ...geo, radius_km: radius, nearby: radius > 0 ? geo.nearby : [], ...(hc && (searchCity || dev.lat != null) ? { home_km: Math.round(haversineKm(hc.lat, hc.lon, geo.lat, geo.lon)), ...(dev.lat != null ? { from_device: true } : {}) } : {}) } as typeof geo; }
-  const { data, error } = await admin().from('repme_profiles').update({ ...d, ...(dev.lat != null && dev.lon != null ? { device_lat: Math.round(dev.lat * 100) / 100, device_lon: Math.round(dev.lon * 100) / 100 } : { device_lat: null, device_lon: null }), search_city: searchCity || null, ...(d.affinity_prefs ? { affinity_prefs: parsePrefs(d.affinity_prefs) } : {}), search_radius_km: radius, geo: radius > 0 || searchCity ? geo : null }).eq('user_id', user.id).select('*').single();
+  const upd = { ...d, ...(dev.lat != null && dev.lon != null ? { device_lat: Math.round(dev.lat * 100) / 100, device_lon: Math.round(dev.lon * 100) / 100 } : { device_lat: null, device_lon: null }), search_city: searchCity || null, ...(d.affinity_prefs ? { affinity_prefs: parsePrefs(d.affinity_prefs) } : {}), search_radius_km: radius, geo: radius > 0 || searchCity ? geo : null } as Record<string, unknown>;
+  let { data, error } = await admin().from('repme_profiles').update(upd).eq('user_id', user.id).select('*').single();
+  if (error && isMissingColumn(error) && 'in_person_scheduling_url' in upd) {
+    // Migration 026 not applied yet: save everything else; a link the user typed is not silently dropped.
+    if (upd.in_person_scheduling_url) throw new ApiError(503, 'MIGRATION_PENDING', 'Apply migration 026 (supabase/migrations/026_followups.sql) to save the in-person booking link');
+    delete upd.in_person_scheduling_url;
+    ({ data, error } = await admin().from('repme_profiles').update(upd).eq('user_id', user.id).select('*').single());
+  }
   if (error) throw new ApiError(503, 'DB_ERROR', 'Could not save profile');
   return NextResponse.json({ profile: await view(data), capabilities: CAPS });
 });

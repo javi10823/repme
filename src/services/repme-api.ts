@@ -1,6 +1,6 @@
 import type {
   GoogleStatus, MeView, InviteView, PipelineStatus, ActionResult, ObjectiveMode, Scenario,
-  ProfileView, OpportunityView, DashboardView, ReplyAnalysisView, ProfessionalIdentity, CvSuggestion, ContactChannel
+  ProfileView, OpportunityView, DashboardView, ReplyAnalysisView, ProfessionalIdentity, CvSuggestion, ContactChannel, FollowupsView, FollowupAction
 } from '@/types/ui';
 import type {
   AdminSettings, AdminSourcesView, SourceUpdate, DailyView, ExportFormat, ExportType, LogLevel, LogSource, LogsPage, LogsSummaryView, PricingInput,
@@ -14,7 +14,7 @@ export type ProfileEditable = {
   goal: string;
   website: string | null;
   contact_url: string | null;
-  scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null;
+  scheduling_url?: string | null; in_person_scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null;
   professional_identity: ProfessionalIdentity; avatar_id: number | null;
   whatsapp_number: string | null; whatsapp_confirmed: boolean; whatsapp_share_enabled: boolean;
   mode: ObjectiveMode;
@@ -73,6 +73,9 @@ export interface RepmeApi {
   getGoogle(): Promise<ActionResult<GoogleStatus>>;
   connectGoogle(): Promise<ActionResult<{ authUrl: string }>>;
   disconnectGoogle(): Promise<ActionResult<{ ok: true }>>;
+  getFollowups(): Promise<ActionResult<FollowupsView>>;
+  /** review = read the replies/bounces of the threads RepMe sent; draft = write a reply with AI; edit = save the edited draft; send = send it in the same thread (owner click only); dismiss. */
+  followupAction(input: FollowupAction): Promise<ActionResult<Record<string, unknown>>>;
   sendOpportunity(input: { id: string; expected_version: number }): Promise<ActionResult<OpportunityView>>;
   /** Plan (beta/waitlist/owner), onboarding state and remaining quota. */
   getMe(): Promise<ActionResult<MeView>>;
