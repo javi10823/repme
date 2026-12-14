@@ -83,6 +83,7 @@ export const contactpanel: Record<keyof typeof es, string> = {
   "cp.conflict": "This draft changed in another tab. Your text is still here.",
   "cp.style.wrongCity": "proposes coffee in another city: use a video call",
   "cp.regen.btn": "Rewrite with AI",
+  "cp.regen.forChannel": "Write a version for {channel}",
   "cp.regen.busy": "Rewriting…",
   "cp.regen.confirm": "You edited the message. Rewriting with AI replaces the current text (including your changes) and it needs approving again. Continue?",
   "cp.regen.hint": "Writes another version from the facts saved about this person. Max 10 per day.",

@@ -83,6 +83,7 @@ export const contactpanel = {
   "cp.conflict": "Este borrador cambió en otra pestaña. Tu texto sigue aquí.",
   "cp.style.wrongCity": "propone un café en otra ciudad: usá videollamada",
   "cp.regen.btn": "Reescribir con IA",
+  "cp.regen.forChannel": "Escribir versión para {channel}",
   "cp.regen.busy": "Reescribiendo…",
   "cp.regen.confirm": "Editaste el mensaje. Si lo reescribís con IA, se reemplaza el texto actual (incluidos tus cambios) y hay que volver a aprobarlo. ¿Seguir?",
   "cp.regen.hint": "Genera otra versión con los datos guardados de la persona. Máx. 10 por día.",

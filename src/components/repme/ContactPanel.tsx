@@ -233,7 +233,7 @@ export function ContactPanel({ o, api, scenario, google, homeCity, onUpdated, on
   /** "Rewrite with AI": a new version from the saved facts. Asks first when the user edited the text (it would be replaced). Errors are shown, never faked. */
   const regen = () => run('regen', async () => {
     if (dirty && !window.confirm(t('cp.regen.confirm'))) return;
-    const r = await api.updateOpportunity({ id: o.id, action: 'regenerate_draft', expected_version: o.draft_version });
+    const r = await api.updateOpportunity({ id: o.id, action: 'regenerate_draft', expected_version: o.draft_version, ...(c && c.raw !== o.recommended_channel ? { channel: c.raw } : {}) });
     if (!r.ok) return fail(r.code, r.message);
     setSubject(r.data.subject ?? ''); setBody(r.data.body ?? ''); setNoteTouched(false); onUpdated(r.data);
   });
@@ -401,7 +401,7 @@ export function ContactPanel({ o, api, scenario, google, homeCity, onUpdated, on
         </button>
         {action!.id !== 'copy' && action!.id !== 'copy_phone' && <button type="button" onClick={copyOnly} disabled={blocked} className={textBtnCls}>{busy === 'copy' ? <Spinner /> : <Copy size={15} aria-hidden />} <span className="max-sm:sr-only">{t('cp.act.copy')}</span></button>}
         <button type="button" onClick={alreadySent} disabled={!!busy || blocked} className={textBtnCls}>{busy === 'sent' ? <Spinner /> : <Check size={15} aria-hidden />} {t('cp.sent.already')}</button>
-        <button type="button" onClick={regen} disabled={!!busy} title={t('cp.regen.hint')} aria-busy={busy === 'regen'} className={textBtnCls}>{busy === 'regen' ? <Spinner /> : <Sparkles size={15} aria-hidden />} {busy === 'regen' ? t('cp.regen.busy') : t('cp.regen.btn')}</button>
+        <button type="button" onClick={regen} disabled={!!busy} title={t('cp.regen.hint')} aria-busy={busy === 'regen'} className={textBtnCls}>{busy === 'regen' ? <Spinner /> : <Sparkles size={15} aria-hidden />} {busy === 'regen' ? t('cp.regen.busy') : c.raw !== o.recommended_channel ? t('cp.regen.forChannel', { channel: chName(c.kind) }) : t('cp.regen.btn')}</button>
         <button type="button" onClick={skip} disabled={!!busy} className={`${textBtnCls} text-ink2`}>{busy === 'skip' ? <Spinner /> : null} {t('cp.act.skip')}</button>
       </div>
       <p className="text-[12px] text-ink2">{t('cp.neverSends')}</p>
