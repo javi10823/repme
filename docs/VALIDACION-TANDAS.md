@@ -101,3 +101,12 @@ Aprendizaje para el motor: el buscador web casi no indexa startups tan chicas; A
 | Commet | GI, cofundador y CEO | ~3 | verified | **sí** | no se consultó | bloqueada por la regla de catch-all; Apollo la ubica en San Francisco |
 | NotChatbot | MR, fundador y CEO | ~14 | verified | **sí** | no se consultó | bloqueada por la regla de catch-all |
 Ninguna figura en 'Control de envíos'. La tanda 2 queda en 3 mensajes (2 calientes y 1 exploratorio), pendientes de aprobación del dueño.
+
+## Tanda 2: envío (2026-12-14)
+Enviados 3 correos aprobados por el dueño (13/12), desde javier@devlabs.dev, texto plano, con línea de baja. Verificado antes: ninguna figuraba en 'Control de envíos'. Filas agregadas a la hoja.
+| Empresa | Iniciales | Grupo | Id de hilo (Gmail) |
+|---|---|---|---|
+| Rexia | AC | Caliente | 1a27436722dadbd2 |
+| Rocbird | BM | Caliente | 1a274367b99f73bf |
+| SURUS Labs | FF | Exploratorio | 1a27436805082573 |
+Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles en el mismo hilo; revisar rebotes y respuestas.
