@@ -140,7 +140,8 @@ export const PATCH = handle(async (req: Request) => {
     const rec = (b.channel ?? o.recommended_channel) as string | null; // only a channel this person really has: never invented
     if (b.channel && !kinds.includes(b.channel)) throw new ApiError(422, 'INVALID_INPUT', 'channel not available for this person');
     const profile = await getOrCreateProfile(user);
-    const draft = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: user.id }, o, rec, { label: 'regenerate_draft', previous: { subject: o.subject, body: o.body } }).catch(() => null);
+    const draft = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: user.id }, o, rec, { label: 'regenerate_draft', previous: { subject: o.subject, body: o.body }, version: o.draft_version }).catch(() => null);
+    if (draft?.unchanged) { await quota.refund().catch(() => {}); throw new ApiError(409, 'DRAFT_UNCHANGED', 'The AI could not write a clearly different version from the saved facts'); }
     if (!draft) { await quota.refund().catch(() => {}); throw new ApiError(502, 'DRAFT_FAILED', 'Could not write the draft. Try again.'); }
     const { data: upd } = await db.from('repme_opportunities').update({
       subject: draft.subject, body: draft.body, recommended_channel: rec, draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate', draft_trace_valid: true,

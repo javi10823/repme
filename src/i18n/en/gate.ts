@@ -13,6 +13,7 @@ export const gate: Record<keyof typeof es, string> = {
   "errors.INVALID_INVITE": "That code is not valid, was already used, or has expired. Check it and try again.",
   "errors.TOO_MANY_ATTEMPTS": "Too many attempts. Wait a few minutes before trying again.",
   "errors.INVITE_EMAIL_TAKEN": "That email already has an account. Sign in or reset your password.",
+  "errors.DRAFT_UNCHANGED": "The AI could not write a clearly different version from this person's saved facts. Edit the text by hand or try again.",
   "errors.NOT_ENTITLED": "Your account does not have access yet. Redeem an invitation code to activate it.",
   "errors.RUNS_DISABLED": "Searches are temporarily paused. Please try again later."
 };
