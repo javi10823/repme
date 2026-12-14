@@ -12,6 +12,7 @@ export const gate = {
   "gate.signOut": "Cerrar sesión",
   "errors.INVALID_INVITE": "Ese código no es válido, ya se usó o venció. Revísalo e inténtalo de nuevo.",
   "errors.TOO_MANY_ATTEMPTS": "Demasiados intentos. Espera unos minutos antes de volver a probar.",
+  "errors.INVITE_EMAIL_TAKEN": "Ese email ya tiene una cuenta. Inicia sesión o restablece tu contraseña.",
   "errors.NOT_ENTITLED": "Tu cuenta todavía no tiene acceso. Canjea un código de invitación para activarla.",
   "errors.RUNS_DISABLED": "Las búsquedas están pausadas temporalmente. Inténtalo más tarde."
 } as const;

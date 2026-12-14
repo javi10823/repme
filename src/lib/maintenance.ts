@@ -1,6 +1,8 @@
 import 'server-only';
 import { admin } from './supabase-server';
 import { log } from './log';
+import { isStaleClaim } from './invite-claim';
+import { releaseInviteUse } from './invite-db';
 
 /** The run endpoint has maxDuration 300 s; a run still 'running' after this long lost its function (timeout/crash) and will never finish. */
 export const STALE_RUN_MS = 6 * 60_000;
@@ -36,4 +38,26 @@ export async function purgeExpired(): Promise<{ opportunities: number; logs: num
   const res = { opportunities: data?.length ?? 0, logs: typeof n === 'number' ? n : 0 };
   log('info', 'admin', 'RETENTION_PURGE', `Retention purge: ${res.opportunities} people, ${res.logs} logs`);
   return res;
+}
+
+/**
+ * Accounts created by an invitation code that nobody signed into within 72 h (wrong email, link never opened) are deleted and the
+ * code gets its use back. Never touches the owner. Accounts that did sign in are left alone (they were never stale).
+ */
+export async function purgeUnusedClaims(): Promise<number> {
+  const db = admin();
+  const ownerId = process.env.DEMO_OWNER_USER_ID;
+  const { data } = await db.from('repme_access').select('user_id,invite_code,granted_at').eq('plan', 'beta').not('invite_code', 'is', null)
+    .lt('granted_at', new Date(Date.now() - 72 * 3600_000).toISOString()).limit(200);
+  let n = 0;
+  for (const r of data ?? []) {
+    const { data: u } = await db.auth.admin.getUserById(r.user_id as string);
+    if (!u?.user || !isStaleClaim({ lastSignInAt: u.user.last_sign_in_at, grantedAt: r.granted_at as string }, ownerId, u.user.id)) continue;
+    const { error } = await db.auth.admin.deleteUser(u.user.id);
+    if (error) continue;
+    await releaseInviteUse(db, r.invite_code as string);
+    n++;
+  }
+  if (n) log('info', 'admin', 'CLAIM_PURGE', `Removed ${n} invited account(s) never used`);
+  return n;
 }

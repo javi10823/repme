@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile } from '@/lib/profile';
-import { TERMS_VERSION } from '@/lib/access';
+import { TERMS_VERSION, planOf } from '@/lib/access';
 
 export const runtime = 'nodejs';
 const Body = z.object({ accept_terms: z.literal(true), locale: z.enum(['es', 'en']).optional() });
@@ -11,6 +11,7 @@ const Body = z.object({ accept_terms: z.literal(true), locale: z.enum(['es', 'en
 /** Closes onboarding once the essentials exist (name, city, goal, bio) and the terms were accepted. */
 export const POST = handle(async (req: Request) => {
   const { user } = await requireUser(req);
+  if ((await planOf(user)) === 'waitlist') throw new ApiError(403, 'NOT_ENTITLED', 'This account is not in the beta yet');
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) throw new ApiError(422, 'TERMS_REQUIRED', 'You must accept the terms and privacy policy');
   const p = await getOrCreateProfile(user);

@@ -123,6 +123,21 @@ export async function guardCostly(user: User, kind: Kind): Promise<{ refund: () 
   return { refund: async () => { if (done) return; done = true; await admin().rpc('refund_quota', { p_user: user.id, p_kind: kind }); } };
 }
 
+/**
+ * Lighter gate for small OpenAI calls that are not a "search" (e.g. writing one draft when promoting a person): same pause switch, beta
+ * requirement and monthly USD budget as guardCostly, but no search quota is consumed. Owner: never blocked.
+ */
+export async function guardSpend(user: User): Promise<void> {
+  const [{ plan }, budget] = await Promise.all([accessOf(user), loadBudget().catch(() => null)]);
+  if (plan === 'owner') return;
+  if (!(await runsEnabled())) throw new ApiError(503, 'RUNS_DISABLED', 'Searches are temporarily paused');
+  if (plan !== 'beta') throw new ApiError(403, 'NOT_ENTITLED', 'This account is not in the beta yet');
+  if (budget) {
+    const c = budgetCheck({ spend: budget.spend, budget: budget.budget, avgRunCost: budget.avgRunCost, kind: 'cv' });
+    if (c.blocked) throw new ApiError(503, 'BUDGET_EXCEEDED', 'The beta reached its monthly capacity');
+  }
+}
+
 /** Throttle for invite-code guesses (per user). */
 export async function throttleInvite(userId: string) {
   const { data } = await admin().rpc('consume_quota', { p_user: userId, p_kind: 'invite', p_day_limit: LIMITS.invite.day, p_month_limit: LIMITS.invite.month });

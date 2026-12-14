@@ -6,6 +6,7 @@ import { House, LogOut, Settings as SettingsIcon, ShieldCheck, Target, UserRound
 import type { Session } from '@supabase/supabase-js';
 import { useI18n, useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
+import { authUrlError } from '@/lib/invite-claim';
 import { sb } from '@/lib/supabase-browser';
 import { liveApi } from '@/services/repme-api.live';
 import { mockApi } from '@/services/repme-api.mock';
@@ -48,6 +49,7 @@ export default function App() {
   const avatarMap = useMemo(() => assignAvatars((dash?.opportunities ?? []).map(o => ({ id: o.id, name: o.full_name })), profile?.avatar_id ? [avatarSrc(profile.avatar_id)] : []), [dash?.opportunities, profile?.avatar_id]);
   const oppCount = (dash?.opportunities ?? []).filter(o => isTodo(o) || isFollowDue(o)).length;
   const [recovery, setRecovery] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const live = !!session;
@@ -57,7 +59,7 @@ export default function App() {
 
   useEffect(() => {
     alive.current = true;
-    if (/type=recovery/.test(window.location.hash)) setRecovery(true);
+    if (/type=(recovery|invite)/.test(window.location.hash)) setRecovery(true); // invitation e-mail link: the person chooses a password the same way as after a reset
     sb().auth.getSession().then(({ data }) => alive.current && setSession(data.session));
     // Supabase re-emits the session on tab focus / token refresh: keep the same object for the same user so nothing reloads.
     const { data: sub } = sb().auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRecovery(true); if (e === 'SIGNED_OUT') setRecovery(false); setSession(prev => (prev && s && prev.user.id === s.user.id ? prev : s)); });
@@ -82,6 +84,15 @@ export default function App() {
     if (r.ok) { meRef.current = r.data; setMe(r.data); setMeErr(null); }
     else if (!meRef.current) setMeErr(errText(t, r.code, r.message));
   }, [t]);
+
+  // Supabase puts a failed redirect (e.g. Google account without an invitation: sign-up is closed) in the URL: say it in plain words, then clean the URL.
+  useEffect(() => {
+    const e = authUrlError(window.location.search, window.location.hash);
+    if (!e) return;
+    setAuthNotice(e === 'no_invite' ? t('auth.claim.noInvite') : t('auth.claim.linkError'));
+    setScreen(e === 'no_invite' ? 'signup' : 'login');
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- read once on load
 
   // The server redirects back from Google with ?screen=settings&google=ok|error: read it once, then clean the URL.
   useEffect(() => {
@@ -129,7 +140,7 @@ export default function App() {
     ...(live && me?.is_owner ? [['admin', t('admin.nav'), ShieldCheck]] as const : [])] as const;
   const prof = profile; // never show the fictional demo profile while a real profile is loading
   const content = session === undefined ? <ContentSkeleton />
-    : screen === 'login' ? <Login onDone={() => setScreen('home')} onCancel={() => setScreen('home')} />
+    : screen === 'login' ? <Login notice={authNotice} onDone={() => setScreen('home')} onCancel={() => setScreen('home')} />
     : loadErr && !profile ? <div role="alert" className="rounded-2xl bg-errbg p-4 text-[14px] text-err">{loadErr}<div className="mt-2"><Btn onClick={load}>{t('shell.retry')}</Btn></div></div>
     : !profile ? <ContentSkeleton />
     : screen === 'home' ? <HomeScreen dash={dash} profile={profile} me={me} google={google} onMeChange={refreshMe} api={api} live={live} running={running} onFind={find} onOpenOpps={() => setScreen('opps')} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} />
@@ -148,8 +159,8 @@ export default function App() {
   // Signed out: landing (its buttons open sign-in / sign-up). No fictional preview data any more.
   if (session === null) {
     const wrap = (c: React.ReactNode) => <div className="mx-auto min-h-dvh max-w-md p-4 pt-4">{c}</div>;
-    if (screen === 'login') return wrap(<Login onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onSignup={() => setScreen('signup')} onForgot={() => setScreen('forgot')} />);
-    if (screen === 'signup') return wrap(<Signup onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onLogin={() => setScreen('login')} />);
+    if (screen === 'login') return wrap(<Login notice={authNotice} onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onSignup={() => setScreen('signup')} onForgot={() => setScreen('forgot')} />);
+    if (screen === 'signup') return wrap(<Signup notice={authNotice} onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onLogin={() => setScreen('login')} />);
     if (screen === 'forgot') return wrap(<ForgotPassword onBack={() => setScreen('login')} />);
     return <Landing onStart={() => setScreen('login')} onSignup={() => setScreen('signup')} />;
   }

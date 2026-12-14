@@ -5,9 +5,9 @@ import { sb } from '@/lib/supabase-browser';
 import { Btn, Spinner } from './ui';
 import { AuthCard, AuthTabs, ErrorLine, GoogleButton, INPUT } from './AuthParts';
 
-export function Login({ onDone, onCancel, onSignup, onForgot }: { onDone: () => void; onCancel: () => void; onSignup?: () => void; onForgot?: () => void }) {
+export function Login({ onDone, onCancel, onSignup, onForgot, notice }: { onDone: () => void; onCancel: () => void; onSignup?: () => void; onForgot?: () => void; notice?: string | null }) {
   const t = useT();
-  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(notice ?? null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
     const { error } = await sb().auth.signInWithPassword({ email: email.trim(), password: pw });

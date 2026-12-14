@@ -11,7 +11,7 @@
  * Pure (no server-only, no I/O): the clock is injectable so scripts/test-ratelimit.ts can drive it.
  */
 
-export type LimitClass = 'read' | 'write' | 'account' | 'admin';
+export type LimitClass = 'read' | 'write' | 'account' | 'admin' | 'signup';
 export type Rule = { limit: number; windowMs: number };
 
 export const RULES: Record<LimitClass, Rule> = {
@@ -19,6 +19,7 @@ export const RULES: Record<LimitClass, Rule> = {
   write: { limit: 60, windowMs: 60_000 },
   account: { limit: 5, windowMs: 3_600_000 }, // data export and account deletion
   admin: { limit: 120, windowMs: 60_000 },
+  signup: { limit: 8, windowMs: 3_600_000 }, // invite claims (creates accounts): per IP, IP_FACTOR applies
 };
 /** Pre-auth limit per IP is looser: several users can share one NAT / office IP. */
 export const IP_FACTOR = 3;
@@ -40,6 +41,7 @@ export function classify(method: string, pathname: string): LimitClass | null {
   const m = method.toUpperCase();
   if (m === 'OPTIONS') return null;
   if (pathname.startsWith('/api/admin/')) return 'admin';
+  if (/^\/api\/invite\/claim\/?$/.test(pathname) && m === 'POST') return 'signup';
   if (/^\/api\/account\/export\/?$/.test(pathname) || (/^\/api\/account\/?$/.test(pathname) && m === 'DELETE')) return 'account';
   return m === 'GET' || m === 'HEAD' ? 'read' : 'write';
 }

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile } from '@/lib/profile';
-import { pageReadQuota, planOf } from '@/lib/access';
+import { guardSpend, pageReadQuota, planOf } from '@/lib/access';
 import { draftForOpportunity } from '@/lib/draft';
 import { hasDirect, recommendedOf, type ContactPoint } from '@/lib/contact-points';
 import { isMissingColumn, rereadContacts, withChannelGate } from '@/lib/contact-refresh';
@@ -113,6 +113,7 @@ export const PATCH = handle(async (req: Request) => {
     }
     const points = ((cur.contact_channels ?? []) as any[]).filter(c => c && c.kind);
     if (!points.length) throw new ApiError(409, 'NO_CHANNEL', 'No published contact channel for this person');
+    await guardSpend(user); // writing the draft calls OpenAI: respect the pause switch and the monthly budget (no search quota used)
     const profile = await getOrCreateProfile(user);
     const rec = (cur.recommended_channel as string | null) ?? recommendedOf(points as never);
     const draft = await draftForOpportunity({ ...(profile as Record<string, any>), user_id: user.id }, cur, rec).catch(() => null);

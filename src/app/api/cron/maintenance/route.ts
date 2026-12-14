@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { handle } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { purgeExpired, sweepStaleRuns } from '@/lib/maintenance';
+import { purgeExpired, purgeUnusedClaims, sweepStaleRuns } from '@/lib/maintenance';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -15,5 +15,6 @@ export const GET = handle(async (req: Request) => {
   if (!ok) throw new ApiError(401, 'UNAUTHORIZED', 'Unauthorized');
   const stale = await sweepStaleRuns();
   const purged = await purgeExpired();
-  return NextResponse.json({ stale_runs: stale, ...purged });
+  const claims = await purgeUnusedClaims();
+  return NextResponse.json({ stale_runs: stale, unused_claims: claims, ...purged });
 });

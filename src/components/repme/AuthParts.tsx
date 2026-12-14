@@ -47,24 +47,25 @@ const G = (
 );
 
 /** "Continue with Google" (Supabase OAuth). If the provider is not configured, shows a clear translated message. */
-export function GoogleButton() {
+export function GoogleButton({ before, loginHint, label }: { before?: () => Promise<boolean>; loginHint?: string; label?: string } = {}) {
   const t = useT();
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const go = async () => {
     setBusy(true); setErr(null);
     try {
+      if (before && !(await before())) { setBusy(false); return; } // e.g. sign-up: the invitation code is claimed before going to Google
       // Supabase redirects the browser to a raw JSON error when the provider is off, so ask first.
       const st = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! } })
         .then(r => (r.ok ? r.json() : null)).catch(() => null);
       if (st?.external && st.external.google === false) { setErr(t('auth.google.unavailable')); setBusy(false); return; }
-      const { error } = await sb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+      const { error } = await sb().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, ...(loginHint ? { queryParams: { login_hint: loginHint } } : {}) } });
       if (error) { setErr(/provider|not enabled|unsupported/i.test(error.message) ? t('auth.google.unavailable') : t('auth.google.error')); setBusy(false); }
     } catch { setErr(t('auth.google.error')); setBusy(false); }
   };
   return (
     <div className="space-y-2">
       <button type="button" onClick={go} disabled={busy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-input bg-surface px-4 text-[14px] font-semibold text-ink hover:bg-neutral focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50">
-        {busy ? <Spinner /> : G} {t('auth.google.button')}
+        {busy ? <Spinner /> : G} {label ?? t('auth.google.button')}
       </button>
       <ErrorLine text={err} />
       <div className="flex items-center gap-3 text-[12px] text-ink3" aria-hidden="true"><span className="h-px flex-1 bg-line" />{t('auth.or')}<span className="h-px flex-1 bg-line" /></div>
