@@ -72,6 +72,7 @@ export function parseAddress(v: string | null): { name: string; email: string } 
   const name = oneLine(s.replace(/<[^>]*>/g, '').replace(/["']/g, '')).replace(email, '').trim();
   return { name: name.slice(0, 80), email };
 }
+const unescapeHtml = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 const BOUNCE_FROM = /^(mailer-daemon|postmaster)@/i;
 const BOUNCE_SUBJECT = /(delivery status notification|undeliver|mail delivery (failed|subsystem)|delivery has failed|returned mail|failure notice|no se pudo entregar|error de entrega|no se ha entregado)/i;
 /** Extracción mínima de UN mensaje: sin cuerpo (el cuerpo se lee aparte y no se guarda). */
@@ -87,7 +88,7 @@ export function extractMessage(m: GmailMessage, ownerEmail: string): Extracted {
     id: m.id, at: Number(m.internalDate) || Date.parse(hdr(m, 'date') ?? '') || 0, fromEmail: from.email, fromName: from.name, subject,
     messageIdHeader: hdr(m, 'message-id')?.trim() ?? null, references: hdr(m, 'references'), replyTo: parseAddress(hdr(m, 'reply-to')).email || null,
     fromMe: !!from.email && from.email === ownerEmail.toLowerCase() || (m.labelIds ?? []).includes('SENT'), bounce, auto,
-    snippet: oneLine(m.snippet ?? '').slice(0, SNIPPET_MAX),
+    snippet: (oneLine(replyText(m, SNIPPET_MAX)) || oneLine(cutQuote(unescapeHtml(m.snippet ?? '')))).slice(0, SNIPPET_MAX),
   };
 }
 
@@ -108,7 +109,9 @@ export function judgeThread(messages: GmailMessage[], ownerEmail: string): Threa
 
 // ---------------------------------------------------------------- cuerpo (solo en memoria)
 const b64 = (d: string) => Buffer.from(d, 'base64url').toString('utf8');
-const stripHtml = (h: string) => h.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/[ \t]+/g, ' ');
+const stripHtml = (h: string) => unescapeHtml(h.replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/[ \t]+/g, ' ');
+/** Cuts the quoted previous message ("El … escribió:", "On … wrote:", "Original message") from a text. */
+const cutQuote = (t: string) => { const cut = t.search(/(\bel\s[^\n]{5,120}?escribi[oó]:|\bon\s[^\n]{5,120}?wrote:|^\s*-{2,}\s*(original message|mensaje original)|^\s*de:\s.+\n\s*enviado:)/im); return cut > 0 ? t.slice(0, cut) : t; };
 /** Texto del mensaje (text/plain preferido) sin la cita del hilo anterior ("El … escribió:", "On … wrote:", líneas ">"), máx. `max` caracteres. */
 export function replyText(m: GmailMessage, max = 1500): string {
   const plain: string[] = []; const html: string[] = [];
@@ -119,8 +122,7 @@ export function replyText(m: GmailMessage, max = 1500): string {
   };
   walk(m.payload);
   let t = (plain.length ? plain.join('\n') : stripHtml(html.join('\n'))).replace(/\r\n?/g, '\n');
-  const cut = t.search(/^\s*(el\s.{5,120}escribi[oó]:|on\s.{5,120}wrote:|-{2,}\s*(original message|mensaje original)|de:\s.+\n\s*enviado:)/im);
-  if (cut > 0) t = t.slice(0, cut);
+  t = cutQuote(t);
   t = t.split('\n').filter(l => !/^\s*>/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return t.slice(0, max);
 }
@@ -138,12 +140,13 @@ export function detectLang(...texts: string[]): Lang {
 }
 const firstName = (full: string) => String(full ?? '').trim().split(/\s+/)[0] ?? '';
 const meetingLine = (url: string, lang: Lang) => (lang === 'es' ? `Si te queda cómodo, podés elegir un horario acá: ${url}` : `If it suits you, pick a time here: ${url}`);
+const altLine = (url: string, lang: Lang) => (lang === 'es' ? `Y si te viene mejor por videollamada, acá podés elegir un horario online: ${url}` : `Or if a video call suits you better, you can pick an online time here: ${url}`);
 /** Quita lo que el modelo no debe escribir: links (los agrega el servidor), guiones largos, emojis. */
 export const cleanParagraph = (p: string) => p.replace(/https?:\/\/\S+/gi, '').replace(/\s+[—–]\s+/g, ', ').replace(/[—–]/g, '-').replace(/\p{Extended_Pictographic}/gu, '').replace(/[ \t]{2,}/g, ' ').trim();
 const PLACEHOLDER = /\[[^\]]{1,40}\]|\{\{.*?\}\}|<[A-Za-z ]{2,30}>|\bXXX\b|lorem ipsum/i;
 /** Arma el email de respuesta: saludo + párrafos del modelo + (si corresponde) línea con el link de agenda + cierre y firma. El link lo pone SOLO el servidor.
  *  Sin párrafos válidos devuelve null (nunca se inventa un texto). Rechazo o fuera de oficina: nunca lleva link. */
-export function assembleReply(o: { name: string; paragraphs: string[]; classification: ReplyClass; wantsMeeting: boolean; link: string | null; lang: Lang; signature: string }): string | null {
+export function assembleReply(o: { name: string; paragraphs: string[]; classification: ReplyClass; wantsMeeting: boolean; link: string | null; /** the OTHER kind of link (video call when the main one is the in-person coffee), offered as an alternative */ altLink?: string | null; lang: Lang; signature: string }): string | null {
   const paras = o.paragraphs.map(cleanParagraph).filter(Boolean).slice(0, 3);
   if (!paras.length || o.classification === 'out_of_office') return null;
   if (paras.some(p => PLACEHOLDER.test(p))) return null;
@@ -151,7 +154,8 @@ export function assembleReply(o: { name: string; paragraphs: string[]; classific
   const greeting = o.lang === 'es' ? (fn ? `Hola ${fn},` : 'Hola,') : (fn ? `Hi ${fn},` : 'Hi,');
   const withLink = o.wantsMeeting && !!o.link && o.classification !== 'declines';
   const close = o.lang === 'es' ? 'Saludos,' : 'Best,';
-  return [greeting, ...paras, ...(withLink ? [meetingLine(o.link!, o.lang)] : []), `${close}\n${o.signature}`.trim()].join('\n\n');
+  const alt = withLink && o.altLink && o.altLink !== o.link ? [altLine(o.altLink, o.lang)] : [];
+  return [greeting, ...paras, ...(withLink ? [meetingLine(o.link!, o.lang)] : []), ...alt, `${close}\n${o.signature}`.trim()].join('\n\n');
 }
 /** Qué pasa con la oportunidad al enviar la respuesta: propuso reunión → meeting_proposed; rechazo → closed; otro caso: sigue 'replied'. */
 export function statusAfterReply(o: { classification: ReplyClass | null; wantsMeeting: boolean; bodyHasLink: boolean }): 'meeting_proposed' | 'closed' | 'replied' {

@@ -95,6 +95,13 @@ assert.equal(detectLang('Hi Sam, would love to chat', 'Sounds great, I am availa
 const sig = 'Javier Olivieri\nAI engineer';
 const ok = assembleReply({ name: 'Alejandro DC', paragraphs: ['¡Qué bueno, gracias por la respuesta!', 'Armemos un café esta semana.'], classification: 'proposes_times', wantsMeeting: true, link: 'https://calendly.com/x/coffee', lang: 'es', signature: sig })!;
 assert.match(ok, /^Hola Alejandro,\n\n¡Qué bueno/); assert.match(ok, /Si te queda cómodo, podés elegir un horario acá: https:\/\/calendly\.com\/x\/coffee\n\nSaludos,\nJavier Olivieri\nAI engineer$/);
+const both = assembleReply({ name: 'Juan', paragraphs: ['Genial.'], classification: 'proposes_times', wantsMeeting: true, link: 'https://c.example/coffee', altLink: 'https://c.example/video', lang: 'es', signature: sig })!;
+assert.ok(both.includes('https://c.example/coffee') && both.includes('videollamada, acá podés elegir un horario online: https://c.example/video'));
+assert.ok(!assembleReply({ name: 'Juan', paragraphs: ['Gracias.'], classification: 'declines', wantsMeeting: true, link: 'https://c.example/coffee', altLink: 'https://c.example/video', lang: 'es', signature: sig })!.includes('c.example'));
+// the real-life snippet: HTML-escaped quote glued to the text must not leak into the stored excerpt
+const htmlOnly: GmailMessage = { id: 'h2', internalDate: String(now), snippet: 'En la semana por la tarde está bien &amp; ok Slds ! El sáb, 12 de dic de 2026, 14:18, Javier Olivieri &lt;me@devlabs.dev&gt; escribió: Hola Juan', payload: { mimeType: 'text/html', headers: H({ From: 'Juan <j@x.com>', Subject: 'Re: x' }), body: { data: enc('<div>En la semana por la tarde está bien &amp; ok Slds !</div><div class="gmail_quote">El sáb, 12 de dic de 2026, 14:18, Javier Olivieri &lt;me@devlabs.dev&gt; escribió:<br>Hola Juan</div>') } } };
+assert.equal(extractMessage(htmlOnly, me).snippet, 'En la semana por la tarde está bien & ok Slds !');
+assert.equal(extractMessage({ ...htmlOnly, payload: { ...htmlOnly.payload!, body: undefined } }, me).snippet, 'En la semana por la tarde está bien & ok Slds !');   // fallback to Gmail's snippet is unescaped too
 assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Gracias.'], classification: 'declines', wantsMeeting: true, link: 'https://calendly.com/x', lang: 'es', signature: sig })!.includes('calendly'));   // rejection: no link, no insistence
 assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Gracias.'], classification: 'asks_info', wantsMeeting: false, link: 'https://calendly.com/x', lang: 'es', signature: sig })!.includes('calendly'));
 assert.ok(!assembleReply({ name: 'Ale', paragraphs: ['Great.'], classification: 'interested', wantsMeeting: true, link: null, lang: 'en', signature: sig })!.includes('http'));

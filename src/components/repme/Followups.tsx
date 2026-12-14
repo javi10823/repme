@@ -84,6 +84,8 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
   const [subject, setSubject] = useState(r.draft?.subject ?? '');
   const [body, setBody] = useState(r.draft?.body ?? '');
   const ver = r.draft?.version ?? 0;
+  const ta = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 4}px`; } }, [body, r.draft?.version]);
   useEffect(() => { setSubject(r.draft?.subject ?? ''); setBody(r.draft?.body ?? ''); }, [r.draft?.version]); // eslint-disable-line react-hooks/exhaustive-deps -- reset only when the server draft changes
   const who = [r.role, r.organization].filter(Boolean).join(' · ');
   const when = r.days_since === null ? '' : r.days_since === 0 ? t('fu.sentToday') : t('fu.sent', { n: r.days_since });
@@ -125,6 +127,8 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
         <div className="min-w-0">
           <p className="text-[16px] font-bold">{r.full_name}</p>
           {who && <p className="text-[13px] text-ink2">{who}</p>}
+          {r.place && <p className="text-[13px] text-ink2">{r.place}</p>}
+          {r.why && <p className="mt-1 max-w-2xl text-[13px] text-ink3">{r.why}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {r.classification && r.state === 'needs_reply' && <Chip>{t(`fu.class.${r.classification}` as TKey)}</Chip>}
@@ -153,8 +157,8 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
               <label className="mt-2 block text-[12px] font-semibold text-ink2">{t('fu.draft.subject')}
                 <input className="mt-1 w-full rounded-lg border border-input bg-surface px-3 py-2 text-[14px] font-normal text-ink" value={subject} onChange={e => setSubject(e.target.value)} maxLength={200} disabled={!!busy} />
               </label>
-              <textarea aria-label={t('fu.draft.title')} className="mt-2 min-h-48 w-full rounded-lg border border-input bg-surface px-3 py-2 text-[14px] text-ink" value={body} onChange={e => setBody(e.target.value)} maxLength={4000} disabled={!!busy} />
-              {r.wants_meeting && r.classification !== 'declines' && <p className="mt-1 text-[12px] text-ink2">{hasLink ? t('fu.draft.link', { url: r.meeting_link ?? '' }) + ` (${t(`fu.link.${r.link_kind}` as TKey)})` : r.meeting_link ? '' : t('fu.draft.noLink')}</p>}
+              <textarea ref={ta} aria-label={t('fu.draft.title')} className="mt-2 min-h-48 w-full resize-y overflow-hidden rounded-lg border border-input bg-surface px-3 py-2 text-[14px] text-ink" value={body} onChange={e => setBody(e.target.value)} maxLength={4000} disabled={!!busy} />
+              {r.wants_meeting && r.classification !== 'declines' && <p className="mt-1 text-[12px] text-ink2">{hasLink ? t('fu.draft.link', { url: r.meeting_link ?? '' }) + ` (${t(`fu.link.${r.link_kind}` as TKey)})` + (r.alt_link && body.includes(r.alt_link) ? ` · ${r.alt_link} (${t('fu.link.remote')})` : '') : r.meeting_link ? '' : t('fu.draft.noLink')}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Btn v="primary" onClick={approve} disabled={!!busy || !body.trim() || !subject.trim()}>{busy === 'send' ? <><Spinner /> {t('fu.draft.sending')}</> : <><Send size={16} aria-hidden /> {t('fu.draft.approve')}</>}</Btn>
                 <Btn onClick={draft} disabled={!!busy}>{busy === 'draft' ? <><Spinner /> {t('fu.draft.busy')}</> : t('fu.draft.rewrite')}</Btn>
