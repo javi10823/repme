@@ -15,6 +15,8 @@ Hecho: `repme_usage_log` (una fila por llamada a OpenAI, también las fallidas),
 - **Decisión del dueño:** esto se hace AL FINAL, justo antes de abrir el ingreso a más usuarios (pasar de ~5 invitados a ~20). Mientras se invite de a pocos con aprobación manual, no hace falta. Requiere dominio propio (ítem 5).
 - La confirmación de email usa el SMTP por defecto de Supabase (límite bajo de correos por hora). Antes de abrir más allá de unas pocas invitaciones: SMTP propio (Resend/Postmark) y Cloudflare Turnstile en registro, login y recuperación.
 
+- **Plantillas de correo de acceso:** están redactadas en `supabase/email-templates/` (invitación, recuperación, confirmación, cambio de email, enlace mágico), pero **viven en el panel de Supabase**: hay que pegarlas a mano (pasos en el README de esa carpeta). Mientras no haya SMTP propio, el remitente sigue siendo «Supabase Auth <noreply@mail.app.supabase.io>», solo llega a miembros del equipo de la organización de Supabase y el tope es de 2 correos por hora; las plantillas no pueden cambiar eso.
+
 ## 3. Google Sign-In
 - El código está, pero necesita un cliente OAuth de Google para *inicio de sesión* (scopes básicos), distinto del de Gmail, configurado como proveedor en Supabase. La pantalla de consentimiento del proyecto actual es Interna (solo devlabs.dev): usar otro proyecto de Google Cloud en modo Externo para el login.
 

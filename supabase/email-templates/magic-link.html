@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Tu enlace para entrar a RepMe</title>
+<style>
+  @media (prefers-color-scheme: dark) {
+    .bg { background-color:#0E1013 !important; }
+    .card { background-color:#16181C !important; border-color:#2A2E34 !important; }
+    .ink { color:#ECEEF0 !important; }
+    .ink2 { color:#9BA1A9 !important; }
+    .btn { background-color:#6FD3A6 !important; }
+    .btn a { color:#06241A !important; }
+    .line { border-color:#2A2E34 !important; }
+  }
+  @media only screen and (max-width:620px) { .wrap { width:100% !important; } .pad { padding:24px 20px !important; } }
+</style>
+</head>
+<body class="bg" style="margin:0;padding:0;background-color:#F7F7F2;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#F7F7F2;">Entra a RepMe con un solo clic, sin contraseña.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="bg" style="background-color:#F7F7F2;">
+  <tr><td align="center" style="padding:32px 12px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="wrap" style="width:600px;max-width:100%;">
+      <tr><td style="padding:0 0 20px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td width="36" height="36" align="center" valign="middle" style="width:36px;height:36px;background-color:#11382A;border-radius:9px;color:#B8EFD0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;line-height:36px;">R</td>
+          <td style="padding-left:10px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:20px;font-weight:700;color:#135A42;" class="ink">RepMe</td>
+        </tr></table>
+      </td></tr>
+      <tr><td class="card pad" style="background-color:#FFFFFF;border:1px solid #E2E6E1;border-radius:16px;padding:32px 36px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+              <h1 style="margin:0 0 16px;font-size:24px;line-height:30px;font-weight:700;color:#17211C;" class="ink">Entra a RepMe con un clic</h1>
+              <p style="margin:0 0 16px;font-size:16px;line-height:24px;color:#17211C;" class="ink">Usa este botón para iniciar sesión en RepMe con <strong>{{ .Email }}</strong>, sin escribir tu contraseña:</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;"><tr>
+                <td class="btn" align="center" bgcolor="#135A42" style="background-color:#135A42;border-radius:10px;">
+                  <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">Entrar a RepMe</a>
+                </td>
+              </tr></table>
+              <p style="margin:0 0 8px;font-size:13px;line-height:20px;color:#526058;" class="ink2">¿El botón no funciona? Copia y pega este enlace en tu navegador:<br><a href="{{ .ConfirmationURL }}" style="color:#135A42;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+              <p style="margin:16px 0 0;padding-top:16px;border-top:1px solid #E2E6E1;font-size:14px;line-height:21px;color:#526058;" class="ink2 line">Si no lo pediste, ignora este correo: nadie puede entrar sin este enlace. Funciona una sola vez y caduca pronto.</p>
+              <p style="margin:12px 0 0;font-size:12px;line-height:18px;color:#526058;" class="ink2" lang="en">Use the button above to sign in to RepMe. If you did not ask for it, ignore this email.</p>
+      </td></tr>
+      <tr><td style="padding:16px 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#526058;" class="ink2">RepMe · Tu representante personal con IA. Nunca envía nada sin tu confirmación.</td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

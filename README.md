@@ -124,6 +124,10 @@ Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres + RLS
 
 Create a Google Cloud OAuth client (Web), enable the Gmail API, and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (`openssl rand -base64 32`) and optionally `GOOGLE_REDIRECT_URI`. Redirect URI: `<origin>/api/google/callback`. In testing mode Google limits test users and expires refresh tokens after 7 days; `gmail.send` is a sensitive scope that needs Google verification to go public. Apply `supabase/migrations/004_gmail.sql`.
 
+## Access emails (Supabase Auth)
+
+Invite, password-reset, email-confirmation, email-change and magic-link emails use RepMe-branded Spanish templates kept in `supabase/email-templates/` (see its README). The templates live in the Supabase dashboard and must be pasted there by hand; editing the files does not change what users receive. Until custom SMTP is set up the sender stays Supabase's default («Supabase Auth»), mail reaches only members of the Supabase organization and is capped at 2 per hour.
+
 ## Known limits
 
 - A run takes ~40–90 s, up to ~3 min when it needs retries; it runs synchronously inside the request (`maxDuration = 300`). The UI shows the real stage (Research → Evaluation → Strategy).
