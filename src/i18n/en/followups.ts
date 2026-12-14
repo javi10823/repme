@@ -90,5 +90,17 @@ export const followups: Record<keyof typeof es, string> = {
   "fu.thread.theirs": "Replied",
   "fu.suggested.hint": "Automatic guess from the text; the AI confirms it when writing the reply.",
   "fu.autoDrafted_one": "A new reply arrived and the draft is already written.",
-  "fu.autoDrafted_other": "{count} new replies arrived and the drafts are already written."
+  "fu.autoDrafted_other": "{count} new replies arrived and the drafts are already written.",
+  "fu.fu.prep": "Prepare follow-up",
+  "fu.fu.prepClose": "Prepare polite close",
+  "fu.fu.snooze": "Postpone 3 days",
+  "fu.fu.title": "Follow-up in the same thread",
+  "fu.fu.titleClose": "Polite close in the same thread",
+  "fu.fu.closeHint": "Once sent, the conversation is closed.",
+  "fu.fu.cancel": "Cancel",
+  "fu.fu.sent": "Follow-up sent to {name} in the same thread.",
+  "fu.fu.sentClose": "Close sent to {name}. The conversation is closed.",
+  "fu.fu.snoozed": "Done, {name} comes back to this list in 3 days.",
+  "errors.FOLLOWUP_NOT_DUE": "This follow-up is not due yet: reload the screen.",
+  "errors.HAS_REPLY": "This person already replied (or the email bounced). Check the thread before writing again."
 } as const;

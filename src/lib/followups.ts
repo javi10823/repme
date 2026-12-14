@@ -12,6 +12,8 @@ export const STATE_ORDER: FollowState[] = ['needs_reply', 'meeting', 'bounced', 
 export type FollowInput = {
   status: string;                       // estado de la oportunidad
   sentAt: string | null;
+  /** Fecha de próxima acción de la oportunidad (el mismo reloj que usan Inicio y Contactos): si es futura, todavía no toca (primer plazo o "posponer"). */
+  nextActionAt?: string | null;
   followup: { kind: 'reply' | 'bounce'; answeredAt: string | null; dismissedAt: string | null; autoReply?: boolean } | null;
 };
 
@@ -30,6 +32,7 @@ export function followStateOf(i: FollowInput, now = Date.now()): FollowState {
   }
   const days = (now - Date.parse(i.sentAt)) / DAY;
   if (!Number.isFinite(days)) return 'none';
+  if (i.nextActionAt && Date.parse(i.nextActionAt) > now) return 'waiting';
   if (days >= CLOSE_FROM_DAY) return 'close';
   if (days >= FOLLOW_UP_FROM_DAY) return 'follow_up';
   return 'waiting';
@@ -217,4 +220,20 @@ export type ConversationItem = { id: string; fromMe: boolean; at: number; name: 
 export function conversationOf(messages: GmailMessage[], ownerEmail: string, max = 6): ConversationItem[] {
   return messages.map(m => { const e = extractMessage(m, ownerEmail); return { id: e.id, fromMe: e.fromMe, at: e.at, name: e.fromName || e.fromEmail, text: replyText(m, 1500) || e.snippet }; })
     .filter(x => x.text).sort((a, b) => a.at - b.at).slice(-max);
+}
+
+// ---------------------------------------------------------------- seguimiento del día 7 y cierre del día 14 (plantilla fija, sin IA)
+export type FollowUpKind = 'follow_up' | 'close';
+export const POSTPONE_DAYS = 3;
+/** Texto corto del seguimiento (día 7) o del cierre amable (día 14), en el idioma de la conversación. El link de agenda va solo si existe; nunca se inventan datos. */
+export function followUpTemplate(o: { kind: FollowUpKind; name: string; lang: Lang; link: string | null; signature: string }): string {
+  const fn = firstName(o.name); const es = o.lang === 'es';
+  const greeting = es ? (fn ? `Hola ${fn},` : 'Hola,') : (fn ? `Hi ${fn},` : 'Hi,');
+  const link = httpsUrl(o.link);
+  const body = o.kind === 'follow_up'
+    ? (es ? [`Retomo mi mensaje anterior por si se te pasó entre tantos. Si te interesa charlar, ${link ? `podés elegir un horario acá: ${link}` : 'decime y coordinamos'}.`, 'Y si no es el momento, no hay problema.']
+          : [`Following up on my previous message in case it got lost. If you'd like to chat, ${link ? `you can pick a time here: ${link}` : 'let me know and we can set it up'}.`, 'And if now is not the time, no worries.'])
+    : (es ? ['Imagino que andás con mucho trabajo, así que no te escribo más por este tema. Si más adelante te hace sentido, acá estoy.', 'Mucho éxito con lo que están haciendo.']
+          : ["I imagine you are busy, so I will not write again about this. If it makes sense down the road, I am here.", 'Best of luck with everything you are working on.']);
+  return [greeting, ...body, `${es ? 'Saludos,' : 'Best,'}\n${o.signature}`.trim()].join('\n\n');
 }

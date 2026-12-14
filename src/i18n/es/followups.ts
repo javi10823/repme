@@ -92,5 +92,17 @@ export const followups = {
   "fu.thread.theirs": "Respondió",
   "fu.suggested.hint": "Sugerencia automática según el texto; la IA lo confirma al redactar.",
   "fu.autoDrafted_one": "Llegó una respuesta nueva y ya te dejé el borrador escrito.",
-  "fu.autoDrafted_other": "Llegaron {count} respuestas nuevas y ya te dejé los borradores escritos."
+  "fu.autoDrafted_other": "Llegaron {count} respuestas nuevas y ya te dejé los borradores escritos.",
+  "fu.fu.prep": "Preparar seguimiento",
+  "fu.fu.prepClose": "Preparar cierre amable",
+  "fu.fu.snooze": "Posponer 3 días",
+  "fu.fu.title": "Seguimiento en el mismo hilo",
+  "fu.fu.titleClose": "Cierre amable en el mismo hilo",
+  "fu.fu.closeHint": "Al enviarlo, la conversación queda cerrada.",
+  "fu.fu.cancel": "Cancelar",
+  "fu.fu.sent": "Seguimiento enviado a {name} en el mismo hilo.",
+  "fu.fu.sentClose": "Cierre enviado a {name}. La conversación quedó cerrada.",
+  "fu.fu.snoozed": "Listo, {name} vuelve a esta lista en 3 días.",
+  "errors.FOLLOWUP_NOT_DUE": "Todavía no toca este seguimiento: recargá la pantalla.",
+  "errors.HAS_REPLY": "Esta persona ya respondió (o el email rebotó). Revisá el hilo antes de escribirle de nuevo."
 } as const;

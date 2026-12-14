@@ -1,6 +1,6 @@
 // Run: npx tsx scripts/test-followups.ts   (offline: no Gmail, no OpenAI, no Supabase)
 import assert from 'node:assert/strict';
-import { ageOf, conversationOf, gmailThreadUrl, quickClass, groupFollowups, shouldAutoReview, assembleReply, cleanParagraph, daysSince, detectLang, extractMessage, followStateOf, judgeThread, parseAddress, pickMeetingLink, replyHeaders, replySubject, replyText, statusAfterReply, type GmailMessage } from '../src/lib/followups';
+import { followUpTemplate, ageOf, conversationOf, gmailThreadUrl, quickClass, groupFollowups, shouldAutoReview, assembleReply, cleanParagraph, daysSince, detectLang, extractMessage, followStateOf, judgeThread, parseAddress, pickMeetingLink, replyHeaders, replySubject, replyText, statusAfterReply, type GmailMessage } from '../src/lib/followups';
 import { buildRaw } from '../src/lib/google';
 import { schedulingForRow } from '../src/lib/draft';
 import { followupDraftQuotaFor, LIMITS } from '../src/lib/access';
@@ -65,6 +65,28 @@ assert.equal(quickClass('Hola'), null); assert.equal(quickClass(''), null); asse
   assert.deepEqual(c.map(x => [x.id, x.fromMe]), [['m1', true], ['m2', false]]); // del más viejo al más nuevo
   assert.equal(c[1].text, 'Dale, hablamos.'); // sin la cita del mensaje anterior
   assert.equal(conversationOf(msgs, 'yo@x.com', 1).length, 1); assert.deepEqual(conversationOf([], 'yo@x.com'), []);
+}
+
+// ---- un solo reloj (próxima acción) y plantillas de seguimiento / cierre
+const fut = (d: number) => new Date(now + d * 86400_000).toISOString();
+assert.equal(st({ status: 'contacted', sentAt: ago(8), nextActionAt: fut(3), followup: null }), 'waiting'); // pospuesto 3 días
+assert.equal(st({ status: 'contacted', sentAt: ago(8), nextActionAt: ago(1), followup: null }), 'follow_up'); // ya venció
+assert.equal(st({ status: 'contacted', sentAt: ago(15), nextActionAt: fut(5), followup: null }), 'waiting'); // posponer también corre el cierre
+assert.equal(st({ status: 'contacted', sentAt: ago(15), nextActionAt: ago(1), followup: null }), 'close');
+assert.equal(st({ status: 'contacted', sentAt: ago(8), nextActionAt: null, followup: null }), 'follow_up'); // sin fecha: cuenta los días como antes
+assert.equal(st({ status: 'replied', sentAt: ago(3), nextActionAt: fut(5), followup: { kind: 'reply', answeredAt: null, dismissedAt: null } }), 'needs_reply'); // una respuesta pesa más que el reloj
+{
+  const sig = 'Javi';
+  const fu = followUpTemplate({ kind: 'follow_up', name: 'Ana Pérez', lang: 'es', link: 'https://calendly.com/x/y', signature: sig });
+  assert.match(fu, /^Hola Ana,\n\n/); assert.ok(fu.includes('https://calendly.com/x/y')); assert.ok(fu.trimEnd().endsWith('Saludos,\nJavi')); assert.ok(!/\[|\{\{|—/.test(fu));
+  const noLink = followUpTemplate({ kind: 'follow_up', name: 'Ana', lang: 'es', link: null, signature: sig });
+  assert.ok(!/https?:/.test(noLink)); assert.ok(/decime y coordinamos/.test(noLink)); // sin link: nunca se inventa uno
+  assert.ok(!/https?:/.test(followUpTemplate({ kind: 'follow_up', name: 'Ana', lang: 'es', link: 'http://inseguro.com', signature: sig }))); // solo https
+  const cl = followUpTemplate({ kind: 'close', name: 'Ana', lang: 'es', link: 'https://calendly.com/x/y', signature: sig });
+  assert.ok(!/https?:/.test(cl)); assert.ok(/no te escribo más/.test(cl)); // el cierre no lleva link ni insiste
+  const en = followUpTemplate({ kind: 'follow_up', name: 'John Smith', lang: 'en', link: 'https://calendly.com/x/y', signature: sig });
+  assert.match(en, /^Hi John,/); assert.ok(en.trimEnd().endsWith('Best,\nJavi')); assert.ok(!/podés/.test(en));
+  assert.match(followUpTemplate({ kind: 'close', name: '', lang: 'en', link: null, signature: sig }), /^Hi,\n\n/);
 }
 assert.equal(daysSince(ago(9), now), 9); assert.equal(daysSince(null, now), null);
 

@@ -162,6 +162,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
       )}
       {(r.state === 'needs_reply' || r.state === 'meeting') && !!r.gmail_url && <Thread api={api} oppId={r.opportunity_id} />}
       {note && <p className="mt-2 text-[13px] text-ink2">{note}</p>}
+      {(r.state === 'follow_up' || r.state === 'close') && <FollowUpBox row={r} api={api} onChange={onChange} setInfo={setInfo} />}
       {err && <p role="alert" className="mt-2 rounded-xl bg-errbg p-2 text-[13px] text-err">{err}</p>}
 
       {r.state === 'needs_reply' && (
@@ -227,6 +228,60 @@ function Thread({ api, oppId }: { api: RepmeApi; oppId: string }) {
               <p className="text-[12px] font-semibold text-ink2">{m.fromMe ? t('fu.thread.yours') : `${t('fu.thread.theirs')}${m.name ? ` · ${m.name}` : ''}`} · {new Date(m.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
               <p className="mt-1 whitespace-pre-wrap text-[14px]">{m.text}</p>
             </li>))}</ol>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Day-7 follow-up / day-14 close: a short fixed text (no AI), editable, sent in the same thread only when the owner taps the button. */
+function FollowUpBox({ row: r, api, onChange, setInfo }: { row: FollowupRowView; api: RepmeApi; onChange: () => Promise<unknown>; setInfo: (s: string | null) => void }) {
+  const t = useT();
+  const kind = r.state === 'close' ? 'close' : 'follow_up';
+  const [busy, setBusy] = useState<null | 'prep' | 'send' | 'snooze'>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ subject: string; body: string } | null>(null);
+  const fail = (c: string, m: string) => { setErr(errText(t, c, m)); setBusy(null); };
+  const prepare = async () => {
+    setBusy('prep'); setErr(null);
+    const x = await api.followupAction({ action: 'followup_prepare', opportunity_id: r.opportunity_id, kind });
+    if (!x.ok) return fail(x.code, x.message);
+    setDraft(x.data as { subject: string; body: string }); setBusy(null);
+  };
+  const send = async () => {
+    if (!draft) return;
+    setBusy('send'); setErr(null);
+    const x = await api.followupAction({ action: 'followup_send', opportunity_id: r.opportunity_id, kind, subject: draft.subject, body: draft.body });
+    if (!x.ok) return fail(x.code, x.message);
+    setInfo(t(kind === 'close' ? 'fu.fu.sentClose' : 'fu.fu.sent', { name: r.full_name })); setDraft(null); await onChange(); setBusy(null);
+  };
+  const snooze = async () => {
+    setBusy('snooze'); setErr(null);
+    const x = await api.followupAction({ action: 'postpone', opportunity_id: r.opportunity_id });
+    if (!x.ok) return fail(x.code, x.message);
+    setInfo(t('fu.fu.snoozed', { name: r.full_name })); await onChange(); setBusy(null);
+  };
+  return (
+    <div className="mt-3">
+      {err && <p role="alert" className="mb-2 rounded-xl bg-errbg p-2 text-[13px] text-err">{err}</p>}
+      {!draft ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn v="primary" onClick={prepare} disabled={!!busy}>{busy === 'prep' ? <Spinner /> : null} {t(kind === 'close' ? 'fu.fu.prepClose' : 'fu.fu.prep')}</Btn>
+          <Btn onClick={snooze} disabled={!!busy}>{busy === 'snooze' ? <Spinner /> : null} {t('fu.fu.snooze')}</Btn>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-line p-3">
+          <p className="text-[13px] font-semibold">{t(kind === 'close' ? 'fu.fu.titleClose' : 'fu.fu.title')}</p>
+          <p className="text-[12px] text-ink2">{t('fu.draft.hint')}</p>
+          <label className="mt-2 block text-[12px] font-semibold text-ink2">{t('fu.draft.subject')}
+            <input className="mt-1 w-full rounded-lg border border-input bg-surface px-3 py-2 text-[14px] font-normal text-ink" value={draft.subject} onChange={e => setDraft({ ...draft, subject: e.target.value })} maxLength={200} disabled={!!busy} />
+          </label>
+          <textarea aria-label={t('fu.fu.title')} className="rm-grow mt-2 min-h-40 w-full resize-y rounded-lg border border-input bg-surface px-3 py-2 text-[14px] text-ink" value={draft.body} onChange={e => setDraft({ ...draft, body: e.target.value })} maxLength={4000} disabled={!!busy} />
+          {kind === 'close' && <p className="mt-1 text-[12px] text-ink2">{t('fu.fu.closeHint')}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Btn v="primary" onClick={send} disabled={!!busy || !draft.body.trim() || !draft.subject.trim()}>{busy === 'send' ? <><Spinner /> {t('fu.draft.sending')}</> : <><Send size={16} aria-hidden /> {t('fu.draft.approve')}</>}</Btn>
+            <Btn onClick={() => setDraft(null)} disabled={!!busy}>{t('fu.fu.cancel')}</Btn>
+          </div>
         </div>
       )}
     </div>

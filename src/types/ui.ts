@@ -171,4 +171,5 @@ export type FollowupRowView = {
 export type FollowupsView = { rows: FollowupRowView[]; migration_pending: boolean; last_checked_at: string | null; gmail: { connected: boolean; can_read: boolean; needs_reconnect: boolean } };
 export type FollowupAction =
   | { action: 'review' } | { action: 'draft'; opportunity_id: string } | { action: 'edit'; opportunity_id: string; subject: string; body: string }
-  | { action: 'send'; opportunity_id: string; expected_version: number } | { action: 'dismiss'; opportunity_id: string; close?: boolean; answered_elsewhere?: boolean } | { action: 'confirm_meeting'; opportunity_id: string } | { action: 'thread'; opportunity_id: string };
+  | { action: 'send'; opportunity_id: string; expected_version: number } | { action: 'dismiss'; opportunity_id: string; close?: boolean; answered_elsewhere?: boolean } | { action: 'confirm_meeting'; opportunity_id: string } | { action: 'thread'; opportunity_id: string }
+  | { action: 'followup_prepare'; opportunity_id: string; kind: 'follow_up' | 'close' } | { action: 'followup_send'; opportunity_id: string; kind: 'follow_up' | 'close'; subject: string; body: string } | { action: 'postpone'; opportunity_id: string };

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { autoDraftNew, confirmMeeting, followupCounts, threadConversation, dismissFollowup, draftReply, editReply, listFollowups, readAccess, reviewFollowups, sendReply } from '@/lib/followups.server';
+import { autoDraftNew, confirmMeeting, postponeFollowup, prepareFollowUp, sendFollowUp, followupCounts, threadConversation, dismissFollowup, draftReply, editReply, listFollowups, readAccess, reviewFollowups, sendReply } from '@/lib/followups.server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -13,6 +13,9 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('edit'), opportunity_id: z.string().uuid(), subject: z.string().min(1).max(200), body: z.string().min(1).max(4000) }),
   z.object({ action: z.literal('send'), opportunity_id: z.string().uuid(), expected_version: z.number().int().min(0) }),
   z.object({ action: z.literal('dismiss'), opportunity_id: z.string().uuid(), close: z.boolean().optional(), answered_elsewhere: z.boolean().optional() }),
+  z.object({ action: z.literal('followup_prepare'), opportunity_id: z.string().uuid(), kind: z.enum(['follow_up', 'close']) }),
+  z.object({ action: z.literal('followup_send'), opportunity_id: z.string().uuid(), kind: z.enum(['follow_up', 'close']), subject: z.string().min(1).max(200), body: z.string().min(1).max(4000) }),
+  z.object({ action: z.literal('postpone'), opportunity_id: z.string().uuid() }),
   z.object({ action: z.literal('thread'), opportunity_id: z.string().uuid() }),
   z.object({ action: z.literal('confirm_meeting'), opportunity_id: z.string().uuid() }),
 ]);
@@ -41,6 +44,9 @@ export const POST = handle(async (req: Request) => {
     const drafted = res.replies > 0 && Date.now() - t0 < 25_000 ? await autoDraftNew(admin(), user, 2).catch(() => 0) : 0;
     return NextResponse.json({ ...res, drafted });
   }
+  if (b.action === 'followup_prepare') return NextResponse.json(await prepareFollowUp(user, b.opportunity_id, b.kind));
+  if (b.action === 'followup_send') return NextResponse.json(await sendFollowUp(user, b.opportunity_id, b.kind, b.subject, b.body));
+  if (b.action === 'postpone') { await postponeFollowup(user.id, b.opportunity_id); return NextResponse.json({ ok: true }); }
   if (b.action === 'thread') return NextResponse.json({ messages: await threadConversation(user.id, b.opportunity_id) });
   if (b.action === 'draft') { await draftReply(user, b.opportunity_id); return NextResponse.json({ ok: true }); }
   if (b.action === 'edit') { await editReply(user.id, b.opportunity_id, b.subject, b.body); return NextResponse.json({ ok: true }); }

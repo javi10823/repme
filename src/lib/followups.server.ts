@@ -14,7 +14,7 @@ import { isRemoteRow, schedulingForRow } from './draft';
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
 import { safePhotoUrl } from './page-extract';
-import { CLASSES, conversationOf, cutQuote, gmailThreadUrl, quickClass, type ConversationItem, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
+import { CLASSES, POSTPONE_DAYS, conversationOf, extractMessage, followUpTemplate, type FollowUpKind, cutQuote, gmailThreadUrl, quickClass, type ConversationItem, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
 
 const PIPELINE = ['contacted', 'replied', 'meeting_proposed'];
 const EMAIL = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
@@ -138,7 +138,7 @@ export async function listFollowups(db: SupabaseClient, userId: string): Promise
   const rows: FollowupRow[] = [];
   for (const o of opps.values()) {
     const f = fups.get(o.id) ?? null;
-    const state = followStateOf({ status: o.status, sentAt: o.sent_at, followup: f ? { kind: f.kind, answeredAt: f.answered_at, dismissedAt: f.dismissed_at, autoReply: f.auto_reply } : null });
+    const state = followStateOf({ status: o.status, sentAt: o.sent_at, nextActionAt: o.next_action_at ?? null, followup: f ? { kind: f.kind, answeredAt: f.answered_at, dismissedAt: f.dismissed_at, autoReply: f.auto_reply } : null });
     if (state === 'none' || state === 'answered') continue;
     const remote = isRemoteRow(profile, o);
     rows.push({
@@ -318,4 +318,87 @@ export async function autoDraftNew(db: SupabaseClient, user: User, max = 2): Pro
     try { await draftReply(user, r.opportunity_id); n++; } catch (e) { if (e instanceof ApiError && ['FOLLOWUP_LIMIT', 'BUDGET_EXCEEDED', 'RUNS_DISABLED', 'NOT_ENTITLED', 'FOLLOWUP_UNAVAILABLE'].includes(e.code)) break; }
   }
   return n;
+}
+
+// ---------------------------------------------------------------- seguimiento del día 7 y cierre del día 14
+async function followRow(db: SupabaseClient, userId: string, oppId: string): Promise<FollowupRow> {
+  const { rows } = await listFollowups(db, userId);
+  const r = rows.find(x => x.opportunity_id === oppId);
+  if (!r) throw new ApiError(404, 'NOT_FOUND', 'This person has no pending follow-up');
+  return r;
+}
+const kindAllowed = (state: FollowState, kind: FollowUpKind) => (kind === 'follow_up' ? state === 'follow_up' : state === 'follow_up' || state === 'close');
+
+/** The short follow-up / polite close text for one person, already written (fixed template, free). Nothing is saved or sent. */
+export async function prepareFollowUp(user: User, oppId: string, kind: FollowUpKind): Promise<{ subject: string; body: string }> {
+  const db = admin();
+  const r = await followRow(db, user.id, oppId);
+  if (!kindAllowed(r.state, kind)) throw new ApiError(409, 'FOLLOWUP_NOT_DUE', 'This follow-up is not due yet');
+  const { data: o } = await db.from('repme_opportunities').select('*').eq('id', oppId).eq('user_id', user.id).maybeSingle();
+  if (!o) throw new ApiError(404, 'NOT_FOUND', 'Opportunity not found');
+  const profile = { ...(await getOrCreateProfile(user)), user_id: user.id } as Row;
+  const body = followUpTemplate({ kind, name: o.full_name, lang: detectLang(String(o.body ?? '')), link: schedulingForRow(profile, o), signature: signatureFor(profile as never) });
+  return { subject: replySubject(o.subject), body };
+}
+
+/** Pushes the next action date forward (the same clock Home and Contacts use). */
+export async function postponeFollowup(userId: string, oppId: string, days = POSTPONE_DAYS): Promise<void> {
+  const db = admin();
+  const { data, error } = await db.from('repme_opportunities').update({ next_action_at: new Date(Date.now() + days * 86400_000).toISOString() }).eq('id', oppId).eq('user_id', userId).in('status', PIPELINE).select('id');
+  if (error) throw new ApiError(503, 'DB_ERROR', 'Could not update');
+  if (!data?.length) throw new ApiError(404, 'NOT_FOUND', 'Opportunity not found');
+}
+
+/** Sends the follow-up / close in the SAME thread as the first email. Only on the owner's click; one per person and kind; refuses if the person already replied or the email bounced. */
+export async function sendFollowUp(user: User, oppId: string, kind: FollowUpKind, subjectIn: string, bodyIn: string): Promise<{ status: string }> {
+  const db = admin();
+  const r = await followRow(db, user.id, oppId);
+  if (!kindAllowed(r.state, kind)) throw new ApiError(409, 'FOLLOWUP_NOT_DUE', 'This follow-up is not due yet');
+  const { data: o } = await db.from('repme_opportunities').select('*').eq('id', oppId).eq('user_id', user.id).maybeSingle();
+  if (!o) throw new ApiError(404, 'NOT_FOUND', 'Opportunity not found');
+  if (o.status === 'do_not_contact') throw new ApiError(409, 'DO_NOT_CONTACT', 'This person is on your do-not-contact list');
+  const body = bodyIn.trim(); const subject = subjectIn.replace(/[\r\n]+/g, ' ').trim(); const to = String(o.sent_to ?? '').trim();
+  if (!body || !subject || PLACEHOLDER.test(body) || PLACEHOLDER.test(subject) || !EMAIL.test(to) || !o.gmail_thread_id) throw new ApiError(409, 'REPLY_NOT_SENDABLE', 'This message cannot be sent');
+  const acc = await readAccess(db, user.id);
+  if (!acc.canRead) throw new ApiError(409, 'GMAIL_READ_SCOPE', 'Gmail is connected without read permission');
+  const { token, email: from } = await accessTokenFor(user.id);
+  // Last look at the thread: if the person answered (or it bounced) meanwhile, nothing is sent.
+  const msgs = await fetchThread(token, o.gmail_thread_id as string);
+  if (!msgs) throw new ApiError(404, 'REPLY_NOT_FOUND', 'The thread is no longer in Gmail');
+  const verdict = judgeThread(msgs, from);
+  if (verdict.kind !== 'none') throw new ApiError(409, 'HAS_REPLY', 'This person already replied or the email bounced: review the thread first');
+  const last = [...msgs.map(m => extractMessage(m, from))].sort((a, b) => a.at - b.at).pop();
+  const hdrs = last ? replyHeaders({ messageIdHeader: last.messageIdHeader, references: last.references }) : null;
+  if (!hdrs) throw new ApiError(409, 'REPLY_NOT_SENDABLE', 'This message cannot be sent');
+  const { data: prof } = await db.from('repme_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
+
+  const lockKey = `followup:${o.id}:${kind}`;
+  const lock = await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: lockKey, scenario: 'live', kind: 'sent', payload: { state: 'sending', to, reply: true, followup: kind } });
+  if (lock.error) throw new ApiError(409, 'ALREADY_SENT', 'This follow-up was already sent or is being sent');
+  const release = () => db.from('repme_events').delete().eq('user_id', user.id).eq('request_key', lockKey);
+  let msg: { id?: string; threadId?: string } = {};
+  try {
+    const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ raw: buildRaw(fromHeader(prof?.display_name as string | undefined, from), to, subject, body, hdrs), threadId: o.gmail_thread_id }), signal: AbortSignal.timeout(15000),
+    });
+    msg = await res.json().catch(() => ({}));
+    if (!res.ok || !msg.id) {
+      await release();
+      if (res.status === 401 || res.status === 403) { await db.from('repme_google_accounts').update({ needs_reconnect: true, last_error: `gmail_${res.status}` }).eq('user_id', user.id); throw Object.assign(new ApiError(409, 'GOOGLE_REAUTH', 'Gmail needs to be reconnected'), { logCtx: { status: res.status } }); }
+      throw Object.assign(new ApiError(502, 'SEND_FAILED', 'Gmail did not accept the message'), { logCtx: { status: res.status } });
+    }
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    await release();
+    throw Object.assign(new ApiError(502, 'SEND_FAILED', 'Could not send the message'), { logCtx: { reason: e instanceof Error ? e.name : 'error' } });
+  }
+  await db.from('repme_events').update({ payload: { state: 'sent', to, reply: true, followup: kind, gmail_message_id: msg.id, gmail_thread_id: msg.threadId ?? o.gmail_thread_id } }).eq('user_id', user.id).eq('request_key', lockKey);
+  if (kind === 'close') {
+    await db.from('repme_opportunities').update({ status: 'closed', next_action: null, next_action_at: null }).eq('id', o.id).eq('user_id', user.id);
+    await db.from('repme_events').insert({ user_id: user.id, opportunity_id: o.id, request_key: `status:${o.id}:closed:${Date.now()}`, scenario: 'live', kind: 'closed', payload: { source: 'followups' } });
+    return { status: 'closed' };
+  }
+  await db.from('repme_opportunities').update({ next_action: 'Close if no answer', next_action_at: new Date(Date.now() + 7 * 86400_000).toISOString() }).eq('id', o.id).eq('user_id', user.id);
+  return { status: 'follow_up_sent' };
 }
