@@ -40,5 +40,16 @@ test('summary: only confirmed claims, inference never written as fact', () => {
   assert.deepEqual(resumenDelPerfil(emptyProfile()), { empresa: null, decisor: null });
 });
 
+test('the core counts only confirmed claims; an inference leaves the field open', () => {
+  const c = (valor: string, tipo: 'dato' | 'dueño' | 'inferencia') => ({ valor, tipo, fuente_ids: [], cita: null, confianza: 'media' as const });
+  const p = ProfileSchema.parse({ empresa: { rubro: c('Tanques', 'inferencia'), pais: c('AR', 'dueño') }, decisor: { firma: c('CEO', 'inferencia') } });
+  const n = Object.fromEntries(nucleoDelPerfil(p, { empleados: null, antiguedad_min: null, paises: [], etapas: [], dueno_al_frente: null, it_max: null, rubros_excluidos: [], rubros_incluidos: [] } as never, new Date('2026-12-15T00:00:00Z')).map(x => [x.key, x]));
+  assert.equal(n.pais.ok, true); assert.equal(n.rubro.ok, false); assert.equal(n.rubro.detalle, 'sin confirmar'); assert.equal(n.decisor.ok, false);
+});
+test('an impossible calendar date is not a date', () => {
+  assert.equal(parseFecha('Evento el 31/02/2026'), null); assert.equal(parseFecha('2026-02-30'), null);
+  assert.deepEqual(parseFecha('29/02/2028'), { fecha: '2028-02-29', precision: 'dia' });
+});
+
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
 console.log(`OK ${passed} tests`);

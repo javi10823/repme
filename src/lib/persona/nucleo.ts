@@ -12,12 +12,14 @@ export const NUCLEO_LABEL: Record<NucleoKey, string> = { pais: 'País y región'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const pad = (n: number) => String(n).padStart(2, '0');
+/** A real calendar day (31/02 does not exist). */
+const realDay = (y: number, m: number, d: number) => { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
 
 /** Date written in a Spanish/ISO text: "2025-03-14", "14/03/2025", "marzo de 2025", "2025". Month-only dates are the 15th, year-only July 1st (precision tells). */
 export function parseFecha(text: string | null | undefined): { fecha: string; precision: 'dia' | 'mes' | 'año' } | null {
   const t = String(text ?? '').toLowerCase();
-  let m = /\b(20\d{2}|19\d{2})-(\d{2})-(\d{2})\b/.exec(t); if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return { fecha: `${m[1]}-${m[2]}-${m[3]}`, precision: 'dia' };
-  m = /\b(\d{1,2})[/.](\d{1,2})[/.](20\d{2}|19\d{2})\b/.exec(t); if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) return { fecha: `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`, precision: 'dia' };
+  let m = /\b(20\d{2}|19\d{2})-(\d{2})-(\d{2})\b/.exec(t); if (m && realDay(+m[1], +m[2], +m[3])) return { fecha: `${m[1]}-${m[2]}-${m[3]}`, precision: 'dia' };
+  m = /\b(\d{1,2})[/.](\d{1,2})[/.](20\d{2}|19\d{2})\b/.exec(t); if (m && realDay(+m[3], +m[2], +m[1])) return { fecha: `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`, precision: 'dia' };
   m = new RegExp(`\\b(${MESES.join('|')}|setiembre)\\s+(?:de\\s+|del\\s+)?(20\\d{2}|19\\d{2})\\b`).exec(t);
   if (m) { const i = m[1] === 'setiembre' ? 8 : MESES.indexOf(m[1]); return { fecha: `${m[2]}-${pad(i + 1)}-15`, precision: 'mes' }; }
   m = /(?<![/.\-\d])(20\d{2}|19\d{2})(?![/\-\d])/.exec(t); if (m) return { fecha: `${m[1]}-07-01`, precision: 'año' };
@@ -43,14 +45,18 @@ export function eventosDelPerfil(p: Profile, hoy = new Date()): Evento[] {
 /** Which of the 7 core fields the persona has. `detalle` says what filled it (or what is missing). */
 export function nucleoDelPerfil(p: Profile, g: Puertas, hoy = new Date()): { key: NucleoKey; ok: boolean; detalle: string }[] {
   const ev = eventosDelPerfil(p, hoy);
-  const vig = (t: Evento['tipo']) => ev.filter(e => e.tipo === t && e.vigente).length;
-  const emp = g.empleados ? `${g.empleados.min} a ${g.empleados.max}` : p.empresa.tamano?.valor ?? null;
+  // Only what is confirmed counts: a claim still marked «inferencia» is a guess, so the field stays open until the owner confirms it.
+  const vig = (t: Evento['tipo']) => ev.filter(e => e.tipo === t && e.vigente && e.nivel !== 'inferencia').length;
+  const conf = (c: Claim | null | undefined) => (c && c.tipo !== 'inferencia' ? c.valor : null);
+  const emp = g.empleados ? `${g.empleados.min} a ${g.empleados.max}` : conf(p.empresa.tamano);
+  const falta = (c: Claim | null | undefined) => (c ? 'sin confirmar' : 'falta');
+  const pais = g.paises.join(', ') || conf(p.empresa.pais), rubro = g.rubros_incluidos.join(', ') || conf(p.empresa.rubro), etapa = g.etapas.join(', ') || conf(p.empresa.etapa), firma = conf(p.decisor.firma);
   return [
-    { key: 'pais', ok: !!(g.paises.length || p.empresa.pais), detalle: g.paises.join(', ') || p.empresa.pais?.valor || 'falta' },
-    { key: 'rubro', ok: !!(g.rubros_incluidos.length || p.empresa.rubro), detalle: g.rubros_incluidos.join(', ') || p.empresa.rubro?.valor || 'falta' },
-    { key: 'empleados', ok: !!emp, detalle: emp ?? 'falta' },
-    { key: 'etapa', ok: !!(g.etapas.length || p.empresa.etapa), detalle: g.etapas.join(', ') || p.empresa.etapa?.valor || 'falta' },
-    { key: 'decisor', ok: !!p.decisor.firma, detalle: p.decisor.firma?.valor ?? 'falta' },
+    { key: 'pais', ok: !!pais, detalle: pais ?? falta(p.empresa.pais) },
+    { key: 'rubro', ok: !!rubro, detalle: rubro ?? falta(p.empresa.rubro) },
+    { key: 'empleados', ok: !!emp, detalle: emp ?? falta(p.empresa.tamano) },
+    { key: 'etapa', ok: !!etapa, detalle: etapa ?? falta(p.empresa.etapa) },
+    { key: 'decisor', ok: !!firma, detalle: firma ?? falta(p.decisor.firma) },
     { key: 'avisos_empleo', ok: vig('empleo') > 0, detalle: vig('empleo') ? `${vig('empleo')} vigente${vig('empleo') === 1 ? '' : 's'}` : 'ninguno vigente' },
     { key: 'eventos', ok: vig('evento') + vig('senal') > 0, detalle: vig('evento') + vig('senal') ? `${vig('evento') + vig('senal')} vigente${vig('evento') + vig('senal') === 1 ? '' : 's'}` : 'ninguno vigente' },
   ];
