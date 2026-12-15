@@ -242,15 +242,79 @@ function LabelTester() {
   </Card>;
 }
 
+
+/** Detail subpage of one buyer persona: summary numbers, charts and the layers below (design: Claude Design mockup 2026-12-15). */
+type Ver = { version: number; change_reason: string; report: { dato?: number; dueno?: number; inferencia?: number } | null; created_at: string };
+const pctOf = (r: Ver['report']) => { const t = (r?.dato ?? 0) + (r?.dueno ?? 0) + (r?.inferencia ?? 0); return t ? Math.round(((r?.dato ?? 0) / t) * 100) : 0; };
+const GROUPS: [string, string[]][] = [['Empresa', ['empresa.rubro', 'empresa.pais', 'empresa.modelo', 'empresa.etapa', 'empresa.tamano', 'empresa.financiacion', 'empresa.eventos', 'empresa.busquedas']], ['Decisor', ['decisor.abre', 'decisor.evalua', 'decisor.firma']], ['Dolores y disparadores', ['dolores', 'disparadores']], ['Señales públicas', ['senales']], ['Objeciones y compra', ['objeciones', 'por_que_compro']], ['Mensaje', ['vocabulario', 'angulo', 'anti_patrones']]];
+
+function Donut({ h }: { h: Huella }) {
+  const R = 15.9, C = 2 * Math.PI * R; let off = 0;
+  const seg = (n: number, color: string) => { const len = h.total ? (n / h.total) * C : 0; const el = <circle key={color} cx="21" cy="21" r={R} fill="none" stroke={color} strokeWidth="5" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform="rotate(-90 21 21)" />; off += len; return el; };
+  return <svg width="150" height="150" viewBox="0 0 42 42" role="img" aria-label={`${h.dato} dato, ${h.dueno} dueño, ${h.inferencia} inferencia`} className="shrink-0">
+    <circle cx="21" cy="21" r={R} fill="none" stroke="var(--color-neutral)" strokeWidth="5" />
+    {seg(h.dato, 'var(--color-ok)')}{seg(h.dueno, 'var(--color-prov)')}{seg(h.inferencia, 'var(--color-ink2)')}
+    <text x="21" y="23.5" textAnchor="middle" fontSize="7" fontWeight="700" fill="var(--color-ink)">{h.total}</text>
+  </svg>;
+}
+
+function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed; onBack: () => void; onNew: () => void; onDel: () => void; onCopy: () => void; copied: boolean }) {
+  const [vers, setVers] = useState<Ver[] | null>(null);
+  useEffect(() => { let on = true; call<{ versions: Ver[] }>('GET', `/api/persona?id=${p.id}&versions=1`).then(r => { if (on) setVers(r.ok ? r.data.versions : []); }); return () => { on = false; }; }, [p.id, p.version]);
+  const h = p.huella, g = p.puertas;
+  const count = (paths: string[]) => paths.reduce((a, path) => { const v = get(p.perfil, path) as Claim | Claim[] | null; const cs = Array.isArray(v) ? v : v ? [v] : []; for (const c of cs) a[c.tipo === 'dato' ? 0 : c.tipo === 'dueño' ? 1 : 2]++; return a; }, [0, 0, 0]);
+  const señales = ((get(p.perfil, 'senales') as Claim[]) ?? []).filter(c => c.tipo !== 'inferencia').length;
+  const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
+  const chips = (xs: string[], tone: 'green' | 'red') => xs.length ? xs.map(x => <Chip key={x} tone={tone}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>;
+  const gates = [g.empleados ? `${g.empleados.min} a ${g.empleados.max} empleados` : null, g.antiguedad_min != null ? `${g.antiguedad_min}+ años` : null, g.paises.length ? g.paises.join(', ') : null, g.etapas.length ? g.etapas.join(', ') : null, g.dueno_al_frente != null ? (g.dueno_al_frente ? 'dueño al frente' : 'sin dueño al frente') : null, g.it_max != null ? `IT hasta ${g.it_max}` : null].filter((x): x is string => !!x);
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <button onClick={onBack} className="min-h-11 text-[14px] font-semibold text-ink2">← Clientes modelo</button>
+      <div className="flex gap-1"><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Ficha de búsqueda'}</Btn><Btn v="primary" onClick={onNew}>Nueva versión</Btn><button onClick={onDel} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
+    </div>
+    <div><h2 className="text-[26px] font-bold leading-tight">{p.codigo} · {p.nombre}</h2>
+      <div className="mt-2 flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip>{gates.slice(0, 2).map(x => <Chip key={x}>{x}</Chip>)}</div></div>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {stat('Verificado', <span className="text-ok">{h.pct_dato} %</span>, `${h.dato} de ${h.total} afirmaciones con cita`)}
+      {stat('Dueño', h.dueno, 'lo que sabés vos')}
+      {stat('Ejemplares', p.ejemplares.length, p.nivel === 'patrón' ? 'ya es un patrón' : 'patrón con 3 o más coincidentes')}
+      {stat('Señales fechadas', señales, señales ? 'confirmadas' : 'ninguna confirmada todavía')}
+    </div>
+    <div className="grid gap-3 md:grid-cols-2">
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Qué tan sólido es el perfil</h4>
+        <div className="mt-3 flex flex-wrap items-center gap-6"><Donut h={h} />
+          <ul className="min-w-[180px] flex-1 space-y-2 text-[14px]">
+            {([['Dato, con cita textual', h.dato, 'bg-ok'], ['Dueño, lo que sabés vos', h.dueno, 'bg-prov'], ['Inferencia, sin confirmar', h.inferencia, 'bg-ink2']] as const).map(([l, n, c]) => <li key={l} className="flex items-center gap-2"><span className={`h-3 w-3 shrink-0 rounded-sm ${c}`} /><span className="flex-1">{l}</span><b>{n}</b></li>)}
+          </ul></div></Card>
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Evolución por versión</h4>
+        {vers === null ? <Spinner /> : vers.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Sin historial.</p> : <ul className="mt-3 space-y-3">{[...vers].reverse().map(v => { const pc = pctOf(v.report); return <li key={v.version}>
+          <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><b>v{v.version}</b> · {v.change_reason}</span><span className="shrink-0 text-ink2">{pc} % verificado</span></div>
+          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-neutral"><span className="block h-full rounded-full bg-ok" style={{ width: `${pc}%` }} /></div></li>; })}</ul>}</Card>
+    </div>
+    <div className="grid gap-3 md:grid-cols-2">
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Afirmaciones por sección</h4>
+        <ul className="mt-3 space-y-2.5">{GROUPS.map(([label, paths]) => { const [d, o, i] = count(paths), t = d + o + i; return <li key={label}>
+          <div className="flex justify-between text-[13px]"><span>{label}</span><span className="text-ink2">{t ? `${d} dato · ${o} dueño · ${i} inferencia` : 'sin datos'}</span></div>
+          <div className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-neutral">{t ? <><span className="bg-ok" style={{ width: `${(d / t) * 100}%` }} /><span className="bg-prov" style={{ width: `${(o / t) * 100}%` }} /><span className="bg-ink2/50" style={{ width: `${(i / t) * 100}%` }} /></> : null}</div></li>; })}</ul></Card>
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas de búsqueda</h4>
+        <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros incluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_incluidos, 'green')}</div>
+        <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros excluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_excluidos, 'red')}</div>
+        <p className="mt-3 text-[12px] font-semibold text-ink3">Puertas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>
+    </div>
+    <Card><ProfileView p={p.perfil} /></Card>
+    <Card><div className="flex items-center justify-between"><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Copiar'}</Btn></div><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
+  </div>;
+}
+
 export function ModelClients() {
   const [list, setList] = useState<Listed[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState<Listed | 'new' | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const load = useCallback(async () => { const r = await call<{ personas: Listed[] }>('GET', '/api/persona'); if (r.ok) { setList(r.data.personas); setErr(null); } else { setErr(r.message); setList([]); } }, []);
   useEffect(() => { load(); }, [load]);
-  const del = async (p: Listed) => { if (!window.confirm(`¿Borrar ${p.codigo} y todas sus versiones? No se puede deshacer.`)) return; const r = await call('DELETE', `/api/persona?id=${p.id}`); if (r.ok) load(); else setErr(r.message); };
+  const del = async (p: Listed) => { if (!window.confirm(`¿Borrar ${p.codigo} y todas sus versiones? No se puede deshacer.`)) return; const r = await call('DELETE', `/api/persona?id=${p.id}`); if (r.ok) { setDetail(null); load(); } else setErr(r.message); };
   const copy = async (p: Listed) => { try { await navigator.clipboard.writeText(p.spec_text); setCopied(p.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked */ } };
 
   return <div className="space-y-4">
@@ -261,17 +325,13 @@ export function ModelClients() {
     {err && <p role="alert" className="rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
     {editing && <NewFromClient base={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     {list === null ? <Card><Spinner /></Card> : list.length === 0 && !editing ? <Card><p className="text-[14px] text-ink2">Todavía no hay clientes modelo. Empezá con uno que haya comprado o esté en negociación.</p></Card> : null}
-    {list?.map(p => <Card key={p.id}>
+    {detail && list?.find(x => x.id === detail) ? (() => { const p = list.find(x => x.id === detail)!; return <PersonaDetail p={p} onBack={() => setDetail(null)} onNew={() => { setEditing(p); }} onDel={() => del(p)} onCopy={() => copy(p)} copied={copied === p.id} />; })() : list?.map(p => <Card key={p.id}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0"><h3 className="text-[17px] font-bold">{p.codigo} · {p.nombre}</h3>
           <div className="mt-1 flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip></div></div>
-        <div className="flex gap-1"><Btn v="ghost" onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Cerrar' : 'Ver ficha'}</Btn><Btn v="ghost" onClick={() => setEditing(p)}>Nueva versión</Btn><button onClick={() => del(p)} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
+        <div className="flex gap-1"><Btn v="ghost" onClick={() => setDetail(p.id)}>Ver ficha</Btn><Btn v="ghost" onClick={() => setEditing(p)}>Nueva versión</Btn><button onClick={() => del(p)} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
       </div>
       <div className="mt-3 max-w-md"><Footprint h={p.huella} /></div>
-      {open === p.id && <>
-        <ProfileView p={p.perfil} />
-        <div className="mt-4 rounded-xl bg-neutral p-3"><div className="flex items-center justify-between"><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><Btn v="ghost" onClick={() => copy(p)}><Copy size={14} /> {copied === p.id ? 'Copiada' : 'Copiar'}</Btn></div><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></div>
-      </>}
     </Card>)}
     {list && list.length > 0 && <LabelTester />}
   </div>;
