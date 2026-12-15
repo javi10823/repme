@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { armarOwner, contador, MAX_ANTES, otrasNotas, PREFIJO_ANTES, puedeAnalizar, pideNombreYCodigo, puedeSeguirSinAnalizar, pasoAlcanzable } from '../src/lib/persona/alta';
+import { buildExtractRequest, MAX_NOTES } from '../src/lib/persona/extract';
 import { cambiosEntre, clientesElegibles, errorDePuertas, explicarNivel, fraseAnalisis, hayCambios, moverNombreEmpresa, nombreDeCliente, perfilDeVersion, reglasCambiadas, resumenEdicion, snapshotDeReport, textoCambios } from '../src/lib/persona/clientes';
 import { EjemplarSchema, PersonaSchema, ProfileSchema, PuertasSchema, type Ejemplar } from '../src/lib/persona/schema';
 import { personaToSearchSpec, searchSpecText } from '../src/lib/persona/to-search';
@@ -120,6 +122,36 @@ test('fraseAnalisis: cuenta páginas del sitio y públicas sin ids; sin lectura 
   const sin = fraseAnalisis({ fuentes: [{ id: 'p1', etiqueta: null }], webApagada: true, sitioError: 'no se pudo leer' }, { dato: 0, dueno: 1, inferencia: 1 });
   assert.equal(sin.frase, 'No leí páginas del sitio: no se pudo leer. 0 cosas tienen cita, 1 la sabés vos y 1 es una suposición para confirmar.'); assert.equal(sin.nota, null);
   assert.match(fraseAnalisis({ fuentes: [{ id: 's1', etiqueta: null }], webApagada: true, sitioError: null }, h).nota ?? '', /apagada en Admin/);
+});
+
+const T = { sitio: '', texto: '', antes: '', porQue: '', obj: '' };
+test('alta: la primera pregunta va a otras_notas con el prefijo; vacía no manda nada', () => {
+  assert.equal(otrasNotas('  Se mudaron a un galpón nuevo  '), 'Qué pasó antes de comprar: Se mudaron a un galpón nuevo');
+  assert.equal(otrasNotas('   '), ''); assert.equal(otrasNotas(''), '');
+  const o = armarOwner({ ...T, nombre: 'X', antes: 'Auditoría', porQue: 'Precio', obj: 'Tiempo', nombres: ['Ana'], empresa: ' Acme ' });
+  assert.equal(o.otras_notas, 'Qué pasó antes de comprar: Auditoría'); assert.equal(o.por_que_compro, 'Precio'); assert.equal(o.objeciones, 'Tiempo'); assert.equal(o.empresa, 'Acme');
+  assert.equal(armarOwner({ ...T, nombre: 'X', nombres: [], empresa: ' ' }).empresa, null);
+});
+test('alta: prefijo + texto nunca pasa del límite de la API y buildExtractRequest lo ubica como nota del dueño', () => {
+  assert.equal(PREFIJO_ANTES.length + MAX_ANTES, MAX_NOTES);
+  assert.equal(otrasNotas('a'.repeat(5000)).length, MAX_NOTES);
+  const o = armarOwner({ ...T, nombre: 'X', antes: 'Se fue el gerente de IT', nombres: [], empresa: '' });
+  const r = buildExtractRequest({ ...o, nombres_a_redactar: [] }, [], 'n0nce');
+  assert.match(r.redacted.notas, /Notas: Qué pasó antes de comprar: Se fue el gerente de IT/);
+});
+test('alta: Analizar exige consentimiento, nada corriendo y alguna fuente (incluida la primera pregunta)', () => {
+  const ok = { ...T, consent: true, ocupado: false };
+  assert.equal(puedeAnalizar(ok), false); assert.equal(puedeAnalizar({ ...ok, antes: 'algo' }), true);
+  assert.equal(puedeAnalizar({ ...ok, antes: 'algo', consent: false }), false); assert.equal(puedeAnalizar({ ...ok, antes: 'algo', ocupado: true }), false);
+  assert.equal(puedeAnalizar({ ...ok, antes: '   ', obj: '  ' }), false); assert.equal(puedeAnalizar({ ...ok, sitio: 'a.com' }), true);
+});
+test('alta: contador solo pasado 1.200 y con separador de miles', () => {
+  assert.equal(contador(1200, 1500), null); assert.equal(contador(1201, 1500), '1.201 / 1.500');
+});
+test('alta: pasos: nombre y código solo en alta nueva; seguir sin analizar solo con base; paso 2 y 3 piden perfil', () => {
+  assert.equal(pideNombreYCodigo(null), true); assert.equal(pideNombreYCodigo({}), false);
+  assert.equal(puedeSeguirSinAnalizar(null), false); assert.equal(puedeSeguirSinAnalizar({}), true);
+  assert.equal(pasoAlcanzable(1, false), true); assert.equal(pasoAlcanzable(2, false), false); assert.equal(pasoAlcanzable(3, true), true);
 });
 
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
