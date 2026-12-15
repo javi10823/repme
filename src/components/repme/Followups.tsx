@@ -1,12 +1,13 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, MailCheck, RefreshCw, Send, Sparkles, TriangleAlert } from 'lucide-react';
+import { ExternalLink, MailCheck, MessageCircle, RefreshCw, Send, Sparkles, TriangleAlert } from 'lucide-react';
 import { useT } from '@/i18n';
 import type { TKey } from '@/i18n/dict';
 import { errText } from '@/i18n/errors';
 import type { RepmeApi } from '@/services/repme-api';
 import type { ConversationItem } from '@/lib/followups';
-import type { FollowupRowView, FollowupsView, FollowState } from '@/types/ui';
+import type { FollowupRowView, FollowupsView, FollowState, WaViewUi } from '@/types/ui';
+import { normalizeWaNumber, displayWa, waHref } from '@/lib/wa-reply';
 import { ageOf, groupFollowups, shouldAutoReview } from '@/lib/followups';
 import { Avatar, Btn, Card, Chip, Spinner } from './ui';
 
@@ -111,6 +112,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
   const t = useT();
   const [busy, setBusy] = useState<null | 'draft' | 'send' | 'dismiss' | 'meeting'>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [waFull, setWaFull] = useState<WaViewUi | null>(null);
   const [subject, setSubject] = useState(r.draft?.subject ?? '');
   const [body, setBody] = useState(r.draft?.body ?? '');
   const ver = r.draft?.version ?? 0;
@@ -178,7 +180,8 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
       {r.snippet && r.state === 'needs_reply' && (
         <blockquote className="mt-3 rounded-xl border-l-4 border-primary bg-neutral p-3 text-[14px]"><span className="block text-[12px] font-semibold text-ink2">{t('fu.theySaid')}{r.from_name ? ` · ${r.from_name}` : ''}</span>{r.snippet}</blockquote>
       )}
-      {(r.state === 'needs_reply' || r.state === 'meeting') && !!r.gmail_url && <Thread api={api} oppId={r.opportunity_id} />}
+      {(r.state === 'needs_reply' || r.state === 'meeting') && !!r.gmail_url && <Thread api={api} oppId={r.opportunity_id} onWa={setWaFull} />}
+      {(waFull ?? r.wa) && (r.state === 'needs_reply' || r.state === 'meeting') && <WaBox wa={(waFull ?? r.wa)!} onDone={() => dismiss(false, true)} busy={!!busy} />}
       {note && <p className="mt-2 text-[13px] text-ink2">{note}</p>}
       {(r.state === 'follow_up' || r.state === 'close') && <FollowUpBox row={r} api={api} onChange={onChange} setInfo={setInfo} />}
       {err && <p role="alert" className="mt-2 rounded-xl bg-errbg p-2 text-[13px] text-err">{err}</p>}
@@ -220,7 +223,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
 }
 
 /** The conversation of the thread, read from Gmail on demand (nothing is stored). */
-function Thread({ api, oppId }: { api: RepmeApi; oppId: string }) {
+function Thread({ api, oppId, onWa }: { api: RepmeApi; oppId: string; onWa?: (w: WaViewUi | null) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<ConversationItem[] | null>(null);
@@ -231,7 +234,7 @@ function Thread({ api, oppId }: { api: RepmeApi; oppId: string }) {
     if (!next || items) return;
     setBusy(true); setErr(null);
     const r = await api.followupAction({ action: 'thread', opportunity_id: oppId });
-    if (r.ok) setItems((r.data as { messages: ConversationItem[] }).messages); else setErr(errText(t, r.code, r.message));
+    if (r.ok) { const d = r.data as { messages: ConversationItem[]; wa?: WaViewUi | null }; setItems(d.messages); onWa?.(d.wa ?? null); } else setErr(errText(t, r.code, r.message));
     setBusy(false);
   };
   return (
@@ -300,6 +303,52 @@ function FollowUpBox({ row: r, api, onChange, setInfo }: { row: FollowupRowView;
             <Btn v="primary" onClick={send} disabled={!!busy || !draft.body.trim() || !draft.subject.trim()}>{busy === 'send' ? <><Spinner /> {t('fu.draft.sending')}</> : <><Send size={16} aria-hidden /> {t('fu.draft.approve')}</>}</Btn>
             <Btn onClick={() => setDraft(null)} disabled={!!busy}>{t('fu.fu.cancel')}</Btn>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** WhatsApp que la persona dejó escrito en su respuesta: el dueño verifica el número, se abre WhatsApp con el mensaje y él toca enviar. Nada sale solo. */
+function WaBox({ wa, onDone, busy }: { wa: WaViewUi; onDone: () => void; busy: boolean }) {
+  const t = useT();
+  const [pick, setPick] = useState<string | null>(wa.confident ? wa.candidates[0]?.number ?? null : null);
+  const [manual, setManual] = useState(''); const [manualNum, setManualNum] = useState<string | null>(null); const [bad, setBad] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const number = manualNum ?? pick;
+  const chosen = wa.candidates.find(c => c.number === number);
+  const href = number && wa.text ? waHref(number, wa.text) : null;
+  const useManual = () => { const n = normalizeWaNumber(manual, wa.cc); if (n.ok) { setManualNum(n.number); setBad(false); } else setBad(true); };
+  const many = wa.candidates.length > 1;
+  return (
+    <div className="mt-3 rounded-xl border border-line p-3">
+      <p className="flex items-center gap-2 text-[13px] font-semibold"><MessageCircle size={16} aria-hidden /> {t('fu.wa.title')}</p>
+      <p className="text-[12px] text-ink2">{t('fu.wa.verify')}</p>
+      {wa.needs_area && !manualNum && (
+        <div className="mt-2">
+          <p className="text-[13px] text-ink2">{t('fu.wa.area', { excerpt: wa.needs_area })}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <input aria-label={t('fu.wa.areaField')} inputMode="tel" className="w-56 rounded-lg border border-input bg-surface px-3 py-2 text-[14px] text-ink" value={manual} onChange={e => setManual(e.target.value)} maxLength={30} />
+            <Btn onClick={useManual} disabled={!manual.trim()}>{t('fu.wa.areaBtn')}</Btn>
+          </div>
+          {bad && <p role="alert" className="mt-1 text-[12px] text-err">{t('fu.wa.areaBad')}</p>}
+        </div>
+      )}
+      {many && <p className="mt-2 text-[13px] text-ink2">{t('fu.wa.pick')}</p>}
+      <ul className="mt-2 grid gap-2">{wa.candidates.map(c => (
+        <li key={c.number} className="rounded-lg bg-neutral p-2 text-[13px]">
+          <label className="flex items-start gap-2">
+            {many && <input type="radio" name="wa-number" className="mt-1" checked={number === c.number} onChange={() => { setPick(c.number); setManualNum(null); }} disabled={c.landline} />}
+            <span><span className="font-semibold">{c.display}</span>{c.landline && <span className="ml-2 text-warn">{t('fu.wa.landline')}</span>}<span className="mt-0.5 block text-ink3">{t('fu.wa.said')} “{c.excerpt}”</span></span>
+          </label>
+        </li>))}
+        {manualNum && <li className="rounded-lg bg-neutral p-2 text-[13px]"><span className="font-semibold">{displayWa(manualNum)}</span></li>}
+      </ul>
+      {!wa.text && <p className="mt-2 text-[12px] text-ink2">{t('fu.wa.noText')}</p>}
+      {href && chosen?.landline !== true && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-onprimary hover:bg-primaryhover"><MessageCircle size={16} aria-hidden /> {t('fu.wa.btn')}</a>
+          {opened && <span className="flex flex-wrap items-center gap-2 text-[13px] text-ink2">{t('fu.wa.asked')} <Btn onClick={onDone} disabled={busy}>{t('fu.wa.done')}</Btn></span>}
         </div>
       )}
     </div>

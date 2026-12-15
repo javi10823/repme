@@ -49,7 +49,7 @@ export const POST = handle(async (req: Request) => {
   if (b.action === 'followup_prepare') return NextResponse.json(await prepareFollowUp(user, b.opportunity_id, b.kind));
   if (b.action === 'followup_send') return NextResponse.json(await sendFollowUp(user, b.opportunity_id, b.kind, b.subject, b.body));
   if (b.action === 'postpone') { await postponeFollowup(user.id, b.opportunity_id); return NextResponse.json({ ok: true }); }
-  if (b.action === 'thread') return NextResponse.json({ messages: await threadConversation(user.id, b.opportunity_id) });
+  if (b.action === 'thread') return NextResponse.json(await threadConversation(user.id, b.opportunity_id));
   if (b.action === 'draft') { await draftReply(user, b.opportunity_id); return NextResponse.json({ ok: true }); }
   if (b.action === 'edit') { await editReply(user.id, b.opportunity_id, b.subject, b.body); return NextResponse.json({ ok: true }); }
   if (b.action === 'dismiss') { await dismissFollowup(user.id, b.opportunity_id, !!b.close, !!b.answered_elsewhere); return NextResponse.json({ ok: true }); }

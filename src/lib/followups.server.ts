@@ -15,6 +15,7 @@ import { getOrCreateProfile } from './profile';
 import { isRemoteRow, schedulingForRow } from './draft';
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
+import { defaultCountryOf, waCandidatesFrom, waTemplate, type WaCandidate } from './wa-reply';
 import { safePhotoUrl } from './page-extract';
 import { CLASSES, POSTPONE_DAYS, conversationOf, extractMessage, followUpTemplate, type FollowUpKind, cutQuote, gmailThreadUrl, quickClass, type ConversationItem, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
 
@@ -120,7 +121,23 @@ export type FollowupRow = {
   classification: ReplyClass | null; wants_meeting: boolean | null; draft: { subject: string; body: string; version: number } | null;
   meeting_link: string | null; alt_link: string | null; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
   photo_url: string | null; gmail_url: string | null; answered_at: string | null; suggested: ReplyClass | null;
+  wa: WaView | null;
 };
+
+/** WhatsApp que la persona dejó escrito en su respuesta (calculado al vuelo, no se guarda). `text` = mensaje sugerido según el contexto; null si no corresponde escribir. */
+export type WaView = { candidates: WaCandidate[]; confident: boolean; needs_area: string | null; text: string | null; cc: string | null };
+
+function waFor(o: Row, f: Row | null, profile: Row, texts: string[], ownerTexts: string[]): WaView | null {
+  if (!f || f.kind !== 'reply' || f.auto_reply) return null;
+  const cls = (f.classification ?? quickClass(texts[texts.length - 1] ?? null) ?? null) as ReplyClass | null;
+  const cc = defaultCountryOf({ places: [o.place, o.city], geoLabel: (profile.geo as { label?: string } | null)?.label, ownerWhatsapp: profile.whatsapp_number });
+  const known = ((o.contact_channels ?? []) as { kind?: string; value?: string }[]).filter(c => c.kind === 'whatsapp' || c.kind === 'phone').map(c => c.value);
+  const r = waCandidatesFrom({ texts, ownerTexts, cc, exclude: [profile.whatsapp_number], known });
+  if (!r.candidates.length && !r.needsArea) return null;
+  const lang = detectLang(String(o.body ?? ''), texts.join(' '));
+  const text = waTemplate({ cls, name: o.full_name, ownerName: String(profile.display_name ?? ''), lang, remote: isRemoteRow(profile, o), link: schedulingForRow(profile, o), place: o.place || o.city || null, voseo: !cc || cc === 'AR' || cc === 'UY' });
+  return { candidates: r.candidates, confident: r.confident, needs_area: r.needsArea, text, cc };
+}
 
 /** The list of people RepMe emailed where something is missing. Waiting rows come last. Works (without replies) before migration 026 is applied. */
 export async function listFollowups(db: SupabaseClient, userId: string): Promise<{ rows: FollowupRow[]; migration_pending: boolean; last_checked_at: string | null }> {
@@ -152,6 +169,7 @@ export async function listFollowups(db: SupabaseClient, userId: string): Promise
       meeting_link: schedulingForRow(profile, o), alt_link: remote ? null : schedulingUrlOf(profile), place: o.place || o.city || null, why: whyOf(o), link_kind: remote ? 'remote' : 'in_person', can_draft: state === 'needs_reply' && !!f && !f.auto_reply,
       photo_url: safePhotoUrl(o.photo_url), gmail_url: gmailThreadUrl(f?.thread_id ?? o.gmail_thread_id, accountEmail), answered_at: f?.answered_at ?? null,
       suggested: state === 'needs_reply' && !f?.classification && !f?.auto_reply ? quickClass(f?.snippet ? cutQuote(String(f.snippet)) : null) : null,
+      wa: (state === 'needs_reply' || state === 'meeting') && f?.snippet ? waFor(o, f, profile, [cutQuote(String(f.snippet))], []) : null,
     });
   }
   rows.sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || Date.parse(a.received_at ?? a.sent_at ?? '') - Date.parse(b.received_at ?? b.sent_at ?? ''));
@@ -294,16 +312,19 @@ export async function confirmMeeting(userId: string, oppId: string): Promise<voi
 }
 
 /** The thread as a short conversation (the owner's message and the replies), read from Gmail on demand. Kept in memory, never saved. Free (no OpenAI). */
-export async function threadConversation(userId: string, oppId: string): Promise<ConversationItem[]> {
+export async function threadConversation(userId: string, oppId: string): Promise<{ messages: ConversationItem[]; wa: WaView | null }> {
   const db = admin();
-  const { data: o } = await db.from('repme_opportunities').select('id,gmail_thread_id').eq('id', oppId).eq('user_id', userId).maybeSingle();
+  const { data: o } = await db.from('repme_opportunities').select('*').eq('id', oppId).eq('user_id', userId).maybeSingle();
   if (!o?.gmail_thread_id) throw new ApiError(404, 'NOT_FOUND', 'No thread for this person');
   const acc = await readAccess(db, userId);
   if (!acc.canRead) throw new ApiError(409, 'GMAIL_READ_SCOPE', 'Gmail is connected without read permission');
   const { token, email } = await accessTokenFor(userId);
   const msgs = await fetchThread(token, o.gmail_thread_id as string);
   if (!msgs) throw new ApiError(404, 'REPLY_NOT_FOUND', 'The thread is no longer in Gmail');
-  return conversationOf(msgs, email);
+  const messages = conversationOf(msgs, email);
+  const [{ data: f }, { data: prof }] = await Promise.all([db.from('repme_followups').select('*').eq('opportunity_id', oppId).eq('user_id', userId).maybeSingle(), db.from('repme_profiles').select('*').eq('user_id', userId).maybeSingle()]);
+  const wa = waFor(o as Row, (f as Row | null) ?? null, (prof ?? {}) as Row, messages.filter(m => !m.fromMe).map(m => m.text), messages.filter(m => m.fromMe).map(m => m.text));
+  return { messages, wa };
 }
 
 /** Numbers for the menu and Home: replies waiting for an answer and meetings still open. One cheap read, no Gmail. */

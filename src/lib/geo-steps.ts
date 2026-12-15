@@ -91,7 +91,7 @@ export const isAbroad = (p: object) => homeKmOf(p) > REMOTE_KM;
 export const schedulingFor = (p: object, placeKm?: number | null): string | null => { const u = String((p as { scheduling_url?: unknown }).scheduling_url ?? '').trim(); return /^https:\/\/\S+$/.test(u) && personKm(p, placeKm) > COFFEE_MAX_KM ? u : null; };
 export const isRemoteFor = (p: object, placeKm?: number | null) => personKm(p, placeKm) > COFFEE_MAX_KM;
 
-const CC_NAMES: Record<string, string[]> = {
+export const CC_NAMES: Record<string, string[]> = {
   AR: ['argentina', 'republica argentina', 'arg'], US: ['usa', 'united states', 'estados unidos', 'eeuu', 'us'], UY: ['uruguay'], CL: ['chile'], MX: ['mexico'], CO: ['colombia'], PE: ['peru'], BR: ['brasil', 'brazil'],
   ES: ['spain', 'espana'], GB: ['united kingdom', 'uk', 'england'], CA: ['canada'], DE: ['germany', 'alemania'], FR: ['france', 'francia'], IT: ['italy', 'italia'], PT: ['portugal'], PA: ['panama'], PY: ['paraguay'], BO: ['bolivia'], EC: ['ecuador'], VE: ['venezuela'],
 };
