@@ -212,3 +212,9 @@ test('persona code format is enforced', () => {
 
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
 console.log(`OK ${passed} tests`);
+
+test('DNI with its keyword, wa.me / youtube links and obfuscated e-mails are redacted; amounts and plain numbers are not', () => {
+  const r = redact('DNI 12.345.678, DNI: 12345678, WhatsApp wa.me/5493415550101, canal youtube.com/@ana, mail ana [arroba] empresa.example. Facturó 200.000.000 con 1500 empleados.');
+  for (const leak of ['12.345.678', '12345678', 'wa.me', 'youtube.com', 'arroba']) assert.ok(!r.text.includes(leak), leak);
+  assert.ok(r.text.includes('200.000.000') && r.text.includes('1500 empleados'));
+});

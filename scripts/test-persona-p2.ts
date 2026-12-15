@@ -97,6 +97,17 @@ const fake: SiteFetcher = async (url) => {
     assert.equal(p.empresa.pais?.tipo, 'dato'); // input not mutated
   });
 
+  await test('save boundary: a forged dato in a field that cannot be cited drops to dueño, and contact data typed by hand is redacted', () => {
+    const p = emptyProfile();
+    p.angulo = [{ valor: 'Prometer 50 % de ahorro', tipo: 'dato', fuente_ids: ['s1'], cita: 'cita inventada de más de veinticinco caracteres', confianza: 'alta' }];
+    p.vocabulario = [{ valor: 'Contacto ana@x.example +54 9 341 555-0101 linkedin.com/in/ana', tipo: 'dueño', fuente_ids: [], cita: null, confianza: 'media' }];
+    p.decisor.firma = { valor: 'Ana, DNI 12.345.678', tipo: 'dueño', fuente_ids: [], cita: null, confianza: 'media' };
+    const s = sanitizeOnSave(p);
+    assert.equal(s.angulo[0].tipo, 'dueño');
+    const all = JSON.stringify(s);
+    for (const leak of ['ana@x.example', '555-0101', 'linkedin.com', '12.345.678']) assert.ok(!all.includes(leak), leak);
+  });
+
   await test('companyLinks: a translated copy counts once and is read in the home page language', () => {
     const h = '<a href="/en-en/pages/empresa">Company</a><a href="/pages/empresa">Empresa</a><a href="/en-en/pages/clientes">Clients</a><a href="/pages/novedades">Novedades</a>';
     assert.deepEqual(companyLinks(h, 'https://x.example/'), ['https://x.example/pages/empresa', 'https://x.example/pages/clientes', 'https://x.example/pages/novedades']);

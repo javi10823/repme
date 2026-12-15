@@ -5,7 +5,7 @@ import 'server-only';
  */
 import { admin } from '../supabase-server';
 import { ApiError } from '../env.server';
-import { PersonaSchema, type Persona } from './schema';
+import { isSensitiveSector, PersonaSchema, type Persona } from './schema';
 import { evidenceFootprint, personaLevel, sanitizeOnSave, type ValidationReport } from './validate-claims';
 
 export type StoredPersona = Persona & { id: string; status: string; version: number; updated_at: string };
@@ -30,22 +30,35 @@ export async function listPersonas(userId: string): Promise<StoredPersona[]> {
   }).filter((x): x is StoredPersona => !!x);
 }
 
-export async function savePersona(userId: string, input: unknown, changeReason: string, report: ValidationReport | null = null): Promise<{ id: string; version: number }> {
+/**
+ * Saves a persona as its next version. `expectedVersion` is what the form was opened on: 0 = a new persona (the code must be free,
+ * otherwise saving would overwrite an existing one), n = a new version on top of n (refused if someone saved in between).
+ * Left undefined it keeps the old behavior (no check), so callers can adopt it one at a time.
+ */
+export async function savePersona(userId: string, input: unknown, changeReason: string, report: ValidationReport | null = null, expectedVersion?: number): Promise<{ id: string; version: number }> {
   const p = PersonaSchema.parse(input);
   const perfil = sanitizeOnSave(p.perfil);
+  if (isSensitiveSector(perfil.empresa.rubro?.valor) || [...(p.puertas.rubros_incluidos ?? []), ...p.ejemplares.map(e => e.rubro ?? '')].some(r => isSensitiveSector(r))) {
+    throw new ApiError(422, 'PERSONA_SENSITIVE', 'El rubro salud está bloqueado hasta la revisión legal.');
+  }
   const reason = changeReason.trim().slice(0, 400) || 'sin motivo';
   const db = admin();
   const { data: existing, error } = await db.from('repme_buyer_personas').select('id,current_version').eq('user_id', userId).eq('codigo', p.codigo).maybeSingle();
   if (error) dbErr(error);
-  let id = existing?.id as string | undefined; const version = (existing?.current_version ?? 0) + 1;
+  const current = (existing?.current_version as number | undefined) ?? 0;
+  if (expectedVersion !== undefined && expectedVersion !== current) {
+    throw new ApiError(409, 'PERSONA_CONFLICT', expectedVersion === 0 ? `Ya existe un cliente modelo con el código ${p.codigo}. Elegí otro código o abrilo y creá una versión nueva.` : 'Hay una versión más nueva de este cliente modelo (guardada en otra pestaña). Recargá para verla antes de guardar.');
+  }
+  let id = existing?.id as string | undefined; const version = current + 1;
   if (!id) {
     const { data, error: e } = await db.from('repme_buyer_personas').insert({ user_id: userId, codigo: p.codigo, nombre: p.nombre, puertas: p.puertas, current_version: 0 }).select('id').single();
     if (e || !data) dbErr(e);
     id = data.id as string;
   }
-  const reportSlim = report ? { dato: report.dato, dueno: report.dueno, inferencia: report.inferencia, bajados: report.bajados, descartados: report.descartados.length } : null;
+  // The report also keeps the rules and the name as they were in this version (the versions table has no columns for them).
+  const reportSlim = { ...(report ? { dato: report.dato, dueno: report.dueno, inferencia: report.inferencia, bajados: report.bajados, descartados: report.descartados.length } : {}), snapshot: { nombre: p.nombre, puertas: p.puertas } };
   const { error: e3 } = await db.from('repme_buyer_persona_versions').insert({ persona_id: id, version, profile: perfil, ejemplares: p.ejemplares, report: reportSlim, change_reason: reason });
-  if (e3) dbErr(e3);
+  if (e3) { if (e3.code === '23505') throw new ApiError(409, 'PERSONA_CONFLICT', 'Hay una versión más nueva de este cliente modelo (guardada en otra pestaña). Recargá para verla antes de guardar.'); dbErr(e3); }
   const { error: e4 } = await db.from('repme_buyer_personas').update({ nombre: p.nombre, puertas: p.puertas, current_version: version, status: 'active', updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', userId);
   if (e4) dbErr(e4);
   return { id, version };

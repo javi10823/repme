@@ -6,6 +6,7 @@
  * Levels (highest first): dato (quote verified in a page RepMe read) > dueño (owner material: pasted text, form, Gmail) >
  * inferencia (editable hypothesis). A number or proper noun with no verified source is dropped ("sin dato"), never kept as inferencia.
  */
+import { redact } from './redact';
 import { fetchedPageAllowed, type BlockReason } from './hosts';
 import { DATO_OK, ETAPAS, LIST_FIELDS, ProfileSchema, SINGLE_FIELDS, type Claim, type ClaimTipo, type Ejemplar, type FieldPath, type Profile } from './schema';
 
@@ -177,9 +178,14 @@ export function personaLevel(ejemplares: Ejemplar[]): 'hipótesis' | 'patrón' {
  */
 export function sanitizeOnSave(p: Profile): Profile {
   const out = ProfileSchema.parse(structuredClone(p));
-  for (const { claim } of allClaims(out)) {
+  for (const { campo, claim } of allClaims(out)) {
     const c = claim as Claim;
-    if (c.tipo === 'dato' && !(c.cita && c.cita.trim().length >= MIN_QUOTE && c.fuente_ids.length)) { c.tipo = 'dueño'; c.cita = null; }
+    // A `dato` needs a source, a real quote, and a field that may be cited at all (dolores, ángulo, disparadores… never are).
+    if (c.tipo === 'dato' && !(DATO_OK.has(campo) && c.cita && c.cita.trim().length >= MIN_QUOTE && c.fuente_ids.length)) { c.tipo = 'dueño'; c.cita = null; }
+    // What the owner types by hand is stored as written, but never contact data or ID numbers (e-mails, phones, profile links, DNI).
+    c.valor = redact(c.valor).text.slice(0, 400);
+    if (c.cita) c.cita = redact(c.cita).text;
   }
+  if (out.empresa.nombre) out.empresa.nombre = { ...out.empresa.nombre, valor: redact(out.empresa.nombre.valor).text };
   return out;
 }

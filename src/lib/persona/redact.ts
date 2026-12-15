@@ -9,7 +9,7 @@ export type RedactCounts = { emails: number; telefonos: number; perfiles: number
 
 const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}/g;
 const URL_RE = /\bhttps?:\/\/[^\s<>"')\]]+/gi;
-const BARE_SOCIAL = /\b(?:www\.)?(?:linkedin\.com|x\.com|twitter\.com|instagram\.com|facebook\.com|tiktok\.com)\/[^\s<>"')\]]+/gi;
+const BARE_SOCIAL = /\b(?:www\.)?(?:linkedin\.com|x\.com|twitter\.com|instagram\.com|facebook\.com|tiktok\.com|youtube\.com|youtu\.be|wa\.me|t\.me|api\.whatsapp\.com)\/[^\s<>"')\]]+/gi;
 // 8+ digits, allowing + ( ) spaces dots and dashes between them; not dates (dd/mm/yyyy) nor plain years.
 const PHONE = /(?<![\w/])\+?\(?\d[\d\s().-]{6,}\d(?![\w/])/g;
 
@@ -20,6 +20,10 @@ function looksLikePhone(m: string): boolean {
   if (/^\d{1,3}(\.\d{3})+$/.test(s)) return false;
   return d >= 8 && (/[+\s()]/.test(s) || d >= 10);
 }
+
+// National ID: only with its keyword (a bare 12.345.678 is also an amount), and e-mails written to dodge filters ("ana [arroba] empresa.com", "ana (at) empresa.com").
+const DNI = /\b(?:DNI|D\.N\.I\.?|documento|CUIL|LE|LC)\b[\s:.nº°#-]{0,6}\d[\d.\s]{5,12}\d/gi;
+const OBFUSCATED_EMAIL = /[A-Za-z0-9._%+-]{1,64}\s*[\[(]\s*(?:arroba|at)\s*[\])]\s*[A-Za-z0-9-]+(?:\s*[\[(]?\s*(?:punto|dot)\s*[\])]?\s*|\.)[A-Za-z0-9.-]*[A-Za-z]{2,24}/gi;
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -40,6 +44,8 @@ export function redact(text: string, names: string[] = []): { text: string; coun
   let t = String(text ?? '');
   t = t.replace(URL_RE, u => { if (blockedHost(u) === 'social') { counts.perfiles++; return '[PERFIL]'; } return u; });
   t = t.replace(BARE_SOCIAL, () => { counts.perfiles++; return '[PERFIL]'; });
+  t = t.replace(OBFUSCATED_EMAIL, () => { counts.emails++; return '[EMAIL]'; });
+  t = t.replace(DNI, () => { counts.telefonos++; return '[DOCUMENTO]'; });
   t = t.replace(EMAIL, () => { counts.emails++; return '[EMAIL]'; });
   t = t.replace(PHONE, m => (looksLikePhone(m) ? (counts.telefonos++, '[TELÉFONO]') : m));
   // Longest names first so "Ana María Pérez" is replaced before "Ana".
