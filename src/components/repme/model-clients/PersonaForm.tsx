@@ -113,15 +113,16 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
       <Pregunta label={t('persona.form.q1')} hint={t('persona.form.q1.hint')} value={antes} max={MAX_ANTES} onChange={setAntes} />
       <Pregunta label={t('persona.form.q2')} value={porQue} max={MAX_NOTES} onChange={setPorQue} />
       <Pregunta label={t('persona.form.q3')} value={obj} max={MAX_NOTES} onChange={setObj} />
+      <details className="mt-4 rounded-xl border border-line p-3" open={!!texto.trim() || !!nombres.trim() || undefined}>
+        <summary className="cursor-pointer text-[14px] font-semibold">{t('persona.form.more')}</summary>
       <div className="mt-3"><Field label={t('persona.form.paste')} hint={(base ? t('persona.form.paste.addsUp') : '') + (texto.trim() ? (() => { const n = cleanPasted(texto).length; return t('persona.form.paste.counts', { n: num(texto.length), m: num(n), max: num(24000), cut: n > 24000 ? t('persona.form.paste.cut') : '' }); })() : t('persona.form.paste.default'))}><textarea className={`${inp} min-h-40 py-2`} value={texto} onChange={e => setTexto(e.target.value)} placeholder={t('persona.form.paste.placeholder')} /></Field></div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3">
         <Field label={t('persona.form.hide')} hint={texto.trim() && !nombres.trim() ? t('persona.form.hide.hintWarn') : t('persona.form.hide.hint')}><input className={inp} value={nombres} onChange={e => setNombres(e.target.value)} /></Field>
-        {sumaCliente && <Field label={t('persona.form.origin')}><Select value={origen} onChange={e => setOrigen(e.target.value as Ejemplar['origen'])}>{ORIGENES.map(o => <option key={o} value={o}>{valorEjemplar(t, 'origen', o)}</option>)}</Select></Field>}
-        {sumaCliente && <Field label={t('persona.form.state')}><Select value={estado} onChange={e => setEstado(e.target.value as Ejemplar['estado'])}>{ESTADOS_EJEMPLAR.map(o => <option key={o} value={o}>{valorEjemplar(t, 'estado', o)}</option>)}</Select></Field>}
       </div>
       <details className="mt-3 rounded-xl bg-neutral p-3 text-[13px]" open={prevOpen} onToggle={e => setPrevOpen((e.currentTarget as HTMLDetailsElement).open)}>
         <summary className="cursor-pointer font-semibold">{t('persona.form.preview')}</summary>
         {prevBusy && !preview ? <p className="mt-1"><Spinner /></p> : <pre className="mt-1 whitespace-pre-wrap break-words font-sans">{preview ? [preview.pegado, preview.notas].filter(Boolean).join('\n\n') || t('persona.form.preview.empty') : ''}</pre>}
+      </details>
       </details>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> {t('persona.form.consent')}</label>
@@ -146,6 +147,11 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
         <Field label={t('persona.form.name')}><input className={inp} value={nombre} onChange={e => { setNombre(e.target.value); if (!codigoTocado) setCodigo(codigoDesdeNombre(e.target.value)); }} placeholder={t('persona.form.name.placeholder')} /></Field>
         <div><Field label={t('persona.form.code')} hint={msgCodigo ? undefined : t('persona.form.code.hint')}><input className={inp} value={codigo} aria-invalid={!!msgCodigo} onChange={e => { setCodigoTocado(true); setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '')); }} /></Field>{msgCodigo && <p role="alert" className="mt-0.5 text-[12px] text-err">{msgCodigo}</p>}</div>
       </div>}
+      {sumaCliente && <><h4 className="mt-3 text-[13px] font-bold uppercase tracking-wide text-ink3">{t('persona.form.clientH')}</h4>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        {sumaCliente && <Field label={t('persona.form.origin')}><Select value={origen} onChange={e => setOrigen(e.target.value as Ejemplar['origen'])}>{ORIGENES.map(o => <option key={o} value={o}>{valorEjemplar(t, 'origen', o)}</option>)}</Select></Field>}
+        {sumaCliente && <Field label={t('persona.form.state')}><Select value={estado} onChange={e => setEstado(e.target.value as Ejemplar['estado'])}>{ESTADOS_EJEMPLAR.map(o => <option key={o} value={o}>{valorEjemplar(t, 'estado', o)}</option>)}</Select></Field>}
+      </div></>}
       <h4 className="mt-5 text-[13px] font-bold uppercase tracking-wide text-ink3">{t('persona.rules.title')}</h4>
       <p className="mb-2 text-[12px] text-ink2">{t('persona.d.rules.editHelp')}</p>
       <PuertasEditor key={an ? 'sug' : 'base'} v={puertas} onChange={setPuertas} />

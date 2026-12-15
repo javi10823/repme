@@ -22,7 +22,12 @@ function VersionRow({ v, prev, open, onToggle }: { v: Ver; prev: Ver | null; ope
   const perfil = perfilDeVersion(v.profile); const pPrev = prev ? perfilDeVersion(prev.profile) : null;
   const h = perfil ? evidenceFootprint(perfil) : null;
   const pc = h ? pctConf(h.dato, h.dueno, h.total) : 0;
-  const cambio = !perfil ? t('persona.d.ver.noReadable') : prev && !pPrev ? t('persona.d.ver.noPrev') : textoCambios(prev && pPrev ? { perfil: pPrev, ejemplares: prev.ejemplares, snapshot: snapshotDeReport(prev.report) } : null, { perfil, ejemplares: v.ejemplares, snapshot: snapshotDeReport(v.report) });
+  const hPrev = pPrev ? evidenceFootprint(pPrev) : null;
+  const pcPrev = hPrev ? pctConf(hPrev.dato, hPrev.dueno, hPrev.total) : null;
+  const nuevasSup = h && hPrev ? h.inferencia - hPrev.inferencia : 0;
+  const baja = h && pcPrev != null && pc < pcPrev && nuevasSup > 0 ? t('persona.d.ver.dropped', { prev: pcPrev, n: nuevasSup }) : null;
+  const cambio0 = !perfil ? t('persona.d.ver.noReadable') : prev && !pPrev ? t('persona.d.ver.noPrev') : textoCambios(prev && pPrev ? { perfil: pPrev, ejemplares: prev.ejemplares, snapshot: snapshotDeReport(prev.report) } : null, { perfil, ejemplares: v.ejemplares, snapshot: snapshotDeReport(v.report) });
+  const cambio = baja ? `${cambio0} · ${baja}` : cambio0;
   return <li>
     <button onClick={onToggle} aria-expanded={open} aria-label={t('persona.d.ver.aria', { v: v.version })} className="block w-full text-left">
       <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><b>v{v.version}</b> · {v.change_reason}</span><span className="shrink-0 text-ink2">{h ? t('persona.d.ver.pct', { pct: pc }) : t('persona.d.ver.noData')}</span></div>
@@ -82,12 +87,13 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
   const rubro = conf(e0.rubro), pais = conf(e0.pais), tam = conf(e0.tamano);
   const hayDudas = [e0.rubro, e0.pais, e0.tamano].some(c => c && c.tipo === 'inferencia');
   const sub = [rubro, pais, tam ? t('persona.d.sizePeople', { n: tam }) : null].filter(Boolean).join(' · ') + (hayDudas ? `${rubro || pais || tam ? ' · ' : ''}${t('persona.d.subGuess')}` : '');
+  const esEmpresa = p.ejemplares.some((_, i) => nombreDeCliente(p, i).trim().toLowerCase() === p.nombre.trim().toLowerCase());
   const TABS: typeof tab[] = ['resumen', 'perfil', 'reglas', 'historial'];
   const setPerfil = (perfil: Profile) => setDraft(d => (d ? { ...d, perfil } : d));
   const descartar = () => { if (cambios && !window.confirm(t('persona.d.discard.confirm'))) return; setDraft(null); setMotivo(null); setErr(null); };
   const volver = () => { if (cambios && !window.confirm(t('persona.d.leave.confirm'))) return; onBack(); };
   const guardar = async () => {
-    if (!draft || !cambios || errorReglas) return;
+    if (!draft || !cambios || errorReglas || !draft.nombre.trim()) return;
     setBusy(true); setErr(null); setConflicto(false);
     const r = await guardarPersona(t, draft, (motivo ?? auto).trim() || auto || t('persona.d.ownerAdjust'), null, p.version);
     setBusy(false);
@@ -100,7 +106,10 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-80">
           <div className="flex flex-wrap gap-1.5"><Chip tone={nivel === 'patrón' ? 'green' : 'amber'}>{NIVEL(t, nivel)}</Chip><Chip>{p.codigo} · v{p.version}</Chip><Chip>{t('persona.clients', { count: cur.ejemplares.length })}</Chip>{editing && <Chip tone="mint">{t('persona.d.editingChip')}</Chip>}</div>
-          <h2 className="mt-2 text-[26px] font-bold leading-tight">{p.nombre}</h2>
+          {editing
+            ? <div className="mt-2 max-w-md"><Field label={t('persona.d.nameLabel')} hint={t('persona.d.nameHint')}><input className={inp} value={cur.nombre} maxLength={120} onChange={e => setDraft(d => (d ? { ...d, nombre: e.target.value } : d))} /></Field></div>
+            : <h2 className="mt-2 text-[26px] font-bold leading-tight">{p.nombre}</h2>}
+          {!editing && esEmpresa && <p className="mt-1 text-[12px] text-ink3">{t('persona.d.nameIsCompany')}</p>}
           {sub && <p className="mt-1 text-[14px] text-ink2">{sub}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -158,7 +167,7 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-60 flex-1"><Field label={t('persona.d.reason.label')} hint={cambios ? t('persona.d.reason.hintChanged') : t('persona.d.reason.hintNone')}><input className={inp} value={motivo ?? auto} onChange={e => setMotivo(e.target.value)} disabled={!cambios} /></Field></div>
         <Btn v="ghost" onClick={descartar} disabled={busy}>{t('persona.d.discard')}</Btn>
-        <Btn v="primary" onClick={guardar} disabled={busy || conflicto || !cambios || !!errorReglas}>{busy ? <Spinner /> : null} {t('persona.d.save')}</Btn>
+        <Btn v="primary" onClick={guardar} disabled={busy || conflicto || !cambios || !!errorReglas || !cur.nombre.trim()}>{busy ? <Spinner /> : null} {t('persona.d.save')}</Btn>
       </div>
     </div>}
   </div>;

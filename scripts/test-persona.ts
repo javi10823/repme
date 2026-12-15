@@ -197,7 +197,7 @@ test('search spec uses only dato/dueño, counts skipped inferences, is pure', ()
   const p = { ...PYME, perfil };
   const s = personaToSearchSpec(p);
   assert.deepEqual(s.filtros.cargos, ['Gerente general']);
-  assert.deepEqual(s.consultas_senales, [{ consulta: 'metalúrgica aviso de empleo para analista de sistemas', ventana_dias: 180 }]); // not the client's own events or triggers
+  assert.deepEqual(s.consultas_senales, [{ consulta: 'aviso de empleo para analista de sistemas (rubro: metalúrgica)', ventana_dias: 180 }]); // not the client's own events or triggers
   assert.deepEqual(s.filtros.palabras_clave, PYME.puertas.rubros_incluidos.length ? PYME.puertas.rubros_incluidos : ['metalúrgica']);
   assert.ok(!s.filtros.palabras_clave.includes('planta') && s.vocabulario.includes('planta'));
   assert.deepEqual(s.exclusiones, ['software', 'consultora de IT', 'empresas de software']);

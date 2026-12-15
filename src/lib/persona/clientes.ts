@@ -85,7 +85,7 @@ export function textoCambios(prev: WithClients | null, cur: WithClients): string
     if (prev.snapshot.nombre !== cur.snapshot.nombre) extra.push('cambiaste el nombre');
   }
   if (extra.length) s = [s, ...extra].filter(Boolean).join(' · ');
-  return s ? (extra.length && !out.length ? s[0].toUpperCase() + s.slice(1) : s) : 'Sin cambios en el perfil';
+  return s ? (extra.length && !out.length ? s[0].toUpperCase() + s.slice(1) : s) : 'Sin cambios en las afirmaciones del perfil';
 }
 
 /** Why the rules cannot be saved, or null: a minimum above the maximum, or a maximum of 0 (the schema asks for at least 1). */
@@ -112,8 +112,8 @@ export function fraseAnalisis(a: { fuentes: { id: string; etiqueta: string | nul
 /** A stored version's profile, validated (null if it does not parse), so the history never breaks on an old row. */
 export function perfilDeVersion(raw: unknown): Profile | null { const r = ProfileSchema.safeParse(raw); return r.success ? r.data : null; }
 
-type Editable = Pick<Persona, 'perfil' | 'ejemplares' | 'puertas'>;
-export const hayCambios = (a: Editable, b: Editable) => JSON.stringify([a.perfil, a.puertas, a.ejemplares]) !== JSON.stringify([b.perfil, b.puertas, b.ejemplares]);
+type Editable = Pick<Persona, 'perfil' | 'ejemplares' | 'puertas'> & { nombre?: string };
+export const hayCambios = (a: Editable, b: Editable) => JSON.stringify([a.perfil, a.puertas, a.ejemplares, a.nombre ?? '']) !== JSON.stringify([b.perfil, b.puertas, b.ejemplares, b.nombre ?? '']);
 
 /** Automatic reason for «Guardar cambios», from what the owner did: «Confirmaste 2 suposiciones · cambiaste las reglas · 1 cliente pasó a convertido». */
 export function resumenEdicion(prev: Editable, cur: Editable): string {
@@ -122,6 +122,7 @@ export function resumenEdicion(prev: Editable, cur: Editable): string {
   if (c.mas) out.push(`agregaste o editaste ${c.mas} ${c.mas === 1 ? 'línea' : 'líneas'}`);
   if (c.menos) out.push(`quitaste ${c.menos} ${c.menos === 1 ? 'línea' : 'líneas'}`);
   if (JSON.stringify(prev.puertas) !== JSON.stringify(cur.puertas)) out.push('cambiaste las reglas');
+  if ((prev.nombre ?? '') !== (cur.nombre ?? '')) out.push('cambiaste el nombre del perfil');
   const estados = new Map<string, number>(); let origen = 0, nombres = 0;
   cur.ejemplares.forEach((e, i) => { const o = prev.ejemplares[i]; if (!o) return; if (o.estado !== e.estado) estados.set(e.estado, (estados.get(e.estado) ?? 0) + 1); if (o.origen !== e.origen) origen++; if ((o.nombre ?? '') !== (e.nombre ?? '')) nombres++; });
   for (const [estado, n] of estados) out.push(`${n} ${n === 1 ? 'cliente pasó' : 'clientes pasaron'} a ${estado}`);

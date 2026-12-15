@@ -40,7 +40,7 @@ export function personaToSearchSpec(p: Pick<Persona, 'codigo' | 'nombre' | 'puer
   const propios = [f.empresa.nombre?.valor, ...(((p as { ejemplares?: { nombre?: string | null }[] }).ejemplares ?? []).map(e => e.nombre))].filter((n): n is string => !!n && n.trim().length >= 3);
   const sinNombre = (t: string) => propios.reduce((acc, n) => acc.replace(new RegExp(n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'gi'), ' '), t).replace(/\s*[:\-–,]\s*(?=[:\-–,]|$)/g, '').replace(/^\s*[:\-–,]\s*/, '').replace(/\s+/g, ' ').trim();
   const palabras = uniq((g.rubros_incluidos.length ? g.rubros_incluidos : rubro).map(sinNombre).filter(Boolean)).slice(0, 15);
-  const ctx = palabras[0] && palabras[0].length <= 30 ? `${palabras[0]} ` : '';
+  const rubroCtx = palabras[0] && palabras[0].length <= 30 ? palabras[0] : '';
   return {
     codigo: p.codigo, nombre: p.nombre,
     filtros: {
@@ -48,7 +48,7 @@ export function personaToSearchSpec(p: Pick<Persona, 'codigo' | 'nombre' | 'puer
       dueno_al_frente: g.dueno_al_frente, it_max: g.it_max, cargos: uniq(cargos), palabras_clave: palabras,
     },
     exclusiones: uniq([...g.rubros_excluidos, ...anti]),
-    consultas_senales: uniq(triggers).slice(0, 8).map(t => ({ consulta: `${ctx}${t}`.trim(), ventana_dias: ventanaDias })),
+    consultas_senales: uniq(triggers).slice(0, 8).map(t => ({ consulta: rubroCtx ? `${t} (rubro: ${rubroCtx})` : t, ventana_dias: ventanaDias })),
     angulo: uniq(angulo),
     vocabulario: uniq(vocab),
     omitidas_por_inferencia: skipped,

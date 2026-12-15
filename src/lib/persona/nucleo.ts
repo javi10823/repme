@@ -67,9 +67,12 @@ export function resumenDelPerfil(p: Profile): { empresa: string | null; decisor:
   const ok = (c: Claim | null) => (c && c.tipo !== 'inferencia' ? c.valor.replace(/[.\s]+$/, '') : null);
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const e = p.empresa;
-  const partes = [ok(e.rubro), ok(e.pais) && `en ${ok(e.pais)}`, ok(e.tamano) && `con ${ok(e.tamano)} personas`, ok(e.etapa) && `etapa ${ok(e.etapa)}`, ok(e.modelo)].filter((x): x is string => !!x);
-  const empresa = partes.length ? cap(partes.join(', ')) + '.' : null;
+  const partes = [ok(e.rubro), ok(e.pais) && `en ${ok(e.pais)}`, ok(e.tamano) && `con ${ok(e.tamano)} personas`, ok(e.etapa) && `etapa ${ok(e.etapa)}`].filter((x): x is string => !!x);
+  // The business model is its own sentence: glued after a comma it left a capital letter in the middle of the line.
+  const modelo = ok(e.modelo);
+  const frases = [partes.length ? cap(partes.join(', ')) + '.' : null, modelo ? cap(modelo) + '.' : null].filter((x): x is string => !!x);
+  const empresa = frases.length ? frases.join(' ') : null;
   const d = p.decisor;
-  const roles = [ok(d.abre) && `abre la puerta: ${ok(d.abre)}`, ok(d.evalua) && `evalúa: ${ok(d.evalua)}`, ok(d.firma) && `firma: ${ok(d.firma)}`].filter((x): x is string => !!x);
+  const roles = [ok(d.abre) && `primer contacto: ${ok(d.abre)}`, ok(d.evalua) && `evalúa: ${ok(d.evalua)}`, ok(d.firma) && `firma: ${ok(d.firma)}`].filter((x): x is string => !!x);
   return { empresa, decisor: roles.length ? cap(roles.join('; ')) + '.' : null };
 }

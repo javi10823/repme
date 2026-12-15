@@ -65,7 +65,7 @@ test('level explanation: hypothesis shows eligible clients (cold/ad, not lost); 
 const P1 = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'inferencia'), c('Planillas', 'inferencia')] }), ejemplares: [ej()] };
 test('diff: first version, nothing changed, additions, removals, confirmations and clients (zeros omitted)', () => {
   assert.equal(textoCambios(null, P1), 'Primera versión');
-  assert.equal(textoCambios(P1, P1), 'Sin cambios en el perfil');
+  assert.equal(textoCambios(P1, P1), 'Sin cambios en las afirmaciones del perfil');
   const P2 = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'dueño'), c('Planillas', 'inferencia'), c('Falta de datos', 'inferencia')], por_que_compro: [c('Precio', 'dueño')] }), ejemplares: [ej(), ej()] };
   assert.deepEqual(cambiosEntre(P1, P2), { mas: 2, menos: 0, confirmadas: 1, clientes: 1 });
   assert.equal(textoCambios(P1, P2), '+2 afirmaciones, 1 suposición confirmada, +1 cliente modelo');
@@ -76,7 +76,7 @@ test('diff: first version, nothing changed, additions, removals, confirmations a
 test('diff: an edited line is one removed and one added; changing only a state is not a profile change', () => {
   const ed = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema muy lento', 'dueño'), c('Planillas', 'inferencia')] }), ejemplares: [ej({ estado: 'convertido' })] };
   assert.equal(textoCambios(P1, ed), '+1 afirmación, −1');
-  assert.equal(textoCambios(P1, { perfil: P1.perfil, ejemplares: [ej({ estado: 'convertido' })] }), 'Sin cambios en el perfil');
+  assert.equal(textoCambios(P1, { perfil: P1.perfil, ejemplares: [ej({ estado: 'convertido' })] }), 'Sin cambios en las afirmaciones del perfil');
 });
 test('perfilDeVersion: valid profile parses, junk is null', () => {
   assert.ok(perfilDeVersion(P1.perfil)); assert.equal(perfilDeVersion('basura'), null); assert.equal(perfilDeVersion(null), null);
@@ -94,13 +94,13 @@ test('automatic reason for «Editar»: what the owner did, empty without changes
 test('historial de reglas: con snapshot en las dos versiones suma qué reglas y el nombre; sin snapshot no inventa nada', () => {
   const snap = (nombre: string, puertas: object) => ({ nombre, puertas: PuertasSchema.parse(puertas) });
   const a = { ...P1, snapshot: snap('Pyme', { paises: ['AR'], rubros_incluidos: ['Industria'] }) };
-  assert.equal(textoCambios(a, { ...P1, snapshot: snap('Pyme', { paises: ['AR'], rubros_incluidos: ['Industria'] }) }), 'Sin cambios en el perfil');
+  assert.equal(textoCambios(a, { ...P1, snapshot: snap('Pyme', { paises: ['AR'], rubros_incluidos: ['Industria'] }) }), 'Sin cambios en las afirmaciones del perfil');
   assert.equal(textoCambios(a, { ...P1, snapshot: snap('Pyme', { paises: ['AR', 'UY'], rubros_incluidos: ['Industria', 'Agro'] }) }), 'Cambiaste las reglas: países, rubros incluidos');
   assert.equal(textoCambios(a, { ...P1, snapshot: snap('Otra pyme', { paises: ['AR'], rubros_incluidos: ['Industria'] }) }), 'Cambiaste el nombre');
   const P2 = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'dueño'), c('Planillas', 'inferencia')] }), ejemplares: [ej()] };
   assert.equal(textoCambios(a, { ...P2, snapshot: snap('Pyme', { it_max: 3 }) }), '1 suposición confirmada · cambiaste las reglas: países, área de IT, rubros incluidos');
   assert.equal(textoCambios(a, P2), '1 suposición confirmada', 'si falta el snapshot de una versión, las reglas no se comparan');
-  assert.equal(textoCambios({ ...P1, snapshot: null }, { ...P1, snapshot: snap('X', { paises: ['AR'] }) }), 'Sin cambios en el perfil');
+  assert.equal(textoCambios({ ...P1, snapshot: null }, { ...P1, snapshot: snap('X', { paises: ['AR'] }) }), 'Sin cambios en las afirmaciones del perfil');
   assert.deepEqual(reglasCambiadas(PuertasSchema.parse({}), PuertasSchema.parse({ empleados: { min: 1, max: 5 }, dueno_al_frente: true })), ['empleados', 'dueño al frente']);
 });
 test('snapshotDeReport: lee el snapshot guardado y devuelve null si falta o está roto', () => {
