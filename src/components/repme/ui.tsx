@@ -42,7 +42,7 @@ export const youSrc = (p: { avatar_url: string | null; avatar_id: number | null 
  * avatar of the search (`oid`), then initials. A remote image is loaded directly by the browser (no referrer, lazy); if it fails,
  * the next source is shown.
  */
-export function Avatar({ name, url, size = 40, ring = false, oid }: { name: string; url?: string | null; size?: number; ring?: boolean; oid?: string }) {
+export function Avatar({ name, url, size = 40, ring = false, oid, eager = false }: { name: string; url?: string | null; size?: number; ring?: boolean; oid?: string; /** Load at once (the printed sheet: a lazy image may not be fetched before printing). */ eager?: boolean }) {
   const ctx = useContext(AvatarCtx);
   // Their own portrait if the page declares one; else an illustrated avatar of their gender (assigned per list); initials if even that fails to load.
   const auto = oid ? ctx[oid] ?? fallbackAvatar(oid, name) : null; // people only (oid given); the user's own avatar never gets an invented face
@@ -53,7 +53,7 @@ export function Avatar({ name, url, size = 40, ring = false, oid }: { name: stri
   const src = srcs[n] ?? null;
   const bg = PALETTE[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
   const r = ring ? 'ring-4 ring-surface shadow-soft' : '';
-  if (src) return <img key={src} src={src} alt="" width={size} height={size} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key, n: n + 1 })} className={`shrink-0 rounded-full bg-neutral object-cover ${r}`} style={{ width: size, height: size }} />;
+  if (src) return <img key={src} src={src} alt="" width={size} height={size} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed({ key, n: n + 1 })} className={`shrink-0 rounded-full bg-neutral object-cover ${r}`} style={{ width: size, height: size }} />;
   return <span aria-hidden className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ${r}`} style={{ width: size, height: size, background: bg, fontSize: size * 0.36 }}>{initials(name)}</span>;
 }
 

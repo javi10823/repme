@@ -1,7 +1,7 @@
 'use client';
 import { searchCityOf } from '@/lib/geo-steps';
 import { useEffect, useRef, useState } from 'react';
-import { Ban, ChevronLeft, ChevronRight, MoreHorizontal, NotebookPen, SkipForward, ThumbsDown, Trash2, Undo2 } from 'lucide-react';
+import { Ban, ChevronLeft, ChevronRight, FileDown, MoreHorizontal, NotebookPen, SkipForward, ThumbsDown, Trash2, Undo2 } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { errText } from '@/i18n/errors';
 import { decisionReason } from '@/i18n/reasons';
@@ -15,6 +15,7 @@ import { RefreshContacts } from './RefreshContacts';
 import { isManualOnly } from '@/lib/contact-points';
 import { Research } from './Research';
 import { isFollowDue } from './Queue';
+import { ProfileSheet } from './ProfileSheet';
 
 const NEXT: Partial<Record<OpportunityView['status'], { to: PipelineStatus; label: TKey }[]>> = {
   contacted: [{ to: 'replied', label: 'editor.status.toReplied' }, { to: 'meeting_confirmed', label: 'editor.status.toMeeting' }, { to: 'closed', label: 'editor.status.toClosed' }],
@@ -71,6 +72,8 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
   const [fbOpen, setFbOpen] = useState(false);
   const [fbReason, setFbReason] = useState<FeedbackReason | null>(null);
   const fbFirst = useRef<HTMLInputElement>(null);
+  /** The printable sheet is mounted only while printing (ProfileSheet prints and then calls onDone). */
+  const [sheet, setSheet] = useState(false);
 
   // Focus the title when the user moves to this person (not on the first automatic pick, so page load never steals focus).
   useEffect(() => { if (focusKey > 0) head.current?.focus(); }, [focusKey]);
@@ -147,6 +150,8 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
 
   return (
     <article aria-labelledby={`pp-title-${o.id}`} className="text-ink">
+      {sheet && <ProfileSheet o={o} nSources={nSources} onDone={() => setSheet(false)} />}
+      {sheet && <p role="status" className="sr-only">{t('sheet.preparing')}</p>}
       {onBack && (
         <div className="sticky top-0 z-20 -mx-4 mb-2 border-b border-line bg-bg px-2 py-1 lg:hidden">
           <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-[14px] font-semibold text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
@@ -176,6 +181,9 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
                 <button type="button" onClick={onNext} disabled={!onNext} aria-label={t('opps.next')} className={iconBtnCls}><ChevronRight size={18} aria-hidden /></button>
               </>
             )}
+            <button type="button" onClick={() => setSheet(true)} disabled={sheet} aria-busy={sheet} aria-label={t('sheet.downloadAria', { name: o.full_name })} title={t('sheet.download')} className={`${iconBtnCls} sm:w-auto sm:gap-1.5 sm:px-3 sm:text-[13px] sm:font-semibold`}>
+              <FileDown size={18} aria-hidden /><span className="hidden sm:inline">{t('sheet.downloadShort')}</span>
+            </button>
             <div ref={menuBox} className="relative" onKeyDown={e => {
               if (!menu) return;
               if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); return; }
@@ -195,6 +203,7 @@ export function PersonPanel({ o, you, api, scenario, google, nSources, pos, onPr
                   {selected && !locked && (o.skipped
                     ? <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy} onClick={() => { closeMenu(); skip('undo_skip'); }}><Undo2 size={16} aria-hidden /> {t('opps.menu.unskip')}</button>
                     : <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy} onClick={() => { closeMenu(false); skip('skip'); }}><SkipForward size={16} aria-hidden /> {t('opps.menu.skip')}</button>)}
+                  <button type="button" role="menuitem" className={menuItemCls} disabled={sheet} onClick={() => { closeMenu(); setSheet(true); }}><FileDown size={16} aria-hidden /> {t('sheet.download')}</button>
                   <button type="button" role="menuitem" className={menuItemCls} onClick={openNote}><NotebookPen size={16} aria-hidden /> {t('opps.menu.note')}</button>
                   {selected && <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy || !!o.feedback_reason} onClick={() => { closeMenu(false); setFbOpen(true); }}><ThumbsDown size={16} aria-hidden /> {o.feedback_reason ? t('opps.feedback.done') : t('opps.feedback.menu')}</button>}
                   {!dnc && <button type="button" role="menuitem" className={menuItemCls} disabled={!!busy} onClick={() => { closeMenu(false); setConfirm('dnc'); }}><Ban size={16} aria-hidden /> {t('opps.menu.dnc')}</button>}

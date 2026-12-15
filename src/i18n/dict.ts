@@ -18,6 +18,7 @@ import { queue as esQueue } from './es/queue';
 import { followups as esFollowups } from './es/followups';
 import { admin as esAdmin } from './es/admin';
 import { home as esHome } from './es/home';
+import { sheet as esSheet } from './es/sheet';
 import { auth as enAuth } from './en/auth';
 import { common as enCommon } from './en/common';
 import { editor as enEditor } from './en/editor';
@@ -38,11 +39,12 @@ import { queue as enQueue } from './en/queue';
 import { followups as enFollowups } from './en/followups';
 import { admin as enAdmin } from './en/admin';
 import { home as enHome } from './en/home';
+import { sheet as enSheet } from './en/sheet';
 import type { Locale } from './core';
 
-export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esSources, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts, ...esContactpanel, ...esQueue, ...esFollowups, ...esAdmin, ...esHome } as const;
+export const es = { ...esCommon, ...esAuth, ...esShell, ...esOpps, ...esEditor, ...esMission, ...esReasons, ...esSettings, ...esSources, ...esOnboarding, ...esAccount, ...esLegal, ...esGate, ...esSearching, ...esContacts, ...esContactpanel, ...esQueue, ...esFollowups, ...esAdmin, ...esHome, ...esSheet } as const;
 type EsKey = keyof typeof es;
-export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enSources, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts, ...enContactpanel, ...enQueue, ...enFollowups, ...enAdmin, ...enHome };
+export const en: Record<EsKey, string> = { ...enCommon, ...enAuth, ...enShell, ...enOpps, ...enEditor, ...enMission, ...enReasons, ...enSettings, ...enSources, ...enOnboarding, ...enAccount, ...enLegal, ...enGate, ...enSearching, ...enContacts, ...enContactpanel, ...enQueue, ...enFollowups, ...enAdmin, ...enHome, ...enSheet };
 export const DICTS: Record<Locale, Record<string, string>> = { es, en };
 
 /** Plural keys are written `name_one` / `name_other`; callers use the base name. */

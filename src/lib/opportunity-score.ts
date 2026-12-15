@@ -6,7 +6,8 @@ import { normPlace } from './geo';
 import type { Area } from './prompts';
 import { hasDirect, isGenericEmail, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ObservedPoint, type ValidateOpts } from './contact-points';
 
-export const WEIGHTS = { goal: 30, mutual: 25, evidence: 20, timing: 15, feasibility: 10 } as const;
+import { WEIGHTS } from './score-weights';
+export { WEIGHTS };
 export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
 export function baseScore(d: Dims) {
   return Math.round(Object.entries(WEIGHTS).reduce((s, [k, w]) => s + d[k as keyof typeof WEIGHTS].value * w / 100, 0));
