@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { autoDraftNew, confirmMeeting, postponeFollowup, prepareFollowUp, sendFollowUp, followupCounts, threadConversation, dismissFollowup, draftReply, editReply, listFollowups, readAccess, reviewFollowups, sendReply } from '@/lib/followups.server';
+import { autoDraftNew, confirmMeeting, syncMeetings, postponeFollowup, prepareFollowUp, sendFollowUp, followupCounts, threadConversation, dismissFollowup, draftReply, editReply, listFollowups, readAccess, reviewFollowups, sendReply } from '@/lib/followups.server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -27,7 +27,7 @@ export const GET = handle(async (req: Request) => {
   const db = admin();
   if (new URL(req.url).searchParams.get('counts') === '1') return NextResponse.json(await followupCounts(db, user.id));
   const [list, acc] = await Promise.all([listFollowups(db, user.id), readAccess(db, user.id)]);
-  return NextResponse.json({ ...list, gmail: { connected: acc.connected, can_read: acc.canRead, needs_reconnect: acc.needsReconnect } });
+  return NextResponse.json({ ...list, gmail: { connected: acc.connected, can_read: acc.canRead, can_calendar: acc.canCalendar, needs_reconnect: acc.needsReconnect } });
 });
 
 /** Actions. Nothing here sends anything except `send`, which the UI only calls from the owner's "Aprobar y enviar" click. */
@@ -42,7 +42,9 @@ export const POST = handle(async (req: Request) => {
     const res = await reviewFollowups(admin(), user.id);
     // New replies: the agent already leaves the answer written (a few cents, capped by the daily quota); only a click on "Aprobar y enviar" sends it.
     const drafted = res.replies > 0 && Date.now() - t0 < 25_000 ? await autoDraftNew(admin(), user, 2).catch(() => 0) : 0;
-    return NextResponse.json({ ...res, drafted });
+    // New: meetings people booked (Calendar, read only). A Calendar problem never breaks the review.
+    const calendar = await syncMeetings(admin(), user.id).catch(e => ({ calendars: [] as string[], confirmed: [] as { name: string; at: string }[], ambiguous: 0, error: e instanceof ApiError ? e.code : 'CALENDAR_FAILED' }));
+    return NextResponse.json({ ...res, drafted, calendar });
   }
   if (b.action === 'followup_prepare') return NextResponse.json(await prepareFollowUp(user, b.opportunity_id, b.kind));
   if (b.action === 'followup_send') return NextResponse.json(await sendFollowUp(user, b.opportunity_id, b.kind, b.subject, b.body));

@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { zodTextFormat } from 'openai/helpers/zod';
 import { ApiError } from './env.server';
 import { admin } from './supabase-server';
-import { accessTokenFor, buildRaw, canReadScope, fromHeader } from './google';
+import { accessTokenFor, buildRaw, canCalendarScope, canReadScope, fromHeader } from './google';
+import { matchMeetings, pickCalendars, type CalendarEvent, type CalendarListEntry } from './calendar-meetings';
 import { markBounced } from './bounce.server';
 import { AI } from './ai';
 import { callAI } from './usage';
@@ -25,9 +26,9 @@ const pending = () => new ApiError(503, 'MIGRATION_PENDING', 'Apply migration 02
 type Row = Record<string, any>;
 
 /** Does the connected Gmail have the read permission? (never returns tokens) */
-export async function readAccess(db: SupabaseClient, userId: string): Promise<{ connected: boolean; canRead: boolean; needsReconnect: boolean }> {
+export async function readAccess(db: SupabaseClient, userId: string): Promise<{ connected: boolean; canRead: boolean; canCalendar: boolean; needsReconnect: boolean }> {
   const { data: acc } = await db.from('repme_google_accounts').select('scopes,needs_reconnect').eq('user_id', userId).maybeSingle();
-  return { connected: !!acc, canRead: !!acc && canReadScope(acc.scopes), needsReconnect: !!acc?.needs_reconnect };
+  return { connected: !!acc, canRead: !!acc && canReadScope(acc.scopes), canCalendar: !!acc && canCalendarScope(acc.scopes), needsReconnect: !!acc?.needs_reconnect };
 }
 
 /** One thread, fetched only by an id RepMe stored when it sent the message. Kept in memory; never persisted. */
@@ -401,4 +402,54 @@ export async function sendFollowUp(user: User, oppId: string, kind: FollowUpKind
   }
   await db.from('repme_opportunities').update({ next_action: 'Close if no answer', next_action_at: new Date(Date.now() + 7 * 86400_000).toISOString() }).eq('id', o.id).eq('user_id', user.id);
   return { status: 'follow_up_sent' };
+}
+
+// ---------------------------------------------------------------- reuniones agendadas (Google Calendar, solo lectura)
+export type MeetingSync = { skipped?: 'no_scope'; error?: string; calendars: string[]; confirmed: { name: string; at: string }[]; ambiguous: number };
+
+async function calendarGet<T>(token: string, url: string): Promise<T> {
+  const r = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const txt = JSON.stringify(j?.error ?? {});
+    if (r.status === 403 && /accessNotConfigured|has not been used|is disabled/i.test(txt)) throw new ApiError(503, 'CALENDAR_API_DISABLED', 'Google Calendar API is not enabled for this Google project');
+    if (r.status === 401 || r.status === 403) throw new ApiError(409, 'CALENDAR_SCOPE', 'Google Calendar needs to be reconnected with read permission');
+    throw new ApiError(502, 'CALENDAR_FAILED', 'Google Calendar did not answer');
+  }
+  return (await r.json()) as T;
+}
+
+/**
+ * Looks at ALL the visible calendars of the connected Google account (e.g. work + personal, including ones shared with it) for events where a person RepMe contacted is a guest.
+ * If exactly one distinct meeting matches, the person becomes "Reunión confirmada". Several matches: nothing is changed (ambiguous). Free (no OpenAI). Titles and descriptions are never requested.
+ */
+export async function syncMeetings(db: SupabaseClient, userId: string): Promise<MeetingSync> {
+  const res: MeetingSync = { calendars: [], confirmed: [], ambiguous: 0 };
+  const acc = await readAccess(db, userId);
+  if (!acc.connected || acc.needsReconnect || !acc.canCalendar) return { ...res, skipped: 'no_scope' };
+  const since = new Date(Date.now() - 60 * 86400_000).toISOString();
+  const { data: opps } = await db.from('repme_opportunities').select('id,full_name,status,sent_at,sent_to,replied_at').eq('user_id', userId).in('status', PIPELINE).not('sent_at', 'is', null).gte('sent_at', since).limit(60);
+  const list = (opps ?? []) as Row[];
+  if (!list.length) return res;
+  const { data: fus } = await db.from('repme_followups').select('opportunity_id,from_email').eq('user_id', userId).in('opportunity_id', list.map(o => o.id));
+  const alt = new Map(((fus ?? []) as Row[]).map(f => [f.opportunity_id as string, f.from_email as string | null]));
+  const { token } = await accessTokenFor(userId);
+  const cals = pickCalendars((await calendarGet<{ items?: CalendarListEntry[] }>(token, 'https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&maxResults=50')).items ?? []);
+  res.calendars = cals.map(c => c.name);
+  const oldest = list.reduce((m, o) => Math.min(m, Date.parse(o.sent_at as string)), Date.now());
+  const q = new URLSearchParams({ timeMin: new Date(oldest).toISOString(), timeMax: new Date(Date.now() + 90 * 86400_000).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250', fields: 'items(id,iCalUID,status,start,attendees(email,responseStatus,self))' });
+  const events = (await Promise.all(cals.map(c => calendarGet<{ items?: CalendarEvent[] }>(token, `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(c.id)}/events?${q}`).then(r => r.items ?? []).catch(e => { if (e instanceof ApiError && e.code === 'CALENDAR_API_DISABLED') throw e; return [] as CalendarEvent[]; })))).flat();
+  const m = matchMeetings(events, list.map(o => ({ id: o.id as string, emails: [o.sent_to, alt.get(o.id)].filter((x): x is string => !!x), sentAt: o.sent_at as string })));
+  const now = new Date().toISOString();
+  for (const o of list) {
+    const hit = m.get(o.id);
+    if (!hit) continue;
+    if (hit.kind === 'many') { res.ambiguous++; continue; }
+    const { data: upd } = await db.from('repme_opportunities').update({ status: 'meeting_confirmed', meeting_confirmed_at: now, replied_at: o.replied_at ?? now, next_action: null, next_action_at: null }).eq('id', o.id).eq('user_id', userId).in('status', PIPELINE).select('id');
+    if (!upd?.length) continue;
+    await db.from('repme_opportunities').update({ meeting_at: hit.startIso }).eq('id', o.id).eq('user_id', userId); // column added by migration 027; if missing the date is just not saved
+    await db.from('repme_events').insert({ user_id: userId, opportunity_id: o.id, request_key: `status:${o.id}:meeting_confirmed:${Date.now()}`, scenario: 'live', kind: 'meeting_confirmed', payload: { source: 'calendar' } });
+    res.confirmed.push({ name: o.full_name as string, at: hit.startIso });
+  }
+  return res;
 }

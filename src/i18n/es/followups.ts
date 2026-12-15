@@ -104,5 +104,12 @@ export const followups = {
   "fu.fu.sentClose": "Cierre enviado a {name}. La conversación quedó cerrada.",
   "fu.fu.snoozed": "Listo, {name} vuelve a esta lista en 3 días.",
   "errors.FOLLOWUP_NOT_DUE": "Todavía no toca este seguimiento: recargá la pantalla.",
-  "errors.HAS_REPLY": "Esta persona ya respondió (o el email rebotó). Revisá el hilo antes de escribirle de nuevo."
+  "errors.HAS_REPLY": "Esta persona ya respondió (o el email rebotó). Revisá el hilo antes de escribirle de nuevo.",
+  "fu.cal.title": "Detectar reuniones agendadas (opcional)",
+  "fu.cal.body": "Reconectá Google y aceptá el permiso de solo lectura de Calendar: RepMe confirma sola la reunión cuando alguien agenda por tu link. Lee todos tus calendarios visibles, solo busca invitados que vos contactaste y no guarda títulos.",
+  "fu.cal.reading": "Calendarios que se revisan: {list}.",
+  "fu.cal.confirmed": "Detecté que {name} agendó para {when}: quedó como reunión confirmada.",
+  "fu.cal.err.CALENDAR_API_DISABLED": "Falta activar la API de Google Calendar en el proyecto de Google de RepMe. Mientras tanto confirmá las reuniones a mano.",
+  "fu.cal.err.CALENDAR_SCOPE": "Google Calendar pide que vuelvas a conectar y aceptes el permiso de lectura.",
+  "fu.cal.err.CALENDAR_FAILED": "No pude leer Google Calendar ahora. Probá en un rato; las reuniones se pueden confirmar a mano."
 } as const;

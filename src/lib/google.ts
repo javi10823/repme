@@ -7,7 +7,10 @@ import { decrypt } from './crypto.server';
 export const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 /** Lectura de los hilos que RepMe envió (respuestas y rebotes). gmail.metadata no sirve: no da el cuerpo, que hace falta para redactar la respuesta. Restringido, pero la app es Internal y solo la usa el dueño. */
 export const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-export const SCOPES = ['openid', 'email', SEND_SCOPE, READ_SCOPE];
+/** Calendar de solo lectura: detecta las reuniones que la gente agenda (por tu link de Calendly) y las confirma. Solo se buscan invitados que RepMe contactó; no se guardan títulos ni descripciones. */
+export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+export const SCOPES = ['openid', 'email', SEND_SCOPE, READ_SCOPE, CALENDAR_SCOPE];
+export const canCalendarScope = (scopes: unknown) => String(scopes ?? '').split(/\s+/).includes(CALENDAR_SCOPE);
 export const canReadScope = (scopes: unknown) => String(scopes ?? '').split(/\s+/).includes(READ_SCOPE);
 
 export const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_TOKEN_KEY);

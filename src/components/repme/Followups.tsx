@@ -20,6 +20,8 @@ export function Followups({ api, onCountChange }: { api: RepmeApi; onCountChange
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [cals, setCals] = useState<string[]>([]);
+  const [calErr, setCalErr] = useState<string | null>(null);
   const alive = useRef(true);
   const top = useRef<HTMLHeadingElement>(null);
 
@@ -34,7 +36,12 @@ export function Followups({ api, onCountChange }: { api: RepmeApi; onCountChange
     setReviewing(true); setInfo(null); setErr(null);
     const r = await api.followupAction({ action: 'review' });
     if (!alive.current) return;
-    if (r.ok) { const d = r.data as { errors?: number; drafted?: number }; if (d.drafted) setInfo(t('fu.autoDrafted', { count: d.drafted })); else if (d.errors) setInfo(t('fu.reviewedErrors', { e: d.errors }).trim()); }
+    if (r.ok) {
+      const d = r.data as { errors?: number; drafted?: number; calendar?: { calendars: string[]; confirmed: { name: string; at: string }[]; ambiguous: number; error?: string } };
+      const c = d.calendar; setCals(c?.calendars ?? []); setCalErr(c?.error ?? null);
+      if (c?.confirmed.length) setInfo(c.confirmed.map(m => t('fu.cal.confirmed', { name: m.name, when: new Date(m.at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })).join(' '));
+      else if (d.drafted) setInfo(t('fu.autoDrafted', { count: d.drafted })); else if (d.errors) setInfo(t('fu.reviewedErrors', { e: d.errors }).trim());
+    }
     else setErr(errText(t, r.code, r.message));
     await load();
     if (alive.current) setReviewing(false);
@@ -69,6 +76,14 @@ export function Followups({ api, onCountChange }: { api: RepmeApi; onCountChange
       <p className="mt-1 max-w-2xl text-[14px] text-ink2">{t('fu.intro')}</p>
       <div role="status" aria-live="polite">{info && <p className="mt-3 rounded-xl bg-tint p-3 text-[14px] text-primary">{info}</p>}</div>
       {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
+      {g && g.connected && g.can_read && !g.needs_reconnect && !g.can_calendar && (
+        <div className="mt-3 flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-xl bg-neutral p-4 text-[14px] text-ink2">
+          <div><p className="font-semibold text-ink">{t('fu.cal.title')}</p><p className="mt-1">{t('fu.cal.body')}</p></div>
+          <Btn onClick={connect}>{t('fu.connect')}</Btn>
+        </div>
+      )}
+      {calErr && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{t(`fu.cal.err.${calErr === 'CALENDAR_API_DISABLED' || calErr === 'CALENDAR_SCOPE' ? calErr : 'CALENDAR_FAILED'}` as TKey)}</p>}
+      {cals.length > 0 && <p className="mt-2 text-[12px] text-ink3">{t('fu.cal.reading', { list: cals.join(', ') })}</p>}
       {view?.migration_pending && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{t('fu.migration')}</p>}
       {g && !g.connected && <p className="mt-3 rounded-xl bg-neutral p-3 text-[14px] text-ink2">{t('fu.notConnected')}</p>}
       {g && g.connected && (!g.can_read || g.needs_reconnect) && (

@@ -102,5 +102,12 @@ export const followups: Record<keyof typeof es, string> = {
   "fu.fu.sentClose": "Close sent to {name}. The conversation is closed.",
   "fu.fu.snoozed": "Done, {name} comes back to this list in 3 days.",
   "errors.FOLLOWUP_NOT_DUE": "This follow-up is not due yet: reload the screen.",
-  "errors.HAS_REPLY": "This person already replied (or the email bounced). Check the thread before writing again."
+  "errors.HAS_REPLY": "This person already replied (or the email bounced). Check the thread before writing again.",
+  "fu.cal.title": "Detect booked meetings (optional)",
+  "fu.cal.body": "Reconnect Google and accept the read-only Calendar permission: RepMe confirms the meeting by itself when someone books through your link. It reads all your visible calendars, only looks for guests you contacted, and stores no titles.",
+  "fu.cal.reading": "Calendars being checked: {list}.",
+  "fu.cal.confirmed": "{name} booked {when}: marked as meeting confirmed.",
+  "fu.cal.err.CALENDAR_API_DISABLED": "The Google Calendar API is not enabled in RepMe's Google project. Confirm meetings by hand meanwhile.",
+  "fu.cal.err.CALENDAR_SCOPE": "Google Calendar needs you to reconnect and accept the read permission.",
+  "fu.cal.err.CALENDAR_FAILED": "Could not read Google Calendar now. Try again later; meetings can be confirmed by hand."
 } as const;
