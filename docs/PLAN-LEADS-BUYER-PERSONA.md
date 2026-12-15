@@ -328,3 +328,20 @@ El dueño adelanta la construcción (antes se esperaba al ~2027-01-02): P0 mostr
   - La búsqueda gratis no puede aplicar 3 de las 6 reglas: antigüedad (filtro pago en Apollo), área de IT ≤ 2 y dueño al frente. Esas se verifican por lead leyendo su sitio (P4); hasta entonces la etiqueta da «dudoso» casi siempre.
   - Recomendación al dueño: sacar «servicios» y «turismo» de rubros incluidos y agregar «organismos públicos» a excluir (v3, sin costo).
 - **P-PYME v3 guardada (2026-12-15, 0 USD)**: rubros incluidos industria, fabricación, logística (sin «servicios» ni «turismo»); excluir software, salud, organismos públicos. Perfil y ejemplar sin cambios (1 ejemplar). La ficha ya refleja las reglas nuevas; universo esperado ≈ 148 decisores según la prueba anterior. Pendiente: confirmar o agregar «señales públicas» (hoy ninguna confirmada).
+
+## Dónde quedamos (2026-12-15, cierre del día)
+**Hecho y desplegado**
+- **Subpágina de detalle del buyer persona** («Ver ficha» en Clientes modelo): cabecera tipo perfil de empresa (iniciales, nivel, versión, ejemplares, rubro, país, tamaño) con pestañas: Resumen (acerca de la empresa y del decisor, indicadores, dona de dato/dueño/inferencia, barras por sección), Empresa y decisor (la ficha completa, editable por «Nueva versión»), Señales (núcleo de 7 campos y eventos fechados), Reglas de búsqueda (con la ficha copiable) y Versiones (evolución del % verificado). Mockup en Claude Design, privado: https://claude.ai/artifact/LfnKkKhiGKRiXrGGVEMcUt.
+- **«Quién es»:** resumen en lenguaje común armado solo con lo confirmado (dato o dueño); una inferencia nunca se escribe como hecho. El nombre de la empresa y de la persona no se guardan a propósito: para recordarlos, escribirlos en «Nombre» al hacer una versión nueva.
+- **Núcleo de 7 campos y eventos fechados** (`src/lib/persona/nucleo.ts`, con pruebas): país y región, rubro, empleados, etapa, quién firma, avisos de empleo (vigentes 90 días) y eventos o señales (12 meses). Sin fecha, no cuenta como reciente.
+- **P-PYME v3** guardada: 21 % verificado, rubros incluidos industria, fabricación y logística; excluidos software, salud y organismos públicos.
+
+**Cómo se edita un buyer persona:** «Nueva versión» abre el formulario con el perfil actual; se corrige una afirmación, se cambian las reglas, se agrega un ejemplar (casilla «Es otro cliente») o se vuelve a leer el sitio. Al guardar nace la versión siguiente y la anterior queda en el historial, con el motivo del cambio.
+
+**Pendiente (en este orden)**
+1. Que el dueño cuente qué pasó en cada cliente modelo justo antes de comprar: define el disparador mejor que cualquier campo.
+2. Guardar el universo hallado en Apollo por persona (hoy el 313 y el 148 de la prueba son cifras manuales) y mostrarlo en el detalle.
+3. Campo `tipo` de persona (startup, clínica, agencia, pyme industrial, otro) y catálogo de extras por tipo, solo cuando haya un segundo ejemplar del mismo tipo.
+4. Lector de avisos de empleo y de cambios regulatorios por rubro (F5, ver `PLAN-LEADS-FUENTES-EMPRESA.md` §9). El código inicial está en `src/lib/empresas/senales.ts`: sin pruebas ni conexión.
+5. Gráficas de plantilla por área y crecimiento: solo con Apollo (1 crédito por empresa), para las finalistas.
+6. P4 y P5 siguen sin construirse sin aprobación del dueño. El sector salud sigue bloqueado en código hasta la revisión legal.

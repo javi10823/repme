@@ -84,3 +84,11 @@ Empezar por **F1 (Argentina)** y **F5 (señales)**: gratis, cubren el país dond
 - **IGJ:** autoridades y socios sin fecha de designación y solo CABA; no sirve para «dueño al frente». No se carga.
 - **Apollo, búsqueda de empresas** (1 crédito, Argentina, 101–1000 empleados, fundada antes de 2011, rubros industria y logística): 1.298 empresas. En la página de 100 vienen año de fundación (100 %), dominio (93 %), NAICS (100 %) y SIC (90 %); **no** vienen empleados, ciudad ni área. Hay ruido: agencias de personal y laboratorios. Contrastado con el RNS, el año difiere unos años en algunos casos (SECIN: 1978 contra 1974).
 - **Conclusión:** Apollo es la fuente para descubrir y filtrar por año, rubro y tamaño; el RNS verifica antigüedad y actividad oficial. El tamaño por área y los avisos de empleo exigen enriquecer (1 crédito por empresa), a evaluar solo para las finalistas.
+
+## 10. Dónde quedamos (2026-12-15, cierre del día)
+- **F1 Argentina:** hecho (sección 8). Índice local del padrón en la Mac del dueño (`~/.repme-data/empresas/`); se rearma con `npx tsx scripts/empresas-ar.ts build <zip>` cuando datos.jus.gob.ar publique un archivo nuevo (respetar 10 s entre pedidos). No está en la base ni en producción.
+- **Apollo:** fuente principal para descubrir y filtrar por año, rubro y tamaño. La búsqueda de empresas cuesta 1 crédito por página de 100 y no trae tamaño exacto, ciudad ni área; eso pide enriquecer (1 crédito por empresa), solo para finalistas.
+- **Núcleo y eventos (sección 9):** hecho y desplegado.
+- **F5 señales:** reducida a lo que importa: avisos de empleo de sistemas y cambios regulatorios por rubro. Financiación y premios quedan fuera. `src/lib/empresas/senales.ts` tiene los lectores de Get on Board, JSON-LD y ATS públicos, GDELT y páginas de novedades: sin pruebas, sin conexión a la app.
+- **México, Chile y Uruguay (F2 a F4):** sin empezar. Orden recomendado: Uruguay, luego México y Chile.
+- **Decisión abierta del dueño:** qué pasó en cada cliente modelo justo antes de comprar.
