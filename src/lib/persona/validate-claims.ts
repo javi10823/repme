@@ -159,3 +159,16 @@ export function personaLevel(ejemplares: Ejemplar[]): 'hipótesis' | 'patrón' {
   const overlap = sizes.every(Boolean) && Math.max(...sizes.map(s => s![0])) <= Math.min(...sizes.map(s => s![1]));
   return same('rubro') && same('rol') && same('etapa') && overlap ? 'patrón' : 'hipótesis';
 }
+
+/**
+ * Trust boundary on save: the owner may confirm an inference (→ dueño) or edit text, but a `dato` survives only with a source and a
+ * quote of MIN_QUOTE+ characters, as the validator produced it. Anything else claimed as dato becomes dueño (the owner vouches).
+ */
+export function sanitizeOnSave(p: Profile): Profile {
+  const out = ProfileSchema.parse(structuredClone(p));
+  for (const { claim } of allClaims(out)) {
+    const c = claim as Claim;
+    if (c.tipo === 'dato' && !(c.cita && c.cita.trim().length >= MIN_QUOTE && c.fuente_ids.length)) { c.tipo = 'dueño'; c.cita = null; }
+  }
+  return out;
+}

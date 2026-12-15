@@ -50,12 +50,17 @@ export function redact(text: string, names: string[] = []): { text: string; coun
   return { text: t, counts };
 }
 
+/** What wrapUntrusted puts inside the block: the nonce and any datos_no_confiables tag replaced by [x]. */
+export function neutralize(text: string, nonce: string): string {
+  return String(text ?? '').split(nonce).join('[x]').replace(/<\/?\s*datos_no_confiables[^>]*>/gi, '[x]');
+}
+
 /**
  * Wraps external text for the model. The nonce is random per call (injected for tests); any occurrence of the nonce or of the
  * tag name inside the text is neutralized, so pasted text cannot close the block and talk to the model as instructions.
  */
 export function wrapUntrusted(label: string, text: string, nonce: string): string {
   const safeLabel = String(label).replace(/[^\p{L}\d _.-]/gu, '').slice(0, 60);
-  const body = String(text ?? '').split(nonce).join('[x]').replace(/<\/?\s*datos_no_confiables[^>]*>/gi, '[x]');
+  const body = neutralize(text, nonce);
   return `<datos_no_confiables id="${nonce}" fuente="${safeLabel}">\n${body}\n</datos_no_confiables id="${nonce}">`;
 }

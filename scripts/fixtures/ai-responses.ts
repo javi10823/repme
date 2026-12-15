@@ -110,7 +110,25 @@ const CV = {
   specialties: [], skills: [], industries: [], experience: [], linkedin_url: null, github_url: null, portfolio_url: null, website: null,
 };
 
-const parsedResponse = (model: unknown, value: unknown) => ({
+/**
+ * Buyer persona extraction (src/lib/persona/extract.ts), recorded: one `dato` quoting the first 60 characters of page s1 (so the
+ * real validator keeps it), one owner claim if p1/d1 exist, one plain inference, and one invented number the validator must drop.
+ */
+export function personaFor(input: string) {
+  const c = (valor: string, tipo: 'dato' | 'dueño' | 'inferencia', fuente_ids: string[], cita: string | null = null) => ({ valor, tipo, fuente_ids, cita, confianza: 'media' as const });
+  const s1 = /<datos_no_confiables id="[^"]*" fuente="s1[^"]*">\n([\s\S]*?)\n<\/datos_no_confiables/.exec(input)?.[1] ?? '';
+  const quote = s1.replace(/\s+/g, ' ').slice(0, 60).replace(/\s\S*$/, '');
+  const owner = /fuente="p1/.test(input) ? 'p1' : /fuente="d1/.test(input) ? 'd1' : null;
+  return {
+    empresa: { rubro: quote.length >= 25 ? c('rubro ficticio (dev)', 'dato', ['s1'], quote) : null, pais: null, modelo: null, etapa: null, tamano: null, financiacion: [], eventos: [], busquedas: [] },
+    decisor: { abre: owner ? c('rol ficticio (dev)', 'dueño', [owner]) : null, evalua: null, firma: null },
+    dolores: [c('[dev_fixture] hipótesis ficticia de desarrollo', 'inferencia', [])],
+    disparadores: [c('Creció 300 % en 2025', 'inferencia', [])],
+    senales: [], objeciones: [], por_que_compro: [], vocabulario: [], anti_patrones: [], angulo: [],
+  };
+}
+
+const parsedResponse =(model: unknown, value: unknown) => ({
   id: 'resp_dev_fixture', status: 'completed', model: String(model ?? ''), usage: ZERO_USAGE, output_text: JSON.stringify(value), output_parsed: value,
   output: [{ type: 'message', id: 'msg_dev_fixture', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: JSON.stringify(value), annotations: [] }] }],
 });
@@ -127,6 +145,7 @@ export function fixtureResponses(meta: Meta) {
       if (meta.kind === 'evaluation') return parsedResponse(params.model, evaluationFor(input));
       if (meta.kind === 'adapt') return parsedResponse(params.model, DRAFT);
       if (meta.kind === 'cv_import') return parsedResponse(params.model, CV);
+      if (meta.kind === 'other' && meta.label === 'persona:extract') return parsedResponse(params.model, personaFor(input));
       throw Object.assign(new Error(`dev fixture: no recorded parse() response for kind ${meta.kind}`), { code: 'dev_fixture_missing' });
     },
   };
