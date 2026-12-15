@@ -93,6 +93,7 @@ export const followups = {
   "fu.wa.said": "En su mensaje:",
   "fu.wa.asked": "¿Le escribiste por WhatsApp?",
   "fu.wa.done": "Sí, ya le escribí",
+  "fu.draft.linkOff": "Sin link de agenda: tenés activada la opción de mandar el link solo en reuniones por videollamada (Ajustes).",
   "fu.answeredElsewhere": "Ya respondí por fuera",
   "fu.discard": "Descartar",
   "fu.meeting.confirm": "Reunión confirmada",

@@ -14,7 +14,7 @@ export type ProfileEditable = {
   goal: string;
   website: string | null;
   contact_url: string | null;
-  scheduling_url?: string | null; in_person_scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null;
+  scheduling_url?: string | null; in_person_scheduling_url?: string | null; scheduling_online_only?: boolean; device_lat?: number | null; device_lon?: number | null;
   professional_identity: ProfessionalIdentity; avatar_id: number | null;
   whatsapp_number: string | null; whatsapp_confirmed: boolean; whatsapp_share_enabled: boolean;
   mode: ObjectiveMode;
@@ -72,6 +72,8 @@ export interface RepmeApi {
   deleteAvatar(): Promise<ActionResult<ProfileView>>;
   getGoogle(): Promise<ActionResult<GoogleStatus>>;
   connectGoogle(opts?: { returnTo?: 'followups' }): Promise<ActionResult<{ authUrl: string }>>;
+  getSchedulingPolicy(): Promise<ActionResult<{ online_only: boolean }>>;
+  setSchedulingPolicy(onlineOnly: boolean): Promise<ActionResult<{ online_only: boolean; cleaned: number; back_to_review: number; skipped: number }>>;
   getFollowupCounts(): Promise<ActionResult<{ needs_reply: number; meeting: number; answer_median_h: number | null; answer_n: number }>>;
   disconnectGoogle(): Promise<ActionResult<{ ok: true }>>;
   getFollowups(): Promise<ActionResult<FollowupsView>>;

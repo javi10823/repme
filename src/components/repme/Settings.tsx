@@ -1,6 +1,6 @@
 'use client';
-import { useState } from 'react';
-import { CheckCircle2, Download, Mail, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarClock, CheckCircle2, Download, Mail, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { sb } from '@/lib/supabase-browser';
 import { errText } from '@/i18n/errors';
@@ -36,6 +36,18 @@ export function Settings({ google, api, live, notice, onGoogle, me }: {
     setMsg({ ok: true, text: t('settings.gmail.disconnected') });
   };
 
+  const [onlineOnly, setOnlineOnly] = useState<boolean | null>(null);
+  const [pol, setPol] = useState<{ busy: boolean; text: string | null; err: string | null }>({ busy: false, text: null, err: null });
+  useEffect(() => { if (!live) return; let on = true; api.getSchedulingPolicy().then(r => { if (on && r.ok) setOnlineOnly(r.data.online_only); }); return () => { on = false; }; }, [api, live]);
+  const togglePolicy = async () => {
+    if (onlineOnly === null) return;
+    const next = !onlineOnly; setPol({ busy: true, text: null, err: null });
+    const r = await api.setSchedulingPolicy(next);
+    if (!r.ok) { setPol({ busy: false, text: null, err: errText(t, r.code, r.message) }); return; }
+    setOnlineOnly(r.data.online_only);
+    setPol({ busy: false, err: null, text: !next ? t('settings.booking.off') : r.data.cleaned ? t('settings.booking.cleaned', { n: r.data.cleaned, a: r.data.back_to_review }) : t('settings.booking.none') });
+  };
+
   const reconnect = !!google?.connected && google.needs_reconnect;
   const ready = !!google?.connected && !google.needs_reconnect;
 
@@ -46,6 +58,19 @@ export function Settings({ google, api, live, notice, onGoogle, me }: {
         {notice && !msg && <p className={`mt-3 rounded-xl p-3 text-[14px] ${notice === 'ok' ? 'bg-tint text-primary' : 'bg-errbg text-err'}`}>{t(notice === 'ok' ? 'settings.notice.ok' : 'settings.notice.error')}</p>}
         {msg && <p className={`mt-3 rounded-xl p-3 text-[14px] ${msg.ok ? 'bg-tint text-primary' : 'bg-errbg text-err'}`}>{msg.text}</p>}
       </div>
+
+      {live && onlineOnly !== null && (
+        <Card className="mt-4 max-w-2xl">
+          <h2 className="flex items-center gap-2 text-[18px] font-bold"><CalendarClock size={18} aria-hidden /> {t('settings.booking.title')}</h2>
+          <div className="mt-2 flex items-start justify-between gap-4">
+            <div><p className="text-[15px] font-semibold">{t('settings.booking.label')}</p><p className="mt-1 text-[14px] text-ink2">{t('settings.booking.hint')}</p><p className="mt-1 text-[12px] text-ink3">{t('settings.booking.sent')}</p></div>
+            <button type="button" role="switch" aria-checked={onlineOnly} aria-label={t('settings.booking.label')} onClick={togglePolicy} disabled={pol.busy} className={`relative mt-1 inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${onlineOnly ? 'bg-primary' : 'bg-line'} disabled:opacity-60`}>
+              <span className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${onlineOnly ? 'translate-x-6' : 'translate-x-1'}`} />
+            </button>
+          </div>
+          <div role="status" aria-live="polite">{pol.text && <p className="mt-3 rounded-xl bg-tint p-3 text-[14px] text-primary">{pol.text}</p>}{pol.err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{pol.err}</p>}</div>
+        </Card>
+      )}
 
       <Card className="mt-4 max-w-2xl">
         <div className="flex flex-wrap items-center justify-between gap-2">

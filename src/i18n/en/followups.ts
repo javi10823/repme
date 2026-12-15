@@ -91,6 +91,7 @@ export const followups: Record<keyof typeof es, string> = {
   "fu.wa.said": "In their message:",
   "fu.wa.asked": "Did you write to them on WhatsApp?",
   "fu.wa.done": "Yes, I wrote to them",
+  "fu.draft.linkOff": "No booking link: you turned on sending the link only for video calls (Settings).",
   "fu.answeredElsewhere": "I already replied elsewhere",
   "fu.discard": "Dismiss",
   "fu.meeting.confirm": "Meeting confirmed",

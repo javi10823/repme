@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { accessTokenFor, buildRaw, fromHeader } from '@/lib/google';
+import { assertNoBookingLink } from '@/lib/draft';
+import { signatureFor } from '@/lib/style';
 
 export const runtime = 'nodejs';
 const Body = z.object({ id: z.string().uuid(), expected_version: z.number().int().min(1) });
@@ -37,7 +39,8 @@ export const POST = handle(async (req: Request) => {
   if (!sendable) throw new ApiError(409, 'NOT_SENDABLE', 'This opportunity cannot be sent');
 
   // daily limit (events of kind 'sent' in the last 24 h)
-  const { data: prof } = await db.from('repme_profiles').select('display_name').eq('user_id', user.id).maybeSingle();
+  const { data: prof } = await db.from('repme_profiles').select('*').eq('user_id', user.id).maybeSingle();
+  assertNoBookingLink((prof ?? {}) as Record<string, any>, o, String(o.body ?? ''), signatureFor((prof ?? {}) as never));
   if ((await sendQuotaOf(db, user.id)).left <= 0) throw new ApiError(429, 'DAILY_LIMIT', 'Daily sending limit reached');
 
   const { token, email: from } = await accessTokenFor(user.id);

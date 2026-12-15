@@ -34,7 +34,7 @@ export type ActionResult<T> =
   | { ok: false; code: string; message: string };
 export type ProfileView = {
   user_id: string; display_name: string; bio: string; city: string; goal: string;
-  website: string | null; contact_url: string | null; scheduling_url?: string | null; in_person_scheduling_url?: string | null; device_lat?: number | null; device_lon?: number | null; mode: ObjectiveMode;
+  website: string | null; contact_url: string | null; scheduling_url?: string | null; in_person_scheduling_url?: string | null; scheduling_online_only?: boolean; device_lat?: number | null; device_lon?: number | null; mode: ObjectiveMode;
   professional_identity: ProfessionalIdentity; avatar_id: number | null;
   whatsapp_number: string | null; whatsapp_confirmed: boolean; whatsapp_share_enabled: boolean;
   batch_size: number; daily_contact_limit: number;
@@ -165,7 +165,7 @@ export type FollowupRowView = {
   sent_at: string | null; days_since: number | null; sent_to: string | null; subject: string | null;
   followup_id: string | null; received_at: string | null; from_name: string | null; snippet: string | null; auto_reply: boolean;
   classification: 'interested' | 'asks_info' | 'proposes_times' | 'declines' | 'out_of_office' | 'other' | null; wants_meeting: boolean | null;
-  draft: { subject: string; body: string; version: number } | null; meeting_link: string | null; alt_link: string | null; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
+  draft: { subject: string; body: string; version: number } | null; meeting_link: string | null; alt_link: string | null; link_off: boolean; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
   photo_url: string | null; gmail_url: string | null; answered_at: string | null; suggested: 'interested' | 'asks_info' | 'proposes_times' | 'declines' | 'out_of_office' | 'other' | null;
   wa: WaViewUi | null;
 };

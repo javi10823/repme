@@ -72,6 +72,8 @@ export const liveApi: RepmeApi = {
   getFollowups: () => call<FollowupsView>('/api/followups'),
   followupAction: (input) => call<Record<string, unknown>>('/api/followups', { method: 'POST', json: input }),
   connectGoogle: (opts) => call<{ authUrl: string }>('/api/google/connect', { method: 'POST', json: opts?.returnTo ? { return: opts.returnTo } : {} }),
+  getSchedulingPolicy: () => call<{ online_only: boolean }>('/api/profile/scheduling-policy'),
+  setSchedulingPolicy: (onlineOnly) => call<{ online_only: boolean; cleaned: number; back_to_review: number; skipped: number }>('/api/profile/scheduling-policy', { method: 'POST', json: { online_only: onlineOnly } }),
   getFollowupCounts: () => call<{ needs_reply: number; meeting: number; answer_median_h: number | null; answer_n: number }>('/api/followups?counts=1'),
   disconnectGoogle: () => call<{ ok: true }>('/api/google', { method: 'DELETE' }),
   sendOpportunity: (input) => call<OpportunityView>('/api/opportunity/send', { method: 'POST', json: input }),

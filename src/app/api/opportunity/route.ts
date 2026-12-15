@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
-import { searchCityOf, searchPlaceOf } from '@/lib/geo-steps';
+import { inPersonUrlOf, schedulingUrlOf, searchCityOf, searchPlaceOf } from '@/lib/geo-steps';
+import { stripBookingLines } from '@/lib/booking-link';
 import { z } from 'zod';
 import { admin, handle, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
 import { getOrCreateProfile } from '@/lib/profile';
 import { guardSpend, pageReadQuota, planOf, regenDraftQuota } from '@/lib/access';
-import { draftForOpportunity, meetCtxOf, schedulingForRow } from '@/lib/draft';
+import { assertNoBookingLink, draftForOpportunity, meetCtxOf, schedulingForRow } from '@/lib/draft';
 import { hasDirect, recommendedOf, type ContactPoint } from '@/lib/contact-points';
 import { markBounced } from '@/lib/bounce.server';
 import { isMissingColumn, rereadContacts, withChannelGate } from '@/lib/contact-refresh';
@@ -159,7 +160,7 @@ export const PATCH = handle(async (req: Request) => {
     if (row.decision === 'selected' && better && better !== row.recommended_channel && (row.status === 'candidate' || row.status === 'approved') && row.body) {
       const profile = await getOrCreateProfile(user) as Record<string, any>;
       const st = personStyle(searchPlaceOf(profile as never), (profile.run_language === 'en' ? 'en' : 'es'), { name: row.full_name, role: row.role, organization: row.organization });
-      const p = polishDraft(better === 'email' ? row.subject : null, row.body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: schedulingForRow(profile, row), meet: meetCtxOf(profile, row) });
+      const p = polishDraft(better === 'email' ? row.subject : null, stripBookingLines(String(row.body), [schedulingUrlOf(profile as never), inPersonUrlOf(profile as never)]).body, { channel: msgChannelOf(better), lang: st.lang, signature: signatureFor(profile as never), keep: [row.full_name, row.organization ?? '', row.place ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: schedulingForRow(profile, row), meet: meetCtxOf(profile, row) });
       const { data: upd } = await db.from('repme_opportunities').update({
         recommended_channel: better, subject: better === 'email' ? p.subject : null, body: p.body,
         draft_version: row.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate',
@@ -221,7 +222,8 @@ export const PATCH = handle(async (req: Request) => {
   if (b.action === 'prepare_copy') {
     if (o.approved_version !== o.draft_version || o.review_status !== 'ready') throw new ApiError(409, 'NOT_APPROVED', 'Approve the current version before copying');
     if (o.skipped || !channelOk || !gatesOk) throw new ApiError(409, 'NOT_COPYABLE', 'This opportunity can no longer be copied');
-    await getOrCreateProfile(user);
+    const pf = await getOrCreateProfile(user);
+    assertNoBookingLink(pf as never, o, String(o.body ?? ''), signatureFor(pf as never));
     return NextResponse.json(strip(o));
   }
 

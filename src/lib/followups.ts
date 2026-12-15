@@ -69,7 +69,8 @@ export const daysSince = (iso: string | null, now = Date.now()) => (iso ? Math.m
 /** Link `https` válido o null. */
 export const httpsUrl = (v: unknown): string | null => { const u = String(v ?? '').trim(); return /^https:\/\/\S+$/.test(u) ? u : null; };
 /** Reunión presencial (café, misma ciudad) → link presencial; videollamada → link remoto. Sin el link correspondiente: null (nunca se usa el otro). */
-export function pickMeetingLink(o: { remote: boolean; remoteUrl?: unknown; inPersonUrl?: unknown }): string | null {
+export function pickMeetingLink(o: { remote: boolean; remoteUrl?: unknown; inPersonUrl?: unknown; /** Ajustes: el link de agenda va solo en reuniones por videollamada; el café presencial nunca lleva link */ onlineOnly?: boolean }): string | null {
+  if (!o.remote && o.onlineOnly) return null;
   return o.remote ? httpsUrl(o.remoteUrl) : httpsUrl(o.inPersonUrl);
 }
 
@@ -194,9 +195,9 @@ export function assembleReply(o: { name: string; paragraphs: string[]; classific
   return [greeting, ...paras, ...(withLink ? [meetingLine(o.link!, o.lang)] : []), ...alt, ...waLine, `${close}\n${o.signature}`.trim()].join('\n\n');
 }
 /** Qué pasa con la oportunidad al enviar la respuesta: propuso reunión → meeting_proposed; rechazo → closed; otro caso: sigue 'replied'. */
-export function statusAfterReply(o: { classification: ReplyClass | null; wantsMeeting: boolean; bodyHasLink: boolean }): 'meeting_proposed' | 'closed' | 'replied' {
+export function statusAfterReply(o: { classification: ReplyClass | null; wantsMeeting: boolean; bodyHasLink: boolean; /** café presencial con la opción "link solo online": no lleva link a propósito */ noLinkByChoice?: boolean }): 'meeting_proposed' | 'closed' | 'replied' {
   if (o.classification === 'declines') return 'closed';
-  if (o.wantsMeeting && o.bodyHasLink) return 'meeting_proposed';
+  if (o.wantsMeeting && (o.bodyHasLink || o.noLinkByChoice)) return 'meeting_proposed';
   return 'replied';
 }
 
