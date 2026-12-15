@@ -29,9 +29,10 @@ export async function setBookingPolicy(user: User, on: boolean): Promise<PolicyR
   if (error) throw isMissingColumn(error) ? new ApiError(503, 'MIGRATION_PENDING', 'Apply migration 029 (supabase/migrations/029_scheduling_online_only.sql)') : new ApiError(503, 'DB_ERROR', 'Could not save the setting');
   const res: PolicyResult = { online_only: on, cleaned: 0, back_to_review: 0, skipped: 0 };
   if (!on) return res;
-  const profile = (await getOrCreateProfile(user)) as Row;
-  await retargetOpps(db, user.id, profile, res);
-  await cleanReplyDrafts(db, user.id, profile, res);
+  const profile = { ...((await getOrCreateProfile(user)) as Row), scheduling_online_only: true };
+  // The setting is already saved; a problem rewriting old drafts must not make the switch look broken (they are rewritten again on every Gmail review).
+  try { await retargetOpps(db, user.id, profile, res); } catch { res.skipped++; }
+  try { await cleanReplyDrafts(db, user.id, profile, res); } catch { res.skipped++; }
   return res;
 }
 
