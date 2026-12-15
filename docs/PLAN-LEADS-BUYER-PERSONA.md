@@ -270,3 +270,24 @@ Sí, se puede, y RepMe ya tiene casi todo lo necesario. La conexión de Gmail ya
   - Se registra en el log de uso cuántos hilos se leyeron, nunca su contenido.
 - **Costo**: Gmail no cobra; la extracción cuesta ≈ 0,02–0,05 USD según el largo de los hilos (con tope de caracteres).
 - **Valor**: es la fuente más confiable para «por qué compró» y «cómo llegó», justo lo que las revisiones marcaron como más débil (memoria del dueño). En P0 se hace a mano: el dueño abre los hilos y Claude los lee con su permiso, o el dueño pega el texto.
+
+## 16. Resultado de P0 (2026-12-15, a mano, 0 USD)
+Se armaron dos fichas, a mano, con web pública (sin redes), lo que pegó el dueño, su Gmail (solo hilos con el correo del cliente, con su OK) y su calendario. Las fichas con nombres viven fuera del repo (notas privadas de la sesión); acá va solo el resultado.
+
+| Persona | Ejemplar | Estado | Origen | % Dato + Material | Recupera al ejemplar |
+|---|---|---|---|---|---|
+| **P-EEUU** · fundador serial (con exit) de startup de agentes de IA en MVP, no técnico, que publica que busca ingeniero de IA | Cliente B (EE. UU.) | convertido: prueba paga de 2 semanas | **aviso** público + intro de un conocido | 43 % | sí, si el aviso está también fuera de LinkedIn |
+| **P-PYME** · pyme industrial/servicios consolidada (200–1.000 personas, > 20 años, dueño al frente), ya digitalizada (sistema propio), con IT mínimo (1 persona) | casi cliente (Rosario) | **en negociación** | frío al CEO → deriva a IT | 50 % | sí |
+
+**Decisión del dueño (2026-12-15)**: las dos son **hipótesis** y se trabajan **en paralelo**, como dos canales y estrategias distintas; cada lead se etiqueta con su persona (`P-EEUU`, `P-PYME` o `sin persona`). Nadie sabe aún cuál funciona: lo deciden las respuestas por persona (§5).
+
+**Prueba de utilidad**: aplicada P-PYME a los 11 leads de las tandas 1–3 (sin uno que el dueño excluyó), cambia 9 decisiones: 3 empresas consolidadas suben o se mantienen y 7 startups de software bajan (anti-patrón). El hallazgo principal: la ficha no sirve tanto para **reordenar** la lista como para **cambiar de dónde salen los leads**. P-EEUU no aplica a las tandas (otra oferta y otro país).
+
+**Cambios al plan que salen de P0**:
+1. El campo `origen` suma **`aviso`** (respondí a una necesidad publicada): frío / referido / red no alcanzaba.
+2. El decisor tiene dos papeles: **quien abre** (dueño/CEO) y **quien evalúa** (IT/área). Quien firma puede quedar «sin dato».
+3. Ejemplares con estado `convertido | en negociación | perdido`; uno en negociación cuenta como hipótesis más débil.
+4. Señal «aviso de empleo»: hoy `page-reader.ts:26` bloquea bolsas generales (glassdoor, indeed, computrabajo, bumeran, zonajobs) y no las de startups; al separar la lista NEVER (§13) decidir qué bolsas se permiten como fuente de señales.
+5. La transcripción automática de una llamada en español salió ilegible (idioma mal detectado): en el alta, las notas del dueño valen más que la transcripción.
+
+**Siguiente**: etiquetar por persona los leads de la próxima tanda; armar la primera tanda P-PYME con los filtros de la ficha y, cuando el dueño lo decida, una tanda P-EEUU (otra oferta, en inglés).

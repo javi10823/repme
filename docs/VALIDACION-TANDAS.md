@@ -162,3 +162,6 @@ Enviado 1 correo aprobado por el dueño en el chat, desde javier@devlabs.dev, te
 |---|---|---|---|
 | Flaminco | CP | Caliente | 1a27a2ccfdcc8833 |
 Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo. Pendiente: agregar la fila a "Control de envíos" (la hoja no es accesible desde el conector).
+
+## Etiqueta por buyer persona (decisión del dueño, 2026-12-15)
+Desde ahora cada lead lleva una de estas etiquetas (ver `docs/PLAN-LEADS-BUYER-PERSONA.md` §16): `P-PYME` (pyme consolidada con sistema propio e IT mínimo), `P-EEUU` (fundador de startup de agentes en EE. UU., otra oferta) o `sin persona`. Retroactivo para tandas 1–3: `P-PYME` → Depocity, Tree Ingeniería, Subastas Electrónicas; `sin persona` (startups de software) → Satellites on Fire, Tintte, ChytaPay, Muu, Rexia, Rocbird, SURUS Labs; Mármoles Luvirma sin etiquetar (el dueño la excluyó de la prueba). Comparar respuestas por etiqueta recién con ≥ 20 envíos por grupo.
