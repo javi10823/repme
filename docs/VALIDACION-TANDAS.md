@@ -7,6 +7,8 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 | Fecha | Concepto | USD | Acumulado |
 |---|---|---|---|
 | 2026-12-12 | ZeroBounce: 8 validaciones de la tanda 1 (≈ 8 créditos; USD no medido, centavos) | ~0,1 est. | ~0,1 |
+| 2026-12-13/15 | ZeroBounce: 6 validaciones de las tandas 2 y 3 (centavos) | ~0,1 est. | ~0,2 |
+| 2026-12-15 | ZeroBounce: 3 validaciones de la tanda 4 (centavos) | ~0,05 est. | ~0,25 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -137,3 +139,19 @@ Enviado 1 correo aprobado por el dueño, desde javier@devlabs.dev, texto plano, 
 | Bircle | ML-F | Caliente | 1a27a2275581ddc5 |
 Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo.
 Automatización (decisión del dueño, 2026-12-15): tarea `leads-preparar-tanda` martes y jueves 08:00 ART; busca, cruza con Gmail, enriquece ≤ 6, valida, deja borradores en Gmail y **espera el OK del dueño para enviar** (nunca envía sola).
+
+## Tanda 4: preparación automática (2026-12-15; nada enviado, a la espera del OK del dueño)
+Corte (paso 1): sin quejas, 0 rebotes en las tandas 1 a 3 (el único rebote reciente es de otro flujo), gasto acumulado ~0,25 USD (lejos de 10). Se sigue.
+Descubrimiento gratis en Apollo (0 créditos, mismos filtros que la tanda 2): Rosario + Córdoba juntas, 50 por página, **página 3** (183 resultados en total); Buenos Aires, 25 por página, **página 2** (764 en total). Próxima corrida: Rosario + Córdoba página 4 (50 por página) y Buenos Aires página 3.
+Cruce con Gmail antes de gastar: ya contactadas y excluidas WODRA, Administrado, Talo, Calice, HitOcean (CV), Menta IA (CV), además de qombo, Nakama, AdGoat y REXIA de tandas anteriores. La hoja "Control de envíos" no aparece en el Drive accesible por el conector: el cruce fue solo con Gmail.
+Señal pública (subagente de solo lectura, web pública sin redes): 20 empresas investigadas; **1 con señal fechada ≤ 90 días (5 %)**: Flaminco. 9 descartadas (consultoras/fábricas de software, no argentinas) y 4 sin identificar (los nombres de Apollo no coinciden con la web).
+Apollo: 5 créditos (quedaban 2794; ahora ~2789). ZeroBounce: 3 validaciones.
+| Empresa | Iniciales | Grupo | Señal (tipo, fecha) | Apollo `email_status` | Catch-all | ZeroBounce | Cruce con Gmail | Resultado |
+|---|---|---|---|---|---|---|---|---|
+| Flaminco (Córdoba, ~2 personas; gestión para cadenas) | CP, fundador | Caliente | posts de su blog: rechazos de facturas de ARCA (11/12/2026) y "Agentes de IA: el problema no es usarlos, es armarlos" (14/12/2026) | verified | no | valid (Hostinger) | no contactada | **pasa: borrador creado** |
+| Applog (CABA, ~21; WMS/TMS) | DB, cofundador y CTO | Tibio | ninguna | verified | no | valid (Google) | no contactada | **descartada**: el email es de Apptitude, empresa vinculada que vende desarrollo a medida y staff augmentation (competencia); Applog ya se presenta como "agent-ready" |
+| Relevo (relevo.uno, CABA/Córdoba, ~2) | GM, cofundador | Tibio | ninguna | verified | no | **do_not_mail** (mx_forward) | no contactada | descartada; además el dominio de Apollo no coincide con el Relevo investigado (relevo.com.ar) |
+| Agropago (Córdoba/CABA, ~16; pagos para el agro) | PB, cofundador | Tibio | ninguna (notas 2020–2022) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Rudol (Córdoba, ~6; calidad de datos) | FR, COO y cofundador | Tibio | ninguna | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+Borrador en Gmail (sin enviar): Flaminco, id `r2013467285527021088`, asunto "Avisos de facturas rechazadas por sucursal en Flaminco".
+Aprendizaje: la señal fechada sigue siendo el cuello de botella (5 % en esta corrida); 2 de 5 enriquecidas, catch-all; los nombres de empresa de Apollo a veces apuntan a otro dominio, así que conviene comparar el dominio de Apollo con el investigado antes de gastar.
