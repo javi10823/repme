@@ -1,0 +1,65 @@
+/**
+ * personaToSearchSpec (docs/PLAN-LEADS-BUYER-PERSONA.md §4, §13.6): the "ficha de búsqueda", pure and free, neutral about the
+ * source (no Apollo parameter names). It uses ONLY `dato` and `dueño` claims plus the owner's gates; inferences are counted, not used.
+ * It is something to read and copy: it never runs a search (§ Alcance).
+ */
+import type { Claim, Persona } from './schema';
+
+export type SearchSpec = {
+  codigo: string; nombre: string;
+  filtros: {
+    paises: string[]; empleados: { min: number; max: number } | null; antiguedad_min: number | null; etapas: string[];
+    dueno_al_frente: boolean | null; it_max: number | null; cargos: string[]; palabras_clave: string[];
+  };
+  exclusiones: string[];
+  consultas_senales: { consulta: string; ventana_dias: number }[];
+  angulo: string[];
+  omitidas_por_inferencia: number;
+};
+
+const usable = (c: Claim | null | undefined): c is Claim => !!c && (c.tipo === 'dato' || c.tipo === 'dueño');
+const uniq = (xs: string[]) => [...new Set(xs.map(x => x.trim()).filter(Boolean))];
+
+export function personaToSearchSpec(p: Pick<Persona, 'codigo' | 'nombre' | 'puertas' | 'perfil'>, ventanaDias = 180): SearchSpec {
+  const f = p.perfil; const g = p.puertas;
+  let skipped = 0;
+  const take = (cs: (Claim | null)[]) => cs.filter(c => { if (c && !usable(c)) skipped++; return usable(c); }).map(c => c!.valor);
+  const rubro = take([f.empresa.rubro]);
+  const cargos = take([f.decisor.abre, f.decisor.evalua]);
+  const vocab = take(f.vocabulario);
+  const anti = take(f.anti_patrones);
+  const triggers = take([...f.disparadores, ...f.senales, ...f.empresa.eventos, ...f.empresa.busquedas]);
+  const angulo = take(f.angulo);
+  take([...f.dolores, ...f.objeciones, ...f.por_que_compro, f.empresa.pais, f.empresa.modelo, f.empresa.etapa, f.empresa.tamano, f.decisor.firma, ...f.empresa.financiacion]);
+  const ctx = rubro[0] ? `${rubro[0]} ` : '';
+  return {
+    codigo: p.codigo, nombre: p.nombre,
+    filtros: {
+      paises: g.paises, empleados: g.empleados, antiguedad_min: g.antiguedad_min, etapas: g.etapas,
+      dueno_al_frente: g.dueno_al_frente, it_max: g.it_max, cargos: uniq(cargos), palabras_clave: uniq([...rubro, ...g.rubros_incluidos, ...vocab]).slice(0, 15),
+    },
+    exclusiones: uniq([...g.rubros_excluidos, ...anti]),
+    consultas_senales: uniq(triggers).slice(0, 8).map(t => ({ consulta: `${ctx}${t}`.trim(), ventana_dias: ventanaDias })),
+    angulo: uniq(angulo),
+    omitidas_por_inferencia: skipped,
+  };
+}
+
+/** Copyable plain text of the spec (Spanish, the owner's working language). */
+export function searchSpecText(s: SearchSpec): string {
+  const L: string[] = [`Ficha de búsqueda · ${s.codigo} · ${s.nombre}`, '', 'Filtros'];
+  const fl = s.filtros;
+  if (fl.paises.length) L.push(`- Países: ${fl.paises.join(', ')}`);
+  if (fl.empleados) L.push(`- Empleados: ${fl.empleados.min}–${fl.empleados.max}`);
+  if (fl.antiguedad_min != null) L.push(`- Antigüedad: ${fl.antiguedad_min} años o más`);
+  if (fl.etapas.length) L.push(`- Etapa: ${fl.etapas.join(', ')}`);
+  if (fl.dueno_al_frente != null) L.push(`- ${fl.dueno_al_frente ? 'Con el dueño al frente' : 'Sin el dueño al frente'}`);
+  if (fl.it_max != null) L.push(`- Área de IT: ${fl.it_max} personas o menos`);
+  if (fl.cargos.length) L.push(`- Cargos: ${fl.cargos.join('; ')}`);
+  if (fl.palabras_clave.length) L.push(`- Palabras clave: ${fl.palabras_clave.join(', ')}`);
+  if (s.exclusiones.length) L.push('', 'Excluir', ...s.exclusiones.map(x => `- ${x}`));
+  if (s.consultas_senales.length) L.push('', 'Señales a buscar', ...s.consultas_senales.map(q => `- ${q.consulta} (últimos ${q.ventana_dias} días)`));
+  if (s.angulo.length) L.push('', 'Ángulo del mensaje', ...s.angulo.map(x => `- ${x}`));
+  if (s.omitidas_por_inferencia) L.push('', `${s.omitidas_por_inferencia} afirmaciones sin confirmar no se usaron (son inferencias).`);
+  return L.join('\n');
+}

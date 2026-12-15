@@ -1,0 +1,61 @@
+/**
+ * Redaction before anything reaches the model (docs/PLAN-LEADS-BUYER-PERSONA.md §3 step 2, §13.2, §15): emails, phone numbers,
+ * social-profile URLs and the names the owner lists (client, company, third parties) become markers. Deterministic and pure;
+ * the owner sees the redacted preview before sending. Also wraps untrusted text with a nonce so it cannot close its own tag.
+ */
+import { blockedHost } from './hosts';
+
+export type RedactCounts = { emails: number; telefonos: number; perfiles: number; nombres: number };
+
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}/g;
+const URL_RE = /\bhttps?:\/\/[^\s<>"')\]]+/gi;
+const BARE_SOCIAL = /\b(?:www\.)?(?:linkedin\.com|x\.com|twitter\.com|instagram\.com|facebook\.com|tiktok\.com)\/[^\s<>"')\]]+/gi;
+// 8+ digits, allowing + ( ) spaces dots and dashes between them; not dates (dd/mm/yyyy) nor plain years.
+const PHONE = /(?<![\w/])\+?\(?\d[\d\s().-]{6,}\d(?![\w/])/g;
+
+/** A phone, not a date, a range ("1000-5000") or an amount ("200.000.000"): 8+ digits with a +, space or parenthesis, or 10+ digits. */
+function looksLikePhone(m: string): boolean {
+  const s = m.trim(); const d = s.replace(/\D/g, '').length;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s) || /^\d{1,2}[.-]\d{1,2}[.-]\d{2,4}$/.test(s)) return false;
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) return false;
+  return d >= 8 && (/[+\s()]/.test(s) || d >= 10);
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Pattern matching a name with or without accents, case-insensitive, on word boundaries. */
+function namePattern(name: string): RegExp | null {
+  const n = name.trim(); if (n.length < 3) return null;
+  const body = [...fold(n)].map(ch => {
+    const c = escapeRe(ch);
+    const map: Record<string, string> = { a: '[aáàäâ]', e: '[eéèëê]', i: '[iíìïî]', o: '[oóòöô]', u: '[uúùüû]', n: '[nñ]' };
+    return map[ch.toLowerCase()] ?? (/\s/.test(ch) ? '\\s+' : c);
+  }).join('');
+  return new RegExp(`(?<![\\p{L}\\d])${body}(?![\\p{L}\\d])`, 'giu');
+}
+
+export function redact(text: string, names: string[] = []): { text: string; counts: RedactCounts } {
+  const counts: RedactCounts = { emails: 0, telefonos: 0, perfiles: 0, nombres: 0 };
+  let t = String(text ?? '');
+  t = t.replace(URL_RE, u => { if (blockedHost(u) === 'social') { counts.perfiles++; return '[PERFIL]'; } return u; });
+  t = t.replace(BARE_SOCIAL, () => { counts.perfiles++; return '[PERFIL]'; });
+  t = t.replace(EMAIL, () => { counts.emails++; return '[EMAIL]'; });
+  t = t.replace(PHONE, m => (looksLikePhone(m) ? (counts.telefonos++, '[TELÉFONO]') : m));
+  // Longest names first so "Ana María Pérez" is replaced before "Ana".
+  for (const n of [...new Set(names.map(x => x.trim()).filter(Boolean))].sort((a, b) => b.length - a.length)) {
+    const re = namePattern(n); if (!re) continue;
+    t = t.replace(re, () => { counts.nombres++; return '[NOMBRE]'; });
+  }
+  return { text: t, counts };
+}
+
+/**
+ * Wraps external text for the model. The nonce is random per call (injected for tests); any occurrence of the nonce or of the
+ * tag name inside the text is neutralized, so pasted text cannot close the block and talk to the model as instructions.
+ */
+export function wrapUntrusted(label: string, text: string, nonce: string): string {
+  const safeLabel = String(label).replace(/[^\p{L}\d _.-]/gu, '').slice(0, 60);
+  const body = String(text ?? '').split(nonce).join('[x]').replace(/<\/?\s*datos_no_confiables[^>]*>/gi, '[x]');
+  return `<datos_no_confiables id="${nonce}" fuente="${safeLabel}">\n${body}\n</datos_no_confiables id="${nonce}">`;
+}

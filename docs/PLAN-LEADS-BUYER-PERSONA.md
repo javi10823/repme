@@ -1,6 +1,6 @@
 # Plan: buyer personas a partir de clientes modelo («leads que ya son clientes»)
 
-Estado: **v1 aprobada por el dueño (2026-12-15)**, nada construido. Revisada adversarialmente por Fable (solo lectura, contra el código) y por OpenAI (con permiso del dueño) el mismo día; las correcciones están aplicadas, y **§12 manda sobre las secciones anteriores donde difieran** (alcance reducido a P0 con un cliente piloto). Mockups: canvas de Claude Design privado (enlace al final). Todo lo legal y los términos de fuentes externas van **[a confirmar]**.
+Estado: **v1 aprobada por el dueño (2026-12-15)**. **El dueño ordenó construir ya (2026-12-15, después de la tanda 7)**: P1 construida (ver §17); P2 y P3 en curso. Revisada adversarialmente por Fable (solo lectura, contra el código) y por OpenAI (con permiso del dueño) el mismo día; las correcciones están aplicadas, y **§12 manda sobre las secciones anteriores donde difieran** (alcance reducido a P0 con un cliente piloto). Mockups: canvas de Claude Design privado (enlace al final). Todo lo legal y los términos de fuentes externas van **[a confirmar]**.
 **Privacidad de este documento**: los clientes modelo se nombran solo como Cliente A/B/C y su rubro, sin empresa ni iniciales (inicial + empresa + rol identifica a la persona).
 
 **Alcance (aclarado por el dueño, 2026-12-15)**: este plan es el **minado** de información (clientes modelo → buyer personas guardados) que después va a usar la búsqueda del modo Lead generation. **No se ejecuta ninguna búsqueda de leads** ni se construye el encadenado (P4). La «ficha de búsqueda» es un resultado para leer y copiar, no un botón que busca.
@@ -295,3 +295,15 @@ Se armaron dos fichas, a mano, con web pública (sin redes), lo que pegó el due
 **Siguiente**: etiquetar por persona los leads de la próxima tanda; armar la primera tanda P-PYME con los filtros de la ficha y, cuando el dueño lo decida, una tanda P-FOUNDER-IA (otra oferta, en inglés).
 
 **Etiquetas y geografía (decisión del dueño, 2026-12-15)**: P-EEUU pasa a llamarse **P-FOUNDER-IA**: el patrón es el fundador no técnico que busca ingeniero de IA, no el país. La geografía es un **filtro dentro de cada persona**, nunca un persona propio (no hay «P-LATAM»): una pyme uruguaya con el perfil de Cruci es P-PYME con país = UY. Un persona nuevo se justifica solo cuando un cliente o casi cliente compra por motivos distintos. **Quién etiqueta**: primero reglas deterministas en código con las puertas verificables del persona (tamaño, antigüedad, dueño al frente, IT, rubro excluido); el modelo solo propone en los casos dudosos (dato faltante o dos personas posibles), con motivo y cita, marcado «inferencia»; el dueño confirma o corrige al revisar, y sus correcciones ajustan las reglas.
+
+## 17. Construcción (2026-12-15, decisión del dueño: construir ya)
+El dueño adelanta la construcción (antes se esperaba al ~2027-01-02): P0 mostró utilidad (9 decisiones cambiadas) y las tandas 5–7 ya usan las etiquetas. P4 y P5 siguen sin construirse sin su OK.
+**P1 hecha** (`src/lib/persona/`, 0 USD, no toca Networking):
+- `hosts.ts`: listas `SOCIAL` y `BROKERS` separadas de `NEVER` de `page-reader.ts` (que no cambia); chequeo de URL pedida y final.
+- `html-text.ts`: `htmlToText` (saca script, style, nav, head, formularios y comentarios) y `techFingerprint` (tecnología visible detectada por código).
+- `schema.ts`: esquema zod (dos capas, decisor con quien abre, quien evalúa y quien firma; `origen` con `aviso`; ejemplares sin nombre con estado; puertas verificables por persona; sector sensible bloqueado).
+- `validate-claims.ts`: el código decide el nivel: `dato` solo con cita literal de ≥ 25 caracteres en una página leída por RepMe que contenga cada número y nombre propio; lo pegado llega como máximo a `dueño`; número o nombre propio sin base = «sin dato»; huella de evidencia y nivel hipótesis/patrón.
+- `redact.ts`: redacción de emails, teléfonos, perfiles de redes y nombres listados; envoltura de datos no confiables con nonce.
+- `label.ts`: etiqueta por reglas sobre las puertas; `dudoso` cuando falta un dato o encajan dos personas; nunca elige en silencio.
+- `to-search.ts`: ficha de búsqueda (solo `dato` y `dueño`) y su texto copiable.
+- `scripts/test-persona.ts`: 45 pruebas offline, 23 casos adversariales del validador, todo ficticio.
