@@ -181,17 +181,21 @@ export const cleanParagraph = (p: string) => p.replace(/https?:\/\/\S+/gi, '').r
 const PLACEHOLDER = /\[[^\]]{1,40}\]|\{\{.*?\}\}|<[A-Za-z ]{2,30}>|\bXXX\b|lorem ipsum/i;
 /** Arma el email de respuesta: saludo + párrafos del modelo + (si corresponde) línea con el link de agenda + cierre y firma. El link lo pone SOLO el servidor.
  *  Sin párrafos válidos devuelve null (nunca se inventa un texto). Rechazo o fuera de oficina: nunca lleva link. */
-export function assembleReply(o: { name: string; paragraphs: string[]; classification: ReplyClass; wantsMeeting: boolean; link: string | null; /** the OTHER kind of link (video call when the main one is the in-person coffee), offered as an alternative */ altLink?: string | null; /** the owner's own WhatsApp (profile.whatsapp_number), added as a last resort contact */ whatsapp?: string | null; lang: Lang; signature: string }): string | null {
+/** Línea fija que agrega el servidor cuando la persona ya dejó su WhatsApp: se coordina por ahí (sin link de agenda en el email). */
+export const waCoordLine = (lang: Lang) => (lang === 'es' ? 'Te escribo por WhatsApp para coordinar.' : "I'll message you on WhatsApp to coordinate.");
+export const hasWaCoordLine = (body: string) => body.includes(waCoordLine('es')) || body.includes(waCoordLine('en'));
+export function assembleReply(o: { name: string; paragraphs: string[]; classification: ReplyClass; wantsMeeting: boolean; link: string | null; /** the OTHER kind of link (video call when the main one is the in-person coffee), offered as an alternative */ altLink?: string | null; /** the owner's own WhatsApp (profile.whatsapp_number), added as a last resort contact */ whatsapp?: string | null; /** the person already left their WhatsApp in the thread: coordinate there (no booking link, no "just in case" number) */ theirWa?: boolean; lang: Lang; signature: string }): string | null {
   const paras = o.paragraphs.map(cleanParagraph).filter(Boolean).slice(0, 3);
   if (!paras.length || o.classification === 'out_of_office') return null;
   if (paras.some(p => PLACEHOLDER.test(p))) return null;
   const fn = firstName(o.name);
   const greeting = o.lang === 'es' ? (fn ? `Hola ${fn},` : 'Hola,') : (fn ? `Hi ${fn},` : 'Hi,');
-  const withLink = o.wantsMeeting && !!o.link && o.classification !== 'declines';
+  const viaWa = !!o.theirWa && o.classification !== 'declines';
+  const withLink = !viaWa && o.wantsMeeting && !!o.link && o.classification !== 'declines';
   const close = o.lang === 'es' ? 'Saludos,' : 'Best,';
   const alt = withLink && o.altLink && o.altLink !== o.link ? [altLine(o.altLink, o.lang)] : [];
   const wa = cleanWhatsapp(o.whatsapp);
-  const waLine = wa && o.classification !== 'declines' ? [o.lang === 'es' ? `Por las dudas, mi WhatsApp es ${wa}` : `Just in case, my WhatsApp is ${wa}`] : [];
+  const waLine = viaWa ? [waCoordLine(o.lang)] : wa && o.classification !== 'declines' ? [o.lang === 'es' ? `Por las dudas, mi WhatsApp es ${wa}` : `Just in case, my WhatsApp is ${wa}`] : [];
   return [greeting, ...paras, ...(withLink ? [meetingLine(o.link!, o.lang)] : []), ...alt, ...waLine, `${close}\n${o.signature}`.trim()].join('\n\n');
 }
 /** Qué pasa con la oportunidad al enviar la respuesta: propuso reunión → meeting_proposed; rechazo → closed; otro caso: sigue 'replied'. */

@@ -170,7 +170,7 @@ export type FollowupRowView = {
   wa: WaViewUi | null;
 };
 export type WaViewUi = { candidates: { number: string; display: string; excerpt: string; score: number; landline: boolean }[]; confident: boolean; needs_area: string | null; text: string | null; cc: string | null };
-export type FollowupsView = { rows: FollowupRowView[]; migration_pending: boolean; last_checked_at: string | null; gmail: { connected: boolean; can_read: boolean; can_calendar: boolean; needs_reconnect: boolean } };
+export type FollowupsView = { rows: FollowupRowView[]; migration_pending: boolean; /** migration 030 (WhatsApp numbers saved by the Gmail review) not applied yet */ wa_migration_pending?: boolean; last_checked_at: string | null; gmail: { connected: boolean; can_read: boolean; can_calendar: boolean; needs_reconnect: boolean } };
 export type FollowupAction =
   | { action: 'review' } | { action: 'draft'; opportunity_id: string } | { action: 'edit'; opportunity_id: string; subject: string; body: string }
   | { action: 'send'; opportunity_id: string; expected_version: number } | { action: 'dismiss'; opportunity_id: string; close?: boolean; answered_elsewhere?: boolean } | { action: 'confirm_meeting'; opportunity_id: string } | { action: 'thread'; opportunity_id: string } | { action: 'whatsapp_opened'; opportunity_id: string; number: string }

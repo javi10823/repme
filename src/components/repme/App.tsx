@@ -9,7 +9,7 @@ import { errText } from '@/i18n/errors';
 import { authUrlError } from '@/lib/invite-claim';
 import { sb } from '@/lib/supabase-browser';
 import { liveApi } from '@/services/repme-api.live';
-import { mockApi } from '@/services/repme-api.mock';
+import { mockApi, DEV as DEMO_DEV } from '@/services/repme-api.mock';
 import { DEMO_PROFILE } from '@/fixtures/demo';
 import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView } from '@/types/ui';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -161,6 +161,8 @@ export default function App() {
 
   // Signed out: landing (its buttons open sign-in / sign-up). No fictional preview data any more.
   if (session === null) {
+    // Local development only (next dev): /?demo=followups shows "Seguimientos" with invented data, to check the cards without Gmail.
+    if (DEMO_DEV && new URLSearchParams(window.location.search).get('demo') === 'followups') return <div className="mx-auto min-h-dvh max-w-3xl p-4"><Followups api={mockApi} /></div>;
     const wrap = (c: React.ReactNode) => <div className="mx-auto min-h-dvh max-w-md p-4 pt-4">{c}</div>;
     if (screen === 'login') return wrap(<Login notice={authNotice} onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onSignup={() => setScreen('signup')} onForgot={() => setScreen('forgot')} />);
     if (screen === 'signup') return wrap(<Signup notice={authNotice} onDone={() => setScreen('home')} onCancel={() => setScreen('home')} onLogin={() => setScreen('login')} />);

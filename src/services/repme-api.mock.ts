@@ -1,6 +1,10 @@
 import { DEMO_DASHBOARD, DEMO_PROFILE } from '@/fixtures/demo';
 import type { DashboardView, OpportunityView } from '@/types/ui';
 import type { RepmeApi } from './repme-api';
+import { demoFollowupAction, demoFollowupCounts, demoFollowups } from '@/fixtures/followups-demo';
+
+/** Local development only (next dev). */
+export const DEV = process.env.NODE_ENV === 'development';
 
 // In-memory only. Never touches Supabase or OpenAI.
 let dash: DashboardView = structuredClone(DEMO_DASHBOARD);
@@ -21,7 +25,9 @@ export const mockApi: RepmeApi = {
   getAdminLogs: async () => NOT_ENABLED, getAdminLogsSummary: async () => NOT_ENABLED, getAdminSettings: async () => NOT_ENABLED, getAdminSources: async () => NOT_ENABLED, saveAdminSource: async () => NOT_ENABLED,
   saveAdminSettings: async () => NOT_ENABLED, saveSendCap: async () => NOT_ENABLED, savePricing: async () => NOT_ENABLED, exportAdmin: async () => NOT_ENABLED,
   getContacts: async () => ({ ok: true, data: { contacts: [], due_count: 0 } }), setStatus: async () => NOT_ENABLED, setNote: async () => NOT_ENABLED, setOutcome: async () => NOT_ENABLED, markBounced: async () => NOT_ENABLED, doNotContact: async () => NOT_ENABLED, deleteOpportunity: async () => NOT_ENABLED,
-  getFollowups: async () => NOT_ENABLED, getSchedulingPolicy: async () => NOT_ENABLED, setSchedulingPolicy: async () => NOT_ENABLED, getFollowupCounts: async () => NOT_ENABLED, followupAction: async () => NOT_ENABLED,
+  // Seguimientos: demo data only in local development (to see the cards without Gmail); in production the demo keeps it off.
+  getFollowups: async () => (DEV ? { ok: true, data: demoFollowups() } : NOT_ENABLED), getFollowupCounts: async () => (DEV ? { ok: true, data: demoFollowupCounts() } : NOT_ENABLED), followupAction: async (a) => (DEV ? demoFollowupAction(a) : NOT_ENABLED),
+  getSchedulingPolicy: async () => NOT_ENABLED, setSchedulingPolicy: async () => NOT_ENABLED,
   connectGoogle: async () => NOT_ENABLED, disconnectGoogle: async () => NOT_ENABLED, sendOpportunity: async () => NOT_ENABLED,
   startRun: async () => OFF, analyzeReply: async () => OFF,
   updateOpportunity: async (i) => {

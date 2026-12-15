@@ -27,7 +27,7 @@ assert.equal(nw('12345678901234567', 'AR').ok, false);
 // ---- extracción
 let r = one('Por supuesto estimado, 3415550199 Slds');
 assert.equal(r.candidates.length, 1); assert.equal(r.candidates[0].number, '5493415550199'); assert.equal(r.confident, true);
-assert.equal(r.candidates[0].display, '+54 9 3415550199');
+assert.equal(r.candidates[0].display, '+54 9 341 555-0199');
 r = one('Hola! Mi whatsapp es +54 9 341 555 0199, escribime cuando quieras.\n\nSaludos\nMartín'); assert.equal(r.candidates[0].number, '5493415550199'); assert.ok(r.candidates[0].score >= 5);
 r = one('Escribime por https://wa.me/5493415550199 y listo'); assert.equal(r.candidates[0].number, '5493415550199');
 r = one('Podemos hablar el 15/12/2026 a las 10:30, o el 2026-12-16'); assert.equal(r.candidates.length, 0);                       // fechas y horas no son teléfonos

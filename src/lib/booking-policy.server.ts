@@ -1,5 +1,5 @@
 import 'server-only';
-import type { User } from '@supabase/supabase-js';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { ApiError } from './env.server';
 import { admin } from './supabase-server';
 import { isMissingColumn } from './contact-refresh';
@@ -41,17 +41,30 @@ export async function setBookingPolicy(user: User, on: boolean): Promise<PolicyR
     if (upd?.length) { res.cleaned++; if (wasApproved) res.back_to_review++; } else res.skipped++;
   }
 
-  const { data: fus, error: fe } = await db.from('repme_followups').select('*').eq('user_id', user.id).eq('kind', 'reply').is('answered_at', null).not('reply_body', 'is', null);
-  if (!fe && fus?.length) {
-    const { data: fo } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).in('id', (fus as Row[]).map(f => f.opportunity_id));
-    const byId = new Map(((fo ?? []) as Row[]).map(o => [o.id as string, o]));
-    for (const f of fus as Row[]) {
-      const o = byId.get(f.opportunity_id); if (!o || isRemoteRow(profile, o)) continue;
-      const r = stripBookingLines(String(f.reply_body), urls);
-      if (!r.removed) continue;
-      const { data: upd } = await db.from('repme_followups').update({ reply_body: r.body, draft_version: (f.draft_version ?? 0) + 1 }).eq('id', f.id).eq('user_id', user.id).eq('draft_version', f.draft_version ?? 0).select('id');
-      if (upd?.length) res.cleaned++; else res.skipped++;
-    }
-  }
+  const replies = await cleanReplyDrafts(db, user.id, profile);
+  res.cleaned += replies.cleaned; res.skipped += replies.skipped;
   return res;
+}
+
+/**
+ * Respuestas sin contestar (Seguimientos) a personas presenciales: con la opción "link solo online" activa se les quitan las líneas de agenda que RepMe misma agregó.
+ * Idempotente y sin IA. Corre al activar la opción y al final de cada revisión de Gmail (así los borradores viejos también quedan limpios).
+ */
+export async function cleanReplyDrafts(db: SupabaseClient, userId: string, profile: Row): Promise<{ cleaned: number; skipped: number }> {
+  const out = { cleaned: 0, skipped: 0 };
+  if (!profile.scheduling_online_only) return out;
+  const urls = [schedulingUrlOf(profile as never), inPersonUrlOf(profile as never)];
+  if (!urls.some(Boolean)) return out;
+  const { data: fus, error: fe } = await db.from('repme_followups').select('*').eq('user_id', userId).eq('kind', 'reply').is('answered_at', null).not('reply_body', 'is', null);
+  if (fe || !fus?.length) return out;
+  const { data: fo } = await db.from('repme_opportunities').select('*').eq('user_id', userId).in('id', (fus as Row[]).map(f => f.opportunity_id));
+  const byId = new Map(((fo ?? []) as Row[]).map(o => [o.id as string, o]));
+  for (const f of fus as Row[]) {
+    const o = byId.get(f.opportunity_id); if (!o || isRemoteRow(profile, o)) continue;
+    const r = stripBookingLines(String(f.reply_body), urls);
+    if (!r.removed) continue;
+    const { data: upd } = await db.from('repme_followups').update({ reply_body: r.body, draft_version: (f.draft_version ?? 0) + 1 }).eq('id', f.id).eq('user_id', userId).eq('draft_version', f.draft_version ?? 0).select('id');
+    if (upd?.length) out.cleaned++; else out.skipped++;
+  }
+  return out;
 }

@@ -50,7 +50,7 @@ export function normalizeWaNumber(raw: string, cc: string | null): { ok: true; n
 }
 
 const KEYWORD = /(whats\s?app|wsp|wpp|whats|watsap|cel(?:ular)?|m[oó]vil|mobile|cell|mi n[uú]mero|mi tel|escribime|escr[ií]beme|llamame|text me|my number)/i;
-const NOT_PHONE = /(dni|cuit|cuil|cbu|cvu|pedido|orden|ticket|factura|nro|n[°º]|numero de|referencia|legajo|cod(?:igo)?\b|id\b|\$|usd|us\$|pesos|d[oó]lares)/i;
+const NOT_PHONE = /(dni|cuit|cuil|cbu|cvu|pedido|orden|ticket|factura|nro|n[°º]|numero de|referencia|legajo|cod(?:igo)?\b|\bid\b|\$|usd|us\$|pesos|d[oó]lares)/i;
 const LANDLINE = /(fijo|oficina|office|trabajo|interno|int\.?\s?\d|landline|tel[eé]fono fijo)/i;
 const CLOSING = /^(saludos|abrazo|un abrazo|abrazos|cordialmente|atentamente|gracias|muchas gracias|best|best regards|regards|thanks|cheers)[,.!]*$/im;
 const PHONE_RE = /(?:wa\.me\/|tel:)?(?:\+|00)?\d[\d\s().-]{6,18}\d/gi;
@@ -87,7 +87,9 @@ export function waCandidatesFrom(o: { texts: string[]; ownerTexts?: string[]; cc
       if (isNoise(h.raw, before, after)) continue;
       const n = normalizeWaNumber(h.raw, cc);
       const excerpt = flat.slice(Math.max(0, h.at - 40), Math.min(flat.length, h.end + 30)).replace(/\s+/g, ' ').trim();
-      if (!n.ok) { if (n.why === 'area' && !needsArea && KEYWORD.test(before.slice(-25) + after.slice(0, 10))) needsArea = excerpt; continue; }
+      // Sin código de área, o un número local sin país conocido: se le pide al dueño el número completo (nunca se adivina).
+      const localNoCountry = !cc && n.ok === false && n.why === 'invalid' && !/^(\+|00)/.test(h.raw.replace(/^(wa\.me\/|tel:)/i, '')) && /^\d{8,11}$/.test(digs(h.raw));
+      if (!n.ok) { if ((n.why === 'area' || localNoCountry) && !needsArea && KEYWORD.test(before.slice(-25) + after.slice(0, 10))) needsArea = excerpt; continue; }
       if (skip.has(n.number) || skip.has(digs(h.raw))) continue;
       let score = 0;
       if (/wa\.me\//i.test(h.raw)) score += 5; else if (/^tel:/i.test(h.raw)) score += 1;
@@ -105,8 +107,12 @@ export function waCandidatesFrom(o: { texts: string[]; ownerTexts?: string[]; cc
   return { candidates, confident, needsArea: candidates.length ? null : needsArea };
 }
 
+/** Número legible. Argentina: +54 9 11 5555-0199 (Buenos Aires) o +54 9 341 555-0199 (agrupado de a 3; los dígitos son siempre los mismos). */
 export function displayWa(number: string): string {
-  if (number.startsWith('549') && number.length === 13) return `+54 9 ${number.slice(3)}`;
+  if (number.startsWith('549') && number.length === 13) {
+    const n = number.slice(3);
+    return n.startsWith('11') ? `+54 9 11 ${n.slice(2, 6)}-${n.slice(6)}` : `+54 9 ${n.slice(0, 3)} ${n.slice(3, 6)}-${n.slice(6)}`;
+  }
   return `+${number}`;
 }
 
@@ -115,13 +121,49 @@ export const waHref = (number: string, text?: string | null): string | null => /
 
 const firstName = (s: string) => String(s ?? '').trim().split(/\s+/)[0] ?? '';
 
-/** Mensaje de WhatsApp según el contexto de la respuesta (plantilla fija, sin IA, sin emojis). null si no corresponde escribir (rechazo o respuesta automática). */
-export function waTemplate(o: { cls: ReplyClass | null; name: string; ownerName: string; lang: Lang; remote: boolean; link: string | null; place: string | null; voseo: boolean }): string | null {
+/** Lo ya hablado en el hilo que sirve para el mensaje de WhatsApp. Reglas fijas, sin IA. `days` = días tal como los escribieron (máx. 2). */
+export type WaContext = { days: string[]; modality: 'coffee' | 'call' | null; ownerSaidWa: boolean; theyMentionWa: boolean };
+const DAY_RE = /\b(?:(?:el|este|el próximo|el proximo|this|next|on)\s+)?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|esta semana|la semana que viene|la pr[oó]xima semana|this week|next week)\b(?:\s+(?:a las|tipo|at|a eso de)\s+\d{1,2}(?:[:.]\d{2})?\s?(?:hs|h|am|pm)?)?/gi;
+const WA_WORD = /(whats\s?app|wsp|wpp|whats\b|watsap)/i;
+const OWNER_WA = /(te escribo por (whats\s?app|wsp|wpp|ac[aá])|pas[aá]me tu (n[uú]mero|cel|whats)|me pas[aá]s tu (n[uú]mero|cel|whats)|coordinamos por (whats\s?app|wsp|wpp)|i'?ll (text|message) you|send me your number)/i;
+export function waContextOf(conv: { fromMe: boolean; text: string }[]): WaContext {
+  const theirs = conv.filter(m => !m.fromMe); const mine = conv.filter(m => m.fromMe);
+  const daysIn = (ts: string[]) => { const out: string[] = []; for (const t of ts) for (const m of t.matchAll(DAY_RE)) { const d = m[0].trim().replace(/\s+/g, ' '); if (!out.some(x => x.toLowerCase() === d.toLowerCase())) out.push(d); } return out.slice(0, 2); };
+  let days = daysIn(theirs.map(m => m.text));
+  // La persona respondió a un día que propuso el dueño ("¿coordinamos el lunes?" → "Por supuesto"): vale el día del último mensaje del dueño anterior a su respuesta.
+  if (!days.length && theirs.length) { const lastTheirs = conv.lastIndexOf(theirs[theirs.length - 1]); const prevMine = conv.slice(0, lastTheirs).filter(m => m.fromMe).pop(); if (prevMine) days = daysIn([prevMine.text]); }
+  const all = conv.map(m => m.text).join('\n');
+  const modality = /(videollamada|video ?call|zoom|google meet|\bmeet\b|llamada|una call|\bcall\b)/i.test(all) ? 'call' : /(caf[eé]|cafecito|tomar algo|coffee)/i.test(all) ? 'coffee' : null;
+  return { days, modality, ownerSaidWa: mine.some(m => OWNER_WA.test(m.text) || (WA_WORD.test(m.text) && /(escrib|pas[aá]|coordin)/i.test(m.text))), theyMentionWa: theirs.some(m => WA_WORD.test(m.text)) };
+}
+/** Con el día escrito como "lunes" se agrega el artículo: "el lunes". */
+const withArticle = (d: string, es: boolean) => (es && /^(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)/i.test(d) ? `el ${d}` : d);
+
+/** Pestaña que abre la tarjeta de una respuesta: WhatsApp si la persona dejó un número usable (o falta solo el código de área) y no es un rechazo; si no, Email. */
+export function defaultTab(wa: { candidates: { landline: boolean }[]; needs_area: string | null; text: string | null } | null): 'email' | 'wa' {
+  if (!wa || wa.text === null) return 'email';
+  return wa.candidates.some(c => !c.landline) || !!wa.needs_area ? 'wa' : 'email';
+}
+
+/** Mensaje de WhatsApp según el contexto de la respuesta (plantilla fija, sin IA, sin emojis). null si no corresponde escribir (rechazo o respuesta automática).
+ *  `ctx` (opcional): lo ya hablado en el hilo; si hay un día acordado se retoma ese día y no va link de agenda. */
+export function waTemplate(o: { cls: ReplyClass | null; name: string; ownerName: string; lang: Lang; remote: boolean; link: string | null; place: string | null; voseo: boolean; ctx?: WaContext | null }): string | null {
   if (o.cls === 'declines' || o.cls === 'out_of_office') return null;
   const es = o.lang === 'es'; const fn = firstName(o.name); const me = firstName(o.ownerName);
   const link = httpsUrl(o.link); const place = String(o.place ?? '').split(',')[0].trim();
-  const hi = es ? `Hola${fn ? ` ${fn}` : ''}, soy ${me || 'quien te escribió'}, te escribí por mail.` : `Hi${fn ? ` ${fn}` : ''}, this is ${me || 'the person who emailed you'}, I wrote to you by email.`;
+  const agreed = !!o.ctx && (o.ctx.ownerSaidWa || o.ctx.theyMentionWa);
+  const hi = agreed
+    ? (es ? `Hola${fn ? ` ${fn}` : ''}, soy ${me || 'quien te escribió por mail'}. Como quedamos por mail, te escribo por acá.` : `Hi${fn ? ` ${fn}` : ''}, this is ${me || 'the person who emailed you'}. As we said by email, I am writing to you here.`)
+    : (es ? `Hola${fn ? ` ${fn}` : ''}, soy ${me || 'quien te escribió'}, te escribí por mail.` : `Hi${fn ? ` ${fn}` : ''}, this is ${me || 'the person who emailed you'}, I wrote to you by email.`);
   const v = (a: string, b: string) => (o.voseo ? a : b);
+  if (o.ctx?.days.length) {
+    const d = o.ctx.days.map(x => withArticle(x, es)).join(es ? ' o ' : ' or ');
+    return es ? `${hi} ¿Seguimos con ${d}? ¿A qué hora te queda bien?` : `${hi} Shall we go with ${d}? What time works for you?`;
+  }
+  if (agreed && o.cls !== 'asks_info') {
+    const what = o.remote || o.ctx?.modality === 'call' ? (es ? 'la videollamada' : 'the video call') : (es ? `el café${place ? ` en ${place}` : ''}` : `the coffee${place ? ` in ${place}` : ''}`);
+    return es ? `${hi} ¿Qué día y horario te queda cómodo para ${what}?${link ? ` ${v('Si preferís, elegí', 'Si prefieres, elige')} un horario acá: ${link}` : ''}` : `${hi} What day and time suits you for ${what}?${link ? ` If you prefer, pick a time here: ${link}` : ''}`;
+  }
   const when = o.remote
     ? (es ? `¿Te queda bien una videollamada de 30 minutos?${link ? ` ${v('Si querés, elegí', 'Si quieres, elige')} un horario acá: ${link}` : ` ¿${v('Qué día te queda', 'Qué día te viene')} cómodo?`}` : `Would a 30-minute video call work for you?${link ? ` Pick a time here: ${link}` : ' What day suits you?'}`)
     : (es ? `¿${v('Qué día te queda', 'Qué día te viene')} cómodo para tomar un café${place ? ` en ${place}` : ''}?${link ? ` ${v('O elegí', 'O elige')} un horario acá: ${link}` : ''}` : `What day suits you for a coffee${place ? ` in ${place}` : ''}?${link ? ` Or pick a time here: ${link}` : ''}`);
