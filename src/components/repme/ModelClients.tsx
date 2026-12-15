@@ -11,6 +11,7 @@ import { sb } from '@/lib/supabase-browser';
 import type { Claim, Ejemplar, Persona, Profile, Puertas } from '@/lib/persona/schema';
 import { ESTADOS_EJEMPLAR, ETAPAS, ORIGENES } from '@/lib/persona/schema';
 import { Btn, Card, Chip, Spinner } from './ui';
+import { eventosDelPerfil, NUCLEO_LABEL, nucleoDelPerfil } from '@/lib/persona/nucleo';
 
 type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
 type Listed = Persona & { id: string; version: number; huella: Huella; nivel: string; spec_text: string };
@@ -262,6 +263,7 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
   const [vers, setVers] = useState<Ver[] | null>(null);
   useEffect(() => { let on = true; call<{ versions: Ver[] }>('GET', `/api/persona?id=${p.id}&versions=1`).then(r => { if (on) setVers(r.ok ? r.data.versions : []); }); return () => { on = false; }; }, [p.id, p.version]);
   const h = p.huella, g = p.puertas;
+  const nucleo = nucleoDelPerfil(p.perfil, g), eventos = eventosDelPerfil(p.perfil);
   const count = (paths: string[]) => paths.reduce((a, path) => { const v = get(p.perfil, path) as Claim | Claim[] | null; const cs = Array.isArray(v) ? v : v ? [v] : []; for (const c of cs) a[c.tipo === 'dato' ? 0 : c.tipo === 'dueño' ? 1 : 2]++; return a; }, [0, 0, 0]);
   const señales = ((get(p.perfil, 'senales') as Claim[]) ?? []).filter(c => c.tipo !== 'inferencia').length;
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
@@ -300,6 +302,14 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros incluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_incluidos, 'green')}</div>
         <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros excluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_excluidos, 'red')}</div>
         <p className="mt-3 text-[12px] font-semibold text-ink3">Puertas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>
+    </div>
+    <div className="grid gap-3 md:grid-cols-2">
+      <Card><div className="flex items-baseline justify-between"><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Núcleo de datos</h4><span className="text-[13px] font-semibold text-ink2">{nucleo.filter(n => n.ok).length} de 7</span></div>
+        <p className="mt-1 text-[12px] text-ink2">Lo mínimo para buscar empresas parecidas. Lo que falta se completa con las reglas o la ficha.</p>
+        <ul className="mt-3 divide-y divide-line">{nucleo.map(n => <li key={n.key} className="flex items-center gap-2 py-1.5 text-[14px]"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${n.ok ? 'bg-ok' : 'bg-neutral'}`} /><span className="flex-1">{NUCLEO_LABEL[n.key]}</span><span className={`max-w-[55%] truncate text-[13px] ${n.ok ? 'text-ink' : 'text-ink3'}`}>{n.ok ? n.detalle : 'falta'}</span></li>)}</ul></Card>
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Eventos fechados</h4>
+        <p className="mt-1 text-[12px] text-ink2">Avisos de empleo (vigentes 90 días), eventos y señales (12 meses). Sin fecha, no cuenta como reciente.</p>
+        {eventos.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Ninguno todavía. Se completan al leer el sitio y al agregar «Eventos fechados» o «Señales públicas» en la ficha.</p> : <ul className="mt-3 divide-y divide-line">{eventos.slice(0, 8).map((e, i) => <li key={i} className="flex items-start gap-2 py-1.5 text-[13px]"><Chip tone={e.vigente ? 'green' : undefined}>{e.fecha ? e.fecha.slice(0, e.precision === 'año' ? 4 : 7) : 'sin fecha'}</Chip><span className="min-w-0 flex-1">{e.texto}</span><span className="shrink-0 text-ink3">{e.tipo === 'empleo' ? 'empleo' : e.tipo === 'senal' ? 'señal' : 'evento'}</span></li>)}</ul>}</Card>
     </div>
     <Card><ProfileView p={p.perfil} /></Card>
     <Card><div className="flex items-center justify-between"><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Copiar'}</Btn></div><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
