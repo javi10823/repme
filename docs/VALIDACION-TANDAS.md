@@ -115,3 +115,17 @@ Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles en el mismo
 Tanda 1 (enviada el 12/12): 0 rebotes, 0 respuestas en los 6 hilos. Tanda 2 (enviada el 14/12 a las 08:00 ART, 3 hilos): 0 rebotes al momento de revisar. Único rebote de los últimos 3 días: hello@teramot.com (12/12), del otro flujo del dueño.
 Hilo ajeno a esta validación: la respuesta positiva de MostachIA (1/12) derivó en una reunión por Meet el martes 15/12 a las 14:00; registrada aquí como señal de que el mensaje de alianza funciona.
 Seguimiento único de la tanda 1 propuesto para el lunes 21/12 (día 9), en el mismo hilo, pendiente de aprobación del dueño.
+
+## Tanda 3: preparación (2026-12-15; nada enviado, a la espera del OK del dueño)
+Descubrimiento gratis en Apollo (Rosario y Córdoba, 1–50 personas, fundadores/CEO/CTO, email verified, no guardados; página 2): ~50 empresas preseleccionadas, 28 investigadas por Opus en web pública (sin redes). Señal fechada ≤ 90 días: solo KamayCRM (25/11), Bircle (09/10), AdGoat (24/09); Sysmatica queda a 7 días de la ventana; Klarway y Nakama solo blog. Tasa de señal ≈ 11 % (3 de 28; en la tanda 2 fue 4 %).
+Apollo: 6 créditos gastados (quedan ~2640), autorizados por el dueño.
+| Empresa | Persona (iniciales) | Apollo `email_status` | Catch-all | ZeroBounce | Cruce con Gmail | Resultado |
+|---|---|---|---|---|---|---|
+| Bircle (Córdoba; sede legal en EE. UU., ~39 personas) | ML-F, cofundador | verified | no | valid | no contactada | **pasa (caliente)** |
+| KamayCRM (Córdoba) | ML, CEO | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| AdGoat (Tolosa/Rosario, ~18) | GB, cofundador | verified | **sí** | no consultado | contacto previo de 2023 con otra persona | bloqueada por catch-all |
+| Sysmatica (Córdoba, ~4) | TC, ingeniera en sistemas | verified | no | no consultado | no contactada | la persona no es decisora; sin candidato |
+| Klarway (Córdoba, ~31) | LSJ, CEO | verified | no | valid | **ya contactada el 01/12** | excluida (duplicado) |
+| Nakama (Rosario, ~8) | MBO, CEO | verified | no | unknown (greylisted) | **ya contactada el 02/12** | excluida (duplicado) |
+Resultado: 1 mensaje (Bircle). Aprendizaje: los 6 mejores por señal ya incluían 2 contactadas por el otro flujo; conviene cruzar con Gmail ANTES de gastar créditos, y el catch-all bloquea ~1 de cada 3.
+ZeroBounce: 3 validaciones (centavos). Gasto acumulado de la validación: sigue muy por debajo de 10 USD.
