@@ -26,23 +26,23 @@ export function normalizeSiteUrl(input: string): string | null {
 const LOCALE = /^\/[a-z]{2}(?:[-_][a-z]{2})?(?=\/|$)/i;
 
 /** Same-site links that describe the company, best first. A translated copy of a page (/en-en/empresa next to /empresa) counts once,
- *  and pages in the site's main language go before translated ones. Pure. */
+ *  and is always read in the home page's language. Pure. */
 export function companyLinks(html: string, pageUrl: string, max = 4): string[] {
   const base = new URL(pageUrl); const host = bare(base.hostname);
   const homeLocale = LOCALE.exec(base.pathname)?.[0].toLowerCase() ?? '';
   const homeKey = base.pathname.replace(LOCALE, '').replace(/\/$/, '') || '/';
-  const picked = new Map<string, { url: string; main: boolean }>(); // key = path without the language segment; insertion order = page order
+  const picked = new Map<string, string>(); // key = path without the language segment; insertion order = page order
   for (const m of String(html).matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi)) {
     let u: URL; try { u = new URL(m[1], base); } catch { continue; }
     if (!/^https?:$/.test(u.protocol) || bare(u.hostname) !== host || SKIP_EXT.test(u.pathname) || !USEFUL.test(u.pathname)) continue;
     u.protocol = 'https:'; u.hash = ''; u.search = '';
-    const isMain = (LOCALE.exec(u.pathname)?.[0].toLowerCase() ?? '') === homeLocale;
     const k = u.pathname.replace(LOCALE, '').replace(/\/$/, '') || '/'; if (k === homeKey) continue;
-    const prev = picked.get(k);
-    if (!prev || (!prev.main && isMain)) picked.set(k, { url: u.toString(), main: isMain });
+    // A translated copy (/en-en/pages/empresa while the home is /) is rewritten to the home's language: sites that geolocate the
+    // visitor (our server is abroad) only link the translation, but the original page sits at the same path without the segment.
+    if ((LOCALE.exec(u.pathname)?.[0].toLowerCase() ?? '') !== homeLocale) u.pathname = homeLocale + (k === '/' ? '/' : k);
+    if (!picked.has(k)) picked.set(k, u.toString());
   }
-  const all = [...picked.values()];
-  return [...all.filter(x => x.main), ...all.filter(x => !x.main)].map(x => x.url).slice(0, max);
+  return [...picked.values()].slice(0, max);
 }
 
 export async function readCompanySite(input: string, fetcher: SiteFetcher, opts: { maxPages?: number; maxChars?: number; signal?: AbortSignal } = {}): Promise<SiteRead> {
@@ -76,6 +76,8 @@ export async function readCompanySite(input: string, fetcher: SiteFetcher, opts:
 /** Hosts never used as web sources for a company (social networks and brokers are blocked separately by blockedHost). */
 const WEB_SKIP = ['wikipedia.org', 'indeed.com', 'glassdoor.com', 'computrabajo.com', 'bumeran.com', 'zonajobs.com', 'mercadolibre.com', 'mercadolibre.com.ar', 'google.com', 'youtube.com', 'medium.com', 'reddit.com', 'pinterest.com', 'github.com', 'clutch.co'];
 const ES_TLD = /\.(ar|uy|cl|mx|co|pe|es|bo|py|ve|ec|cr|pa|gt|hn|sv|ni|cu|do)$/i;
+/** Registrable domain, heuristic: last two labels, three for country second levels (cruci.com.ar, empresa.co.uk). */
+export const rootDomain = (h: string) => { const p = bare(h).split('.'); return p.slice(/^(com|net|org|gob|gov|edu|co|ac)$/.test(p[p.length - 2] ?? '') && p.length > 2 ? -3 : -2).join('.'); };
 const normWeb = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export type WebJson = (url: string, signal?: AbortSignal) => Promise<unknown>;
@@ -102,7 +104,7 @@ export async function searchCompanyWeb(site: string, empresa: string | null | un
     const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=10&search_lang=${lang}`, opts.signal) as { web?: { results?: { url?: string }[] } } | null;
     for (const r of j?.web?.results ?? []) {
       const u = r.url ?? ''; let h: string; try { h = bare(new URL(u).hostname); } catch { continue; }
-      if (!u.startsWith('https://') || h === domain || h.endsWith('.' + domain) || urls.includes(u)) continue;
+      if (!u.startsWith('https://') || rootDomain(h) === rootDomain(domain) || urls.includes(u)) continue;
       if (blockedHost(u) || WEB_SKIP.some(x => h === x || h.endsWith('.' + x)) || SKIP_EXT.test(new URL(u).pathname)) continue;
       urls.push(u);
     }

@@ -45,6 +45,8 @@ Reglas de cada afirmación (Claim):
 - dolores, objeciones, anti_patrones y ángulo son hipótesis salvo que el dueño los haya escrito.
 - senales = lo que se puede VER DESDE AFUERA antes de cualquier contacto para encontrar empresas parecidas (notas de prensa, avisos de empleo, lanzamientos, rondas, premios, certificaciones). Nunca hechos de la conversación con el dueño (cuánto tardó en responder, la llamada, la reunión).
 - anti_patrones = tipos de empresa o de persona a NO buscar (tamaño, rubro, etapa, equipo). Los errores al escribir el mensaje van en "angulo", nunca acá.
+- empresa.busquedas = SOLO avisos de empleo o búsquedas de personal publicadas (puesto y fecha si la hay). Si no hay ninguna, dejala vacía: nunca presencia internacional, novedades ni otra cosa.
+- empresa.financiacion = SOLO rondas, inversores, créditos o subsidios nombrados. Vacía si no hay.
 - disparadores = lo que le pasó a la empresa y precedió la compra; por_que_compro = por qué eligió al dueño.
 - No incluyas emails, teléfonos, perfiles de redes ni nombres de personas. Los marcadores [NOMBRE], [EMAIL], [TELÉFONO] y [PERFIL] son datos redactados: no intentes reconstruirlos.
 Escribí en español, frases cortas.`;

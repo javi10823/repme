@@ -2,7 +2,7 @@
 // Buyer persona P2 (docs/PLAN-LEADS-BUYER-PERSONA.md §17): site reader with a fake fetcher, the extraction request (redaction,
 // nonce, catalog = what the model sees), the recorded dev answer through the REAL validator, and the save boundary. Offline, fictional.
 import assert from 'node:assert/strict';
-import { companyLinks, normalizeSiteUrl, readCompanySite, searchCompanyWeb, type SiteFetcher } from '../src/lib/persona/research';
+import { companyLinks, normalizeSiteUrl, readCompanySite, rootDomain, searchCompanyWeb, type SiteFetcher } from '../src/lib/persona/research';
 import { buildExtractRequest, ModelProfile } from '../src/lib/persona/extract';
 import { judgeClaim, cleanCatalog, sanitizeOnSave, sizeCovers, validateProfile } from '../src/lib/persona/validate-claims';
 import { emptyProfile } from '../src/lib/persona/schema';
@@ -97,9 +97,13 @@ const fake: SiteFetcher = async (url) => {
     assert.equal(p.empresa.pais?.tipo, 'dato'); // input not mutated
   });
 
-  await test('companyLinks: a translated copy counts once, main-language pages first', () => {
+  await test('companyLinks: a translated copy counts once and is read in the home page language', () => {
     const h = '<a href="/en-en/pages/empresa">Company</a><a href="/pages/empresa">Empresa</a><a href="/en-en/pages/clientes">Clients</a><a href="/pages/novedades">Novedades</a>';
-    assert.deepEqual(companyLinks(h, 'https://x.example/'), ['https://x.example/pages/empresa', 'https://x.example/pages/novedades', 'https://x.example/en-en/pages/clientes']);
+    assert.deepEqual(companyLinks(h, 'https://x.example/'), ['https://x.example/pages/empresa', 'https://x.example/pages/clientes', 'https://x.example/pages/novedades']);
+    assert.deepEqual(companyLinks('<a href="/es/empresa">E</a><a href="/en/empresa">C</a>', 'https://x.example/es/'), ['https://x.example/es/empresa']);
+  });
+  await test('rootDomain: another subdomain of the company is its own site, not the web', () => {
+    assert.equal(rootDomain('site.cruci-ficticio.com.ar'), 'cruci-ficticio.com.ar'); assert.equal(rootDomain('www.ejemplo.io'), 'ejemplo.io');
   });
   await test('searchCompanyWeb: Brave finds, our reader confirms; networks, own site and pages that do not name the company are out', async () => {
     const calls: string[] = [];
