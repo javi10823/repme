@@ -155,3 +155,10 @@ Apollo: 5 créditos (quedaban 2794; ahora ~2789). ZeroBounce: 3 validaciones.
 | Rudol (Córdoba, ~6; calidad de datos) | FR, COO y cofundador | Tibio | ninguna | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
 Borrador en Gmail (sin enviar): Flaminco, id `r2013467285527021088`, asunto "Avisos de facturas rechazadas por sucursal en Flaminco".
 Aprendizaje: la señal fechada sigue siendo el cuello de botella (5 % en esta corrida); 2 de 5 enriquecidas, catch-all; los nombres de empresa de Apollo a veces apuntan a otro dominio, así que conviene comparar el dominio de Apollo con el investigado antes de gastar.
+
+### Tanda 4: envío (2026-12-15)
+Enviado 1 correo aprobado por el dueño en el chat, desde javier@devlabs.dev, texto plano, con línea de baja (el borrador se envió sin cambios).
+| Empresa | Iniciales | Grupo | Id de hilo (Gmail) |
+|---|---|---|---|
+| Flaminco | CP | Caliente | 1a27a2ccfdcc8833 |
+Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo. Pendiente: agregar la fila a "Control de envíos" (la hoja no es accesible desde el conector).
