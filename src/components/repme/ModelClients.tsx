@@ -6,7 +6,7 @@
  * Nothing pasted is stored: only the claims, the gates and anonymous exemplars.
  */
 import { useCallback, useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
-import { ChevronDown, Copy, Plus, Trash2, Sparkles, Eye, Tag } from 'lucide-react';
+import { ChevronDown, Copy, Plus, Trash2, Sparkles, Eye } from 'lucide-react';
 import { sb } from '@/lib/supabase-browser';
 import type { Claim, Ejemplar, Persona, Profile, Puertas } from '@/lib/persona/schema';
 import { ESTADOS_EJEMPLAR, ETAPAS, ORIGENES } from '@/lib/persona/schema';
@@ -107,11 +107,17 @@ function ProfileView({ p, editable, onChange }: { p: Profile; editable?: boolean
   </div>;
 }
 
+/** Main indicator: confirmed = con cita + lo sabés vos (levels and the citation rule are unchanged; only what the screen leads with). */
+const pctConf = (dato: number, dueno: number, total: number) => total ? Math.round(((dato + dueno) / total) * 100) : 0;
+const porConfirmar = (n: number) => n === 0 ? 'nada por confirmar' : n === 1 ? '1 suposición por confirmar' : `${n} suposiciones por confirmar`;
+
 function Footprint({ h }: { h: Huella }) {
   const w = (n: number) => `${h.total ? (n / h.total) * 100 : 0}%`;
-  return <div aria-label={`Verificado ${h.pct_dato} %`}>
+  const pct = pctConf(h.dato, h.dueno, h.total);
+  return <div aria-label={`Confirmado ${pct} %`}>
     <div className="flex h-2.5 overflow-hidden rounded-full bg-neutral"><span className="bg-ok" style={{ width: w(h.dato) }} /><span className="bg-prov" style={{ width: w(h.dueno) }} /><span className="bg-ink3/40" style={{ width: w(h.inferencia) }} /></div>
-    <p className="mt-1 text-[12px] text-ink2">{h.pct_dato} % verificado · {h.dato} con cita · {h.dueno} lo sabés vos · {h.inferencia} suposiciones</p>
+    <p className="mt-1 text-[13px] font-semibold text-ink">{pct} % confirmado · {porConfirmar(h.inferencia)}</p>
+    <p className="text-[11px] text-ink2">{h.dato} con cita · {h.dueno} lo sabés vos · {h.inferencia} suposiciones</p>
   </div>;
 }
 
@@ -224,79 +230,38 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   </Card>;
 }
 
-function LabelTester() {
-  const [f, setF] = useState({ empleados: '', fundada: '', pais: '', dueno: '', it: '', rubro: '', etapa: '' });
-  const [res, setRes] = useState<string | null>(null);
-  const run = async () => {
-    const lead = { empleados: numOrNull(f.empleados), fundada: numOrNull(f.fundada), pais: f.pais.trim().toUpperCase().slice(0, 2) || null, dueno_al_frente: f.dueno === '' ? null : f.dueno === 'true', it_personas: numOrNull(f.it), rubro: f.rubro.trim() || null, etapa: f.etapa || null };
-    const r = await call<{ etiqueta: string; via: string; candidatos: { codigo: string; faltan: string[] }[] }>('POST', '/api/persona', { action: 'label', lead });
-    setRes(r.ok ? `${r.data.etiqueta} · ${r.data.via}${r.data.via === 'dudoso' ? ` (falta: ${r.data.candidatos.map(c => `${c.codigo}: ${c.faltan.join(', ') || 'encajan dos'}`).join('; ')})` : ''}` : r.message);
-  };
-  const s = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  return <Card>
-    <h3 className="flex items-center gap-2 text-[16px] font-bold"><Tag size={16} /> Probar la etiqueta de un lead</h3>
-    <div className="mt-2 grid gap-2 sm:grid-cols-3">
-      <Field label="Empleados"><input className={inp} inputMode="numeric" value={f.empleados} onChange={s('empleados')} /></Field>
-      <Field label="Año de fundación"><input className={inp} inputMode="numeric" value={f.fundada} onChange={s('fundada')} /></Field>
-      <Field label="País (AR, UY…)"><input className={inp} value={f.pais} onChange={s('pais')} /></Field>
-      <Field label="Dueño al frente"><Select value={f.dueno} onChange={s('dueno')}><option value="">No sé</option><option value="true">Sí</option><option value="false">No</option></Select></Field>
-      <Field label="Personas en IT"><input className={inp} inputMode="numeric" value={f.it} onChange={s('it')} /></Field>
-      <Field label="Rubro"><input className={inp} value={f.rubro} onChange={s('rubro')} /></Field>
-      <Field label="Etapa"><Select value={f.etapa} onChange={s('etapa')}><option value="">No sé</option>{ETAPAS.map(e => <option key={e} value={e}>{e}</option>)}</Select></Field>
-    </div>
-    <div className="mt-3 flex items-center gap-3"><Btn onClick={run}>Etiquetar</Btn>{res && <span className="text-[14px] font-semibold">{res}</span>}</div>
-  </Card>;
-}
-
-
-/** Detail subpage of one perfil: summary numbers, charts and the layers below (design: Claude Design mockup 2026-12-15). */
+/** Detail subpage of one perfil: summary numbers and the layers below (design: Claude Design mockup 2026-12-15). */
 type Ver = { version: number; change_reason: string; report: { dato?: number; dueno?: number; inferencia?: number } | null; created_at: string };
-const pctOf = (r: Ver['report']) => { const t = (r?.dato ?? 0) + (r?.dueno ?? 0) + (r?.inferencia ?? 0); return t ? Math.round(((r?.dato ?? 0) / t) * 100) : 0; };
-const GROUPS: [string, string[]][] = [['Empresa', ['empresa.rubro', 'empresa.pais', 'empresa.modelo', 'empresa.etapa', 'empresa.tamano', 'empresa.financiacion', 'empresa.eventos', 'empresa.busquedas']], ['Decisor', ['decisor.abre', 'decisor.evalua', 'decisor.firma']], ['Dolores y disparadores', ['dolores', 'disparadores']], ['Señales públicas', ['senales']], ['Objeciones y compra', ['objeciones', 'por_que_compro']], ['Mensaje', ['vocabulario', 'angulo', 'anti_patrones']]];
-
-function Donut({ h }: { h: Huella }) {
-  const R = 15.9, C = 2 * Math.PI * R; let off = 0;
-  const seg = (n: number, color: string) => { const len = h.total ? (n / h.total) * C : 0; const el = <circle key={color} cx="21" cy="21" r={R} fill="none" stroke={color} strokeWidth="5" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform="rotate(-90 21 21)" />; off += len; return el; };
-  return <svg width="150" height="150" viewBox="0 0 42 42" role="img" aria-label={`${h.dato} con cita, ${h.dueno} lo sabés vos, ${h.inferencia} suposiciones`} className="shrink-0">
-    <circle cx="21" cy="21" r={R} fill="none" stroke="var(--color-neutral)" strokeWidth="5" />
-    {seg(h.dato, 'var(--color-ok)')}{seg(h.dueno, 'var(--color-prov)')}{seg(h.inferencia, 'var(--color-ink2)')}
-    <text x="21" y="23.5" textAnchor="middle" fontSize="7" fontWeight="700" fill="var(--color-ink)">{h.total}</text>
-  </svg>;
-}
+const pctOf = (r: Ver['report']) => { const d = r?.dato ?? 0, o = r?.dueno ?? 0; return pctConf(d, o, d + o + (r?.inferencia ?? 0)); };
 
 function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed; onBack: () => void; onNew: () => void; onDel: () => void; onCopy: () => void; copied: boolean }) {
   const [vers, setVers] = useState<Ver[] | null>(null);
-  const [tab, setTab] = useState<'resumen' | 'detalle' | 'senales' | 'reglas' | 'versiones'>('resumen');
+  const [tab, setTab] = useState<'resumen' | 'perfil' | 'reglas' | 'historial'>('resumen');
   useEffect(() => { let on = true; call<{ versions: Ver[] }>('GET', `/api/persona?id=${p.id}&versions=1`).then(r => { if (on) setVers(r.ok ? r.data.versions : []); }); return () => { on = false; }; }, [p.id, p.version]);
   const h = p.huella, g = p.puertas;
   const nucleo = nucleoDelPerfil(p.perfil, g), eventos = eventosDelPerfil(p.perfil), res = resumenDelPerfil(p.perfil);
-  const count = (paths: string[]) => paths.reduce((a, path) => { const v = get(p.perfil, path) as Claim | Claim[] | null; const cs = Array.isArray(v) ? v : v ? [v] : []; for (const c of cs) a[c.tipo === 'dato' ? 0 : c.tipo === 'dueño' ? 1 : 2]++; return a; }, [0, 0, 0]);
-  const señales = ((get(p.perfil, 'senales') as Claim[]) ?? []).filter(c => c.tipo !== 'inferencia').length;
+  const listo = nucleo.filter(n => n.ok).length;
+  const pct = pctConf(h.dato, h.dueno, h.total);
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
   const chips = (xs: string[], tone: 'green' | 'red') => xs.length ? xs.map(x => <Chip key={x} tone={tone}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>;
   const gates = [g.empleados ? `${g.empleados.min} a ${g.empleados.max} empleados` : null, g.antiguedad_min != null ? `${g.antiguedad_min}+ años` : null, g.paises.length ? g.paises.join(', ') : null, g.etapas.length ? g.etapas.join(', ') : null, g.dueno_al_frente != null ? (g.dueno_al_frente ? 'dueño al frente' : 'sin dueño al frente') : null, g.it_max != null ? `IT hasta ${g.it_max}` : null].filter((x): x is string => !!x);
   const empresaNombre = p.perfil.empresa.nombre?.valor ?? null;
-  const initials = ((empresaNombre ?? p.codigo.replace(/^P-/, '')).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || 'P').toUpperCase();
   const rubro = p.perfil.empresa.rubro?.valor, pais = p.perfil.empresa.pais?.valor, tam = p.perfil.empresa.tamano?.valor;
   const sub = [rubro, pais, tam ? `${tam} personas` : null].filter(Boolean).join(' · ');
-  const TABS: [typeof tab, string][] = [['resumen', 'Resumen'], ['detalle', 'Empresa y decisor'], ['senales', 'Señales'], ['reglas', 'Reglas'], ['versiones', 'Versiones']];
+  const TABS: [typeof tab, string][] = [['resumen', 'Resumen'], ['perfil', 'Perfil'], ['reglas', 'Reglas'], ['historial', 'Historial']];
   return <div className="space-y-4">
     <button onClick={onBack} className="min-h-11 text-[14px] font-semibold text-ink2">← Clientes modelo</button>
-    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-      <div className="h-24 bg-gradient-to-r from-okbg via-provbg to-neutral" />
-      <div className="px-5 pb-0">
-        <div className="-mt-10 flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-surface bg-neutral text-[24px] font-bold text-ink2" aria-hidden>{initials}</div>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-80">
-            <div className="flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{NIVEL(p.nivel)}</Chip><Chip>{p.codigo} · v{p.version}</Chip><Chip>{p.ejemplares.length === 1 ? '1 cliente modelo' : `${p.ejemplares.length} clientes modelo`}</Chip></div>
-            <h2 className="mt-2 text-[26px] font-bold leading-tight">{empresaNombre ?? p.nombre}</h2>
-            {empresaNombre && <p className="text-[16px] font-semibold text-ink2">{p.nombre}</p>}
-            {sub && <p className="mt-1 text-[14px] text-ink2">{sub}</p>}
-          </div>
-      <div className="flex flex-wrap gap-1"><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Ficha de búsqueda'}</Btn><Btn v="primary" onClick={onNew}>Nueva versión</Btn><button onClick={onDel} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
+    <div className="rounded-2xl border border-line bg-surface px-5 pt-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-80">
+          <div className="flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{NIVEL(p.nivel)}</Chip><Chip>{p.codigo} · v{p.version}</Chip><Chip>{p.ejemplares.length === 1 ? '1 cliente modelo' : `${p.ejemplares.length} clientes modelo`}</Chip></div>
+          <h2 className="mt-2 text-[26px] font-bold leading-tight">{empresaNombre ?? p.nombre}</h2>
+          {empresaNombre && <p className="text-[16px] font-semibold text-ink2">{p.nombre}</p>}
+          {sub && <p className="mt-1 text-[14px] text-ink2">{sub}</p>}
         </div>
-        <div role="tablist" className="-mx-1 mt-3 flex flex-wrap border-t border-line">{TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-11 border-b-[3px] px-3 text-[14px] font-semibold ${tab === k ? 'border-ok text-ok' : 'border-transparent text-ink2'}`}>{label}</button>)}</div>
+        <div className="flex flex-wrap items-center gap-1"><Btn v="primary" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Copiar ficha de búsqueda'}</Btn><Btn v="ghost" onClick={onNew}>Nueva versión</Btn><button onClick={onDel} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
       </div>
+      <div role="tablist" className="-mx-1 mt-3 flex flex-wrap border-t border-line">{TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-11 border-b-[3px] px-3 text-[14px] font-semibold ${tab === k ? 'border-ok text-ok' : 'border-transparent text-ink2'}`}>{label}</button>)}</div>
     </div>
     {tab === 'resumen' && <>
     <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Acerca de</h4>
@@ -304,30 +269,19 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         <div><p className="text-[12px] font-semibold text-ink3">La empresa</p><p className="mt-1 text-[15px]">{res.empresa ?? 'Todavía no hay datos confirmados de la empresa.'}</p></div>
         <div><p className="text-[12px] font-semibold text-ink3">La persona que decide</p><p className="mt-1 text-[15px]">{res.decisor ?? 'Todavía no hay datos confirmados del decisor.'}</p></div>
       </div>
-      <p className="mt-3 text-[12px] text-ink3">Armado solo con lo confirmado (con cita o lo sabés vos). El nombre de la empresa lo escribís vos en «Nueva versión» (campo «Empresa del cliente»); RepMe no lo busca ni lo usa para encontrar leads.</p></Card>
+      <p className="mt-3 text-[12px] text-ink3">Armado solo con lo confirmado.</p></Card>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {stat('Verificado', <span className="text-ok">{h.pct_dato} %</span>, `${h.dato} de ${h.total} afirmaciones con cita`)}
-      {stat('Lo sabés vos', h.dueno, 'lo que confirmaste o escribiste')}
+      {stat('Confirmado', <span className="text-ok">{pct} %</span>, `${h.dato} con cita (${h.pct_dato} %) · ${h.dueno} lo sabés vos`)}
+      {stat('Por confirmar', h.inferencia, h.inferencia ? 'suposiciones' : 'nada pendiente')}
       {stat('Clientes modelo', p.ejemplares.length, p.nivel === 'patrón' ? 'ya es un patrón' : 'es patrón con 3 clientes parecidos')}
-      {stat('Señales fechadas', señales, señales ? 'confirmadas' : 'ninguna confirmada todavía')}
+      {stat('Listo para buscar', <>{listo} <span className="text-[16px] font-semibold text-ink2">de 7</span></>, 'datos mínimos para buscar parecidas')}
     </div>
-    <div className="grid gap-3 md:grid-cols-2">
-      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Qué tan sólido es el perfil</h4>
-        <div className="mt-3 flex flex-wrap items-center gap-6"><Donut h={h} />
-          <ul className="min-w-[180px] flex-1 space-y-2 text-[14px]">
-            {([['Con cita textual', h.dato, 'bg-ok'], ['Lo sabés vos', h.dueno, 'bg-prov'], ['Suposición, sin confirmar', h.inferencia, 'bg-ink2']] as const).map(([l, n, c]) => <li key={l} className="flex items-center gap-2"><span className={`h-3 w-3 shrink-0 rounded-sm ${c}`} /><span className="flex-1">{l}</span><b>{n}</b></li>)}
-          </ul></div></Card>
-      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Afirmaciones por sección</h4>
-        <ul className="mt-3 space-y-2.5">{GROUPS.map(([label, paths]) => { const [d, o, i] = count(paths), t = d + o + i; return <li key={label}>
-          <div className="flex justify-between text-[13px]"><span>{label}</span><span className="text-ink2">{t ? `${d} con cita · ${o} lo sabés vos · ${i} suposiciones` : 'sin datos'}</span></div>
-          <div className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-neutral">{t ? <><span className="bg-ok" style={{ width: `${(d / t) * 100}%` }} /><span className="bg-prov" style={{ width: `${(o / t) * 100}%` }} /><span className="bg-ink2/50" style={{ width: `${(i / t) * 100}%` }} /></> : null}</div></li>; })}</ul></Card>
-    </div>
+    <Card><div className="flex items-baseline justify-between"><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Listo para buscar</h4><span className="text-[13px] font-semibold text-ink2">{listo} de 7</span></div>
+      <p className="mt-1 text-[12px] text-ink2">Lo mínimo para buscar empresas parecidas. Lo que falta se completa con las reglas o la ficha.</p>
+      <ul className="mt-3 divide-y divide-line">{nucleo.map(n => <li key={n.key} className="flex items-center gap-2 py-1.5 text-[14px]"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${n.ok ? 'bg-ok' : 'bg-neutral'}`} /><span className="flex-1">{NUCLEO_LABEL[n.key]}</span><span className={`max-w-[55%] truncate text-[13px] ${n.ok ? 'text-ink' : 'text-ink3'}`}>{n.ok ? n.detalle : 'falta'}</span></li>)}</ul></Card>
     </>}
-    {tab === 'detalle' && <Card><ProfileView p={p.perfil} /></Card>}
-    {tab === 'senales' && <div className="grid gap-3 md:grid-cols-2">
-      <Card><div className="flex items-baseline justify-between"><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Núcleo de datos</h4><span className="text-[13px] font-semibold text-ink2">{nucleo.filter(n => n.ok).length} de 7</span></div>
-        <p className="mt-1 text-[12px] text-ink2">Lo mínimo para buscar empresas parecidas. Lo que falta se completa con las reglas o la ficha.</p>
-        <ul className="mt-3 divide-y divide-line">{nucleo.map(n => <li key={n.key} className="flex items-center gap-2 py-1.5 text-[14px]"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${n.ok ? 'bg-ok' : 'bg-neutral'}`} /><span className="flex-1">{NUCLEO_LABEL[n.key]}</span><span className={`max-w-[55%] truncate text-[13px] ${n.ok ? 'text-ink' : 'text-ink3'}`}>{n.ok ? n.detalle : 'falta'}</span></li>)}</ul></Card>
+    {tab === 'perfil' && <div className="space-y-3">
+      <Card><ProfileView p={p.perfil} /></Card>
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Eventos fechados</h4>
         <p className="mt-1 text-[12px] text-ink2">Avisos de empleo (vigentes 90 días), eventos y señales (12 meses). Sin fecha, no cuenta como reciente.</p>
         {eventos.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Ninguno todavía. Se completan al leer el sitio y al agregar «Eventos fechados» o «Señales públicas» en la ficha.</p> : <ul className="mt-3 divide-y divide-line">{eventos.slice(0, 8).map((e, i) => <li key={i} className="flex items-start gap-2 py-1.5 text-[13px]"><Chip tone={e.vigente ? 'green' : undefined}>{e.fecha ? e.fecha.slice(0, e.precision === 'año' ? 4 : 7) : 'sin fecha'}</Chip><span className="min-w-0 flex-1">{e.texto}</span><span className="shrink-0 text-ink3">{e.tipo === 'empleo' ? 'empleo' : e.tipo === 'senal' ? 'señal' : 'evento'}</span></li>)}</ul>}</Card>
@@ -337,12 +291,12 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros incluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_incluidos, 'green')}</div>
         <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros excluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_excluidos, 'red')}</div>
         <p className="mt-3 text-[12px] font-semibold text-ink3">Otras reglas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>
-    <Card><div className="flex items-center justify-between"><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Copiar'}</Btn></div><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
+      <Card><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><p className="mt-0.5 text-[12px] text-ink2">RepMe todavía no busca con esta ficha: copiala y usala en tu buscador.</p><pre className="mt-2 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
     </div>}
-    {tab === 'versiones' && <div className="grid gap-3 md:grid-cols-2">
+    {tab === 'historial' && <div className="grid gap-3 md:grid-cols-2">
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Evolución por versión</h4>
         {vers === null ? <Spinner /> : vers.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Sin historial.</p> : <ul className="mt-3 space-y-3">{[...vers].reverse().map(v => { const pc = pctOf(v.report); return <li key={v.version}>
-          <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><b>v{v.version}</b> · {v.change_reason}</span><span className="shrink-0 text-ink2">{pc} % verificado</span></div>
+          <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><b>v{v.version}</b> · {v.change_reason}</span><span className="shrink-0 text-ink2">{pc} % confirmado</span></div>
           <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-neutral"><span className="block h-full rounded-full bg-ok" style={{ width: `${pc}%` }} /></div></li>; })}</ul>}</Card>
     </div>}
   </div>;
@@ -367,14 +321,15 @@ export function ModelClients() {
     {err && <p role="alert" className="rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
     {editing && <NewFromClient base={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     {list === null ? <Card><Spinner /></Card> : list.length === 0 && !editing ? <Card><p className="text-[14px] text-ink2">Todavía no hay perfiles. Empezá con uno que haya comprado o esté en negociación.</p></Card> : null}
-    {detail && list?.find(x => x.id === detail) ? (() => { const p = list.find(x => x.id === detail)!; return <PersonaDetail p={p} onBack={() => setDetail(null)} onNew={() => { setEditing(p); }} onDel={() => del(p)} onCopy={() => copy(p)} copied={copied === p.id} />; })() : list?.map(p => <Card key={p.id}>
+    {detail && list?.find(x => x.id === detail) ? (() => { const p = list.find(x => x.id === detail)!; return <PersonaDetail p={p} onBack={() => setDetail(null)} onNew={() => { setEditing(p); }} onDel={() => del(p)} onCopy={() => copy(p)} copied={copied === p.id} />; })() : list?.map(p => { const frase = resumenDelPerfil(p.perfil).empresa; const listo = nucleoDelPerfil(p.perfil, p.puertas).filter(n => n.ok).length; return <Card key={p.id}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0"><h3 className="text-[17px] font-bold">{p.codigo} · {p.nombre}</h3>
+        <div className="min-w-0 flex-1 basis-72"><h3 className="flex flex-wrap items-center gap-2 text-[17px] font-bold">{p.nombre}<Chip>{p.codigo}</Chip></h3>
+          {frase && <p className="mt-1 truncate text-[14px] text-ink2">{frase}</p>}
           <div className="mt-1 flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{NIVEL(p.nivel)}</Chip><Chip>v{p.version}</Chip><Chip>{p.ejemplares.length === 1 ? '1 cliente modelo' : `${p.ejemplares.length} clientes modelo`}</Chip></div></div>
-        <div className="flex gap-1"><Btn v="ghost" onClick={() => setDetail(p.id)}>Ver ficha</Btn><Btn v="ghost" onClick={() => setEditing(p)}>Nueva versión</Btn><button onClick={() => del(p)} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
+        <div className="flex gap-1"><Btn v="ghost" onClick={() => setDetail(p.id)}>Abrir</Btn><Btn v="ghost" onClick={() => setEditing(p)}>Nueva versión</Btn><button onClick={() => del(p)} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
       </div>
       <div className="mt-3 max-w-md"><Footprint h={p.huella} /></div>
-    </Card>)}
-    {list && list.length > 0 && <LabelTester />}
+      <p className="mt-2 text-[13px] text-ink2">Listo para buscar {listo} de 7</p>
+    </Card>; })}
   </div>;
 }
