@@ -16,7 +16,7 @@ import { altLinkForRow, assertNoBookingLink, isRemoteRow, schedulingForRow } fro
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
 import { defaultCountryOf, displayWa, waCandidatesFrom, waContextOf, waTemplate, type WaCandidate } from './wa-reply';
-import { cleanReplyDrafts } from './booking-policy.server';
+import { cleanReplyDrafts, retargetOpps } from './booking-policy.server';
 import { safePhotoUrl } from './page-extract';
 import { CLASSES, POSTPONE_DAYS, conversationOf, extractMessage, followUpTemplate, type FollowUpKind, cutQuote, gmailThreadUrl, quickClass, type ConversationItem, SNIPPET_MAX, STATE_ORDER, assembleReply, hasWaCoordLine, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
 
@@ -128,7 +128,7 @@ export async function reviewFollowups(db: SupabaseClient, userId: string): Promi
   }));
   if (fatal) throw fatal;
   // "Link solo online": old unsent reply drafts to in-person people lose the booking lines RepMe added (idempotent, no AI).
-  try { await cleanReplyDrafts(db, userId, profile0); } catch { /* optional */ }
+  try { await retargetOpps(db, userId, profile0); await cleanReplyDrafts(db, userId, profile0); } catch { /* optional */ }
   return res;
 }
 

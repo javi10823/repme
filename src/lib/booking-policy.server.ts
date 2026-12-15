@@ -53,13 +53,14 @@ export async function retargetOpps(db: ReturnType<typeof admin>, userId: string,
   const fix = fixerFor(base); if (!fix) return res;
   const classify = { ...base, scheduling_online_only: false }; // ¿era café antes de la opción?
   const { data: opps } = await db.from('repme_opportunities').select('*').eq('user_id', userId).is('sent_at', null).in('status', ['candidate', 'approved']).not('body', 'is', null).limit(500);
-  for (const o of (opps ?? []) as Row[]) {
-    if (isRemoteRow(classify, o)) continue;
-    const r = fix(o.recommended_channel === 'email' ? (o.subject ?? null) : null, String(o.body));
-    if (!r.changed) continue;
-    const wasApproved = o.approved_version != null;
-    const { data: upd } = await db.from('repme_opportunities').update({ body: r.body, ...(o.recommended_channel === 'email' ? { subject: r.subject } : {}), draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' }).eq('id', o.id).eq('user_id', userId).eq('draft_version', o.draft_version).select('id');
-    if (upd?.length) { res.cleaned++; if (wasApproved) res.back_to_review++; } else res.skipped++;
+  const todo = ((opps ?? []) as Row[]).filter(o => !isRemoteRow(classify, o)).map(o => ({ o, r: fix(o.recommended_channel === 'email' ? (o.subject ?? null) : null, String(o.body)) })).filter(x => x.r.changed);
+  // 8 at a time: the switch answers fast even with many drafts.
+  for (let i = 0; i < todo.length; i += 8) {
+    await Promise.all(todo.slice(i, i + 8).map(async ({ o, r }) => {
+      const wasApproved = o.approved_version != null;
+      const { data: upd } = await db.from('repme_opportunities').update({ body: r.body, ...(o.recommended_channel === 'email' ? { subject: r.subject } : {}), draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' }).eq('id', o.id).eq('user_id', userId).eq('draft_version', o.draft_version).select('id');
+      if (upd?.length) { res.cleaned++; if (wasApproved) res.back_to_review++; } else res.skipped++;
+    }));
   }
 
   return res;
