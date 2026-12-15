@@ -14,6 +14,7 @@ export type SearchSpec = {
   exclusiones: string[];
   consultas_senales: { consulta: string; ventana_dias: number }[];
   angulo: string[];
+  vocabulario: string[];
   omitidas_por_inferencia: number;
 };
 
@@ -28,19 +29,25 @@ export function personaToSearchSpec(p: Pick<Persona, 'codigo' | 'nombre' | 'puer
   const cargos = take([f.decisor.abre, f.decisor.evalua]);
   const vocab = take(f.vocabulario);
   const anti = take(f.anti_patrones);
-  const triggers = take([...f.disparadores, ...f.senales, ...f.empresa.eventos, ...f.empresa.busquedas]);
+  // Only what can be SEEN from outside in OTHER companies: public signals and job posts. The model client's own dated events
+  // (an award, an opening) and its purchase triggers describe that one company; they stay in the profile as reference.
+  const triggers = take([...f.senales, ...f.empresa.busquedas]);
   const angulo = take(f.angulo);
-  take([...f.dolores, ...f.objeciones, ...f.por_que_compro, f.empresa.pais, f.empresa.modelo, f.empresa.etapa, f.empresa.tamano, f.decisor.firma, ...f.empresa.financiacion]);
-  const ctx = rubro[0] ? `${rubro[0]} ` : '';
+  take([...f.disparadores, ...f.empresa.eventos, ...f.dolores, ...f.objeciones, ...f.por_que_compro, f.empresa.pais, f.empresa.modelo, f.empresa.etapa, f.empresa.tamano, f.decisor.firma, ...f.empresa.financiacion]);
+  // Keywords find look-alike companies: the industries the owner set in the gates; the client's own industry only when there are none.
+  // The vocabulary is how the buyer talks (for the message), never a search term.
+  const palabras = uniq(g.rubros_incluidos.length ? g.rubros_incluidos : rubro).slice(0, 15);
+  const ctx = palabras[0] && palabras[0].length <= 30 ? `${palabras[0]} ` : '';
   return {
     codigo: p.codigo, nombre: p.nombre,
     filtros: {
       paises: g.paises, empleados: g.empleados, antiguedad_min: g.antiguedad_min, etapas: g.etapas,
-      dueno_al_frente: g.dueno_al_frente, it_max: g.it_max, cargos: uniq(cargos), palabras_clave: uniq([...rubro, ...g.rubros_incluidos, ...vocab]).slice(0, 15),
+      dueno_al_frente: g.dueno_al_frente, it_max: g.it_max, cargos: uniq(cargos), palabras_clave: palabras,
     },
     exclusiones: uniq([...g.rubros_excluidos, ...anti]),
     consultas_senales: uniq(triggers).slice(0, 8).map(t => ({ consulta: `${ctx}${t}`.trim(), ventana_dias: ventanaDias })),
     angulo: uniq(angulo),
+    vocabulario: uniq(vocab),
     omitidas_por_inferencia: skipped,
   };
 }
@@ -58,8 +65,10 @@ export function searchSpecText(s: SearchSpec): string {
   if (fl.cargos.length) L.push(`- Cargos: ${fl.cargos.join('; ')}`);
   if (fl.palabras_clave.length) L.push(`- Palabras clave: ${fl.palabras_clave.join(', ')}`);
   if (s.exclusiones.length) L.push('', 'Excluir', ...s.exclusiones.map(x => `- ${x}`));
-  if (s.consultas_senales.length) L.push('', 'Señales a buscar', ...s.consultas_senales.map(q => `- ${q.consulta} (últimos ${q.ventana_dias} días)`));
+  L.push('', 'Señales a buscar', ...(s.consultas_senales.length ? s.consultas_senales.map(q => `- ${q.consulta} (últimos ${q.ventana_dias} días)`) : ['- Ninguna confirmada: confirmá o agregá «Señales públicas» en la ficha (lo que se ve desde afuera: avisos, prensa, lanzamientos).']));
   if (s.angulo.length) L.push('', 'Ángulo del mensaje', ...s.angulo.map(x => `- ${x}`));
-  if (s.omitidas_por_inferencia) L.push('', `${s.omitidas_por_inferencia} afirmaciones sin confirmar no se usaron (son inferencias).`);
+  if (s.vocabulario.length) L.push('', 'Vocabulario (para el mensaje)', `- ${s.vocabulario.join(', ')}`);
+  const n = s.omitidas_por_inferencia;
+  if (n) L.push('', n === 1 ? '1 afirmación sin confirmar no se usó (es una inferencia).' : `${n} afirmaciones sin confirmar no se usaron (son inferencias).`);
   return L.join('\n');
 }

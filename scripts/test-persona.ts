@@ -190,16 +190,21 @@ test('search spec uses only dato/dueño, counts skipped inferences, is pure', ()
   perfil.decisor.abre = C('Gerente general', 'dueño', ['p1']);
   perfil.decisor.evalua = C('Responsable de sistemas', 'inferencia', []);
   perfil.disparadores = [C('planta nueva', 'dueño', ['d1']), C('cambio de ERP', 'inferencia', [])];
+  perfil.senales = [C('aviso de empleo para analista de sistemas', 'dueño', ['d1'])];
+  perfil.empresa.eventos = [C('premio a la innovación 2025', 'dato', ['s1'], 'y'.repeat(30))];
+  perfil.vocabulario = [C('planta', 'dueño', ['p1'])];
   perfil.anti_patrones = [C('empresas de software', 'dueño', ['d1'])];
   const p = { ...PYME, perfil };
   const s = personaToSearchSpec(p);
   assert.deepEqual(s.filtros.cargos, ['Gerente general']);
-  assert.deepEqual(s.consultas_senales, [{ consulta: 'metalúrgica planta nueva', ventana_dias: 180 }]);
+  assert.deepEqual(s.consultas_senales, [{ consulta: 'metalúrgica aviso de empleo para analista de sistemas', ventana_dias: 180 }]); // not the client's own events or triggers
+  assert.deepEqual(s.filtros.palabras_clave, PYME.puertas.rubros_incluidos.length ? PYME.puertas.rubros_incluidos : ['metalúrgica']);
+  assert.ok(!s.filtros.palabras_clave.includes('planta') && s.vocabulario.includes('planta'));
   assert.deepEqual(s.exclusiones, ['software', 'consultora de IT', 'empresas de software']);
   assert.equal(s.omitidas_por_inferencia, 2);
   assert.deepEqual(personaToSearchSpec(p), s);
   const txt = searchSpecText(s);
-  assert.ok(txt.includes('Empleados: 50–1000') && txt.includes('Países: AR, UY') && txt.includes('2 afirmaciones sin confirmar'));
+  assert.ok(txt.includes('Empleados: 50–1000') && txt.includes('Países: AR, UY') && txt.includes('2 afirmaciones sin confirmar') && txt.includes('Vocabulario (para el mensaje)'));
 });
 test('persona code format is enforced', () => {
   assert.throws(() => PersonaSchema.parse({ ...PYME, codigo: 'pyme' }));
