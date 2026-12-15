@@ -1,5 +1,6 @@
 import type { followups as es } from '../es/followups';
 export const followups: Record<keyof typeof es, string> = {
+  "persona.nav": "Model clients",
   "fu.nav": "Follow-ups",
   "fu.title": "Follow-ups",
   "fu.intro": "We only read the threads RepMe sent. Nothing goes out unless you tap \"Approve and send\".",

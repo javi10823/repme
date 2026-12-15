@@ -1,6 +1,7 @@
 // Spanish is the source of truth: English must define exactly the same keys (checked by tsc).
 // Seguimientos: personas a las que RepMe ya envió un email y falta responder, hacer seguimiento o cerrar.
 export const followups = {
+  "persona.nav": "Clientes modelo",
   "fu.nav": "Seguimientos",
   "fu.title": "Seguimientos",
   "fu.intro": "Solo leemos los hilos que RepMe envió. Nada se manda sin que toques «Aprobar y enviar».",

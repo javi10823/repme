@@ -2,7 +2,7 @@
 import { ModeBadge } from './ModeBadge';
 import { Logo } from './Logo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { House, LogOut, MailCheck, Settings as SettingsIcon, ShieldCheck, Target, UserRound, Users } from 'lucide-react';
+import { House, LogOut, MailCheck, Settings as SettingsIcon, ShieldCheck, Target, UserRound, UserSearch, Users } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { useI18n, useT } from '@/i18n';
 import { errText } from '@/i18n/errors';
@@ -19,6 +19,7 @@ import { Settings } from './Settings';
 import { Contacts } from './Contacts';
 import { Followups } from './Followups';
 import { Admin } from './Admin';
+import { ModelClients } from './ModelClients';
 import { Login } from './Login';
 import { Signup } from './Signup';
 import { ForgotPassword } from './ForgotPassword';
@@ -33,7 +34,7 @@ import { Home as HomeScreen } from './Home';
 import { isFollowDue, isTodo } from './Queue';
 import { uuid } from './util';
 
-type Screen = 'home' | 'opps' | 'contacts' | 'followups' | 'mission' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
+type Screen = 'home' | 'opps' | 'contacts' | 'followups' | 'mission' | 'personas' | 'settings' | 'admin' | 'login' | 'signup' | 'forgot';
 
 export default function App() {
   const t = useT(); const uiLocale = useI18n().locale;
@@ -122,7 +123,7 @@ export default function App() {
   }, [running, live, refreshMe, t]);
 
   // The Admin entry only exists for the owner: leave the screen if the signed-in user is not one.
-  useEffect(() => { if (screen === 'admin' && me && !me.is_owner) setScreen('home'); }, [screen, me]);
+  useEffect(() => { if ((screen === 'admin' || screen === 'personas') && me && !me.is_owner) setScreen('home'); }, [screen, me]);
 
   const find = async (provided?: string[]) => {
     setRunning(true); setRunError(null);
@@ -137,7 +138,7 @@ export default function App() {
   const changed = (o: OpportunityView) => setDash(d => d && { ...d, opportunities: d.opportunities.map(x => x.id === o.id ? o : x), metrics: { ...d.metrics, approved: d.opportunities.map(x => x.id === o.id ? o : x).filter(x => x.approved_version !== null).length } });
   const signOut = async () => { await sb().auth.signOut(); setScreen('home'); };
 
-  const nav = [['home', t('home.nav'), House], ['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ...(live && me?.is_owner ? [['followups', t('fu.nav'), MailCheck]] as const : []), ['mission', t('shell.nav.mission'), UserRound], ['settings', t('shell.nav.settings'), SettingsIcon],
+  const nav = [['home', t('home.nav'), House], ['opps', t('shell.nav.opps'), Target], ['contacts', t('contacts.nav'), Users], ...(live && me?.is_owner ? [['followups', t('fu.nav'), MailCheck]] as const : []), ['mission', t('shell.nav.mission'), UserRound], ...(live && me?.is_owner ? [['personas', t('persona.nav'), UserSearch]] as const : []), ['settings', t('shell.nav.settings'), SettingsIcon],
     // Owner only: the API refuses everyone else (FORBIDDEN); hiding the entry is just UI.
     ...(live && me?.is_owner ? [['admin', t('admin.nav'), ShieldCheck]] as const : [])] as const;
   const prof = profile; // never show the fictional demo profile while a real profile is loading
@@ -150,6 +151,7 @@ export default function App() {
     : screen === 'contacts' ? <Contacts api={api} live={live} onDueChange={setDueCount} />
     : screen === 'mission' ? <Mission key={profile.user_id} profile={profile} api={api} live={live} onProfile={setProfile} />
     : screen === 'admin' && live && me?.is_owner ? <Admin api={api} />
+    : screen === 'personas' && live && me?.is_owner ? <ModelClients />
     : screen === 'settings' ? <Settings google={google} api={api} live={live} notice={gNotice} onGoogle={setGoogle} me={me} />
     : <Opportunities dash={dash} profile={profile} api={api} scenario={live ? 'live' : 'demo'} live={live} google={google} running={running} runStage={dash?.run?.status === 'running' ? dash.run.stage : null} runError={runError}
         onFind={find} onSignIn={() => setScreen('login')} onChanged={changed} me={me} onMeChange={refreshMe} onOpenContacts={() => setScreen('contacts')} onOpenMission={() => setScreen('mission')} onOpenHome={() => setScreen('home')} />;
@@ -202,13 +204,14 @@ export default function App() {
           <div className="flex min-w-0 items-center gap-2 font-bold"><Logo size={28} tile="mint" /> <span className="truncate">RepMe</span></div>
           <ModeBadge className="ml-2 shrink-0" />
           <LangSwitch className="ml-auto shrink-0" />
+          {live && me?.is_owner && <button onClick={() => setScreen('personas')} aria-label={t('persona.nav')} aria-current={screen === 'personas'} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${screen === 'personas' ? 'bg-white/15' : ''}`}><UserSearch size={20} aria-hidden /></button>}
           {live && me?.is_owner && <button onClick={() => setScreen('admin')} aria-label={t('admin.nav')} aria-current={screen === 'admin'} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${screen === 'admin' ? 'bg-white/15' : ''}`}><ShieldCheck size={20} aria-hidden /></button>}
           <ThemeSwitch variant="icon" />
           {live ? <button onClick={signOut} aria-label={t('shell.signOut')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-mint"><LogOut size={20} aria-hidden /></button> : <button onClick={() => setScreen('login')} className="min-h-9 shrink-0 text-[13px] font-semibold text-mint">{t('shell.signIn')}</button>}
         </div>
         <main className="mx-auto w-full max-w-[1180px] p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:pb-10">{content}</main>
         <nav className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label={t('shell.mainNav')}>
-          {nav.filter(([k]) => k !== 'admin').map(([k, l, I]) => <button key={k} onClick={() => { setScreen(k); window.scrollTo({ top: 0 }); }} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[10.5px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={22} />{k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{oppCount}</span>}{k === 'followups' && fuCount > 0 && <span aria-label={`${fuCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{fuCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span><span className="block max-w-full truncate">{l}</span></button>)}
+          {nav.filter(([k]) => k !== 'admin' && k !== 'personas').map(([k, l, I]) => <button key={k} onClick={() => { setScreen(k); window.scrollTo({ top: 0 }); }} aria-current={screen === k} className={`flex min-h-14 min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[10.5px] leading-tight font-semibold ${screen === k ? 'text-primary' : 'text-ink2'}`}><span className="relative"><I size={22} />{k === 'opps' && oppCount > 0 && <span aria-label={`${oppCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{oppCount}</span>}{k === 'followups' && fuCount > 0 && <span aria-label={`${fuCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-4 text-onprimary">{fuCount}</span>}{k === 'contacts' && dueCount > 0 && <span aria-label={`${dueCount}`} className="absolute -right-3 -top-1.5 min-w-4 rounded-full bg-warn px-1 text-center text-[10px] font-bold leading-4 text-surface">{dueCount}</span>}</span><span className="block max-w-full truncate">{l}</span></button>)}
         </nav>
       </div>
     </div>

@@ -122,6 +122,10 @@ Tests are offline and use synthetic data only: no network, no Supabase, no OpenA
 
 Next.js (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres + RLS, Storage) · OpenAI Responses API · Zod. No ORM, queues, LangGraph, RAG or embeddings.
 
+## Model clients (Clientes modelo, owner only, beta)
+
+Buyer personas built from clients who already bought (`docs/PLAN-LEADS-BUYER-PERSONA.md`). The owner gives the client company's site (read by RepMe's own reader, never social networks or data brokers) and pastes notes; everything is redacted (emails, phones, profile links, listed names) before one OpenAI call (`persona:extract`, ~0.05 USD, no web search). Code, not the model, decides each claim's level: **Dato** only with a verbatim quote of 25+ characters from a page RepMe read, **Dueño** for what the owner provides, **Inferencia** for the rest (numbers or names without a source are dropped). Nothing pasted is stored, only the claims, gates and anonymous exemplars (migration 031, versions are immutable). Leads are labeled by deterministic gates; a missing fact or two matching personas gives "dudoso" for the owner to decide. Not yet run against the live model; needs migration 031.
+
 ## Follow-ups (Seguimientos, owner only)
 
 A screen that lists the people RepMe already emailed where something is missing: **needs a reply** (they answered, you did not), **follow up** (no answer from day 7), **close or retry** (day 14), **bounced** (delivery failure: marked automatically with the same mechanism as the "It bounced" button), and the ones still **waiting**. Opening the screen, the "Check replies" button and the daily cron (`/api/cron/maintenance`, best effort) run the review.
