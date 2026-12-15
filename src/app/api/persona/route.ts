@@ -35,7 +35,7 @@ const Owner = z.object({
 const Body = z.discriminatedUnion('action', [
   Owner.extend({ action: z.literal('preview') }),
   Owner.extend({ action: z.literal('analyze'), consentimiento: z.literal(true) }),
-  z.object({ action: z.literal('save'), persona: z.unknown(), change_reason: z.string().trim().min(1).max(400), report: z.unknown().optional() }),
+  z.object({ action: z.literal('save'), persona: z.unknown(), change_reason: z.string().trim().min(1).max(400), report: z.unknown().optional(), version_esperada: z.number().int().min(0).optional() }),
   z.object({ action: z.literal('label'), lead: z.object({
     empleados: z.number().int().nullish(), fundada: z.number().int().nullish(), pais: z.string().max(2).nullish(), etapa: z.enum(ETAPAS).nullish(),
     dueno_al_frente: z.boolean().nullish(), it_personas: z.number().int().nullish(), rubro: z.string().max(200).nullish(),
@@ -63,7 +63,7 @@ export const POST = handle(async (req: Request) => {
   }
   if (b.action === 'analyze') return NextResponse.json(await analyzePersona(user.id, b));
   if (b.action === 'save') {
-    try { return NextResponse.json(await savePersona(user.id, b.persona, b.change_reason, (b.report as never) ?? null)); }
+    try { return NextResponse.json(await savePersona(user.id, b.persona, b.change_reason, (b.report as never) ?? null, b.version_esperada)); }
     catch (e) { if (e instanceof z.ZodError) throw new ApiError(422, 'INVALID_INPUT', 'El perfil tiene datos inválidos'); throw e; }
   }
   const ps = await listPersonas(user.id);
