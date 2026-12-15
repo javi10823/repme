@@ -50,8 +50,12 @@ export const DATO_OK = new Set<FieldPath>(['empresa.rubro', 'empresa.pais', 'emp
 /** Always editable hypotheses unless the owner wrote them: never `dato`. */
 export const HYPOTHESIS_ONLY = new Set<FieldPath>(['dolores', 'objeciones', 'anti_patrones', 'angulo']);
 
-/** An exemplar (model client), stored WITHOUT name or company (§2, §12.5). */
+/**
+ * An exemplar (model client). Its only free text about the company is `nombre`: how the owner calls it, written by the owner, for
+ * display only. It is never searched, never sent to the model and never part of the search spec (to-search.ts reads no exemplar).
+ */
 export const EjemplarSchema = z.object({
+  nombre: z.string().trim().max(120).nullable().default(null),
   rubro: z.string().max(120).nullable().default(null),
   etapa: z.enum(ETAPAS).nullable().default(null),
   tamano: z.tuple([z.number().int().min(1), z.number().int().min(1)]).nullable().default(null),

@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { cambiosEntre, clientesElegibles, explicarNivel, hayCambios, moverNombreEmpresa, nombreDeCliente, perfilDeVersion, resumenEdicion, textoCambios } from '../src/lib/persona/clientes';
+import { EjemplarSchema, PersonaSchema, ProfileSchema, PuertasSchema, type Ejemplar } from '../src/lib/persona/schema';
+import { personaToSearchSpec, searchSpecText } from '../src/lib/persona/to-search';
+import { personaLevel } from '../src/lib/persona/validate-claims';
+
+let passed = 0; const failed: string[] = [];
+const test = (n: string, f: () => void) => { try { f(); passed++; } catch (e) { failed.push(`${n}: ${(e as Error).message}`); } };
+const c = (valor: string, tipo: 'dato' | 'dueño' | 'inferencia' = 'dueño') => ({ valor, tipo, fuente_ids: tipo === 'dato' ? ['s1'] : ['dueño'], cita: null, confianza: 'alta' as const });
+const ej = (o: Partial<Ejemplar> = {}): Ejemplar => EjemplarSchema.parse({ origen: 'frío', estado: 'en negociación', ...o });
+const persona = (perfil: object, ejemplares: Ejemplar[], puertas: object = {}) => PersonaSchema.parse({ codigo: 'P-XX', nombre: 'Pyme consolidada', puertas, perfil, ejemplares });
+
+test('schema: nombre optional, trimmed, null by default; old data without it still parses', () => {
+  assert.equal(ej().nombre, null);
+  assert.equal(ej({ nombre: '  ACME S.A.  ' }).nombre, 'ACME S.A.');
+  assert.throws(() => ej({ nombre: 'x'.repeat(121) }));
+  assert.equal(EjemplarSchema.parse({ origen: 'aviso', estado: 'perdido', rubro: 'Fabricación' }).nombre, null);
+});
+
+test('moverNombreEmpresa: the old name goes to the first client without one and the profile field is cleared', () => {
+  const p = persona({ empresa: { nombre: c('Crucijuegos S.A.') }, decisor: {} }, [ej(), ej({ rubro: 'Juguetes' })]);
+  const m = moverNombreEmpresa(p);
+  assert.equal(m.ejemplares[0].nombre, 'Crucijuegos S.A.'); assert.equal(m.ejemplares[1].nombre, null);
+  assert.equal(m.perfil.empresa.nombre, null);
+  assert.equal(p.perfil.empresa.nombre?.valor, 'Crucijuegos S.A.', 'the input is not mutated (earlier versions stay as they were)');
+  assert.equal(moverNombreEmpresa(m), m, 'idempotent');
+});
+test('moverNombreEmpresa: never overwrites a name the owner already gave; without clients it stays; without name nothing changes', () => {
+  const con = persona({ empresa: { nombre: c('Vieja') }, decisor: {} }, [ej({ nombre: 'Nueva' }), ej()]);
+  const m = moverNombreEmpresa(con);
+  assert.equal(m.ejemplares[0].nombre, 'Nueva'); assert.equal(m.ejemplares[1].nombre, 'Vieja'); assert.equal(m.perfil.empresa.nombre, null);
+  const todos = persona({ empresa: { nombre: c('Vieja') }, decisor: {} }, [ej({ nombre: 'A' })]);
+  assert.equal(moverNombreEmpresa(todos), todos);
+  const sin = persona({ empresa: { nombre: c('Vieja') }, decisor: {} }, []);
+  assert.equal(moverNombreEmpresa(sin).perfil.empresa.nombre?.valor, 'Vieja');
+  const nada = persona({ empresa: {}, decisor: {} }, [ej()]);
+  assert.equal(moverNombreEmpresa(nada), nada);
+});
+test('nombreDeCliente: own name, else the old profile name for the first, else «Cliente N»', () => {
+  const p = persona({ empresa: { nombre: c('Vieja') }, decisor: {} }, [ej(), ej(), ej({ nombre: 'Propia' })]);
+  assert.deepEqual([0, 1, 2].map(i => nombreDeCliente(p, i)), ['Vieja', 'Cliente 2', 'Propia']);
+  assert.equal(nombreDeCliente(persona({ empresa: {}, decisor: {} }, [ej()]), 0), 'Cliente 1');
+});
+
+test('search spec never carries a client name (nor the old profile name)', () => {
+  const perfil = { empresa: { rubro: c('Fabricación de juguetes'), nombre: c('ACME S.A.') }, decisor: { abre: c('Gerente general') }, vocabulario: [c('licitación')] };
+  const p = persona(perfil, [ej({ nombre: 'ACME S.A.', rubro: 'Fabricación de juguetes' })], { paises: ['AR'], rubros_incluidos: ['Juguetes'] });
+  const spec = personaToSearchSpec(p);
+  assert.ok(!/ACME/i.test(JSON.stringify(spec)), 'spec');
+  assert.ok(!/ACME/i.test(searchSpecText(spec)), 'text');
+});
+
+test('level explanation: hypothesis shows eligible clients (cold/ad, not lost); pattern shows the rule', () => {
+  const es = [ej({ origen: 'frío' }), ej({ origen: 'aviso' }), ej({ origen: 'referido' }), ej({ origen: 'red' }), ej({ origen: 'frío', estado: 'perdido' })];
+  assert.equal(clientesElegibles(es), 2);
+  assert.equal(explicarNivel('hipótesis', es), 'Hipótesis: hacen falta 3 clientes parecidos que hayan llegado sin relación previa (frío o aviso) y no perdidos. Hoy: 2.');
+  assert.ok(explicarNivel('hipótesis', []).endsWith('Hoy: 0.'));
+  assert.equal(explicarNivel('patrón', es), 'Patrón: 3 o más clientes parecidos.');
+  const tres = [0, 1, 2].map(() => ej({ rubro: 'Juguetes', rol: 'Gerente', etapa: 'consolidada', tamano: [10, 50] }));
+  assert.equal(personaLevel(tres), 'patrón'); assert.equal(clientesElegibles(tres), 3);
+});
+
+const P1 = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'inferencia'), c('Planillas', 'inferencia')] }), ejemplares: [ej()] };
+test('diff: first version, nothing changed, additions, removals, confirmations and clients (zeros omitted)', () => {
+  assert.equal(textoCambios(null, P1), 'Primera versión');
+  assert.equal(textoCambios(P1, P1), 'Sin cambios en el perfil');
+  const P2 = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'dueño'), c('Planillas', 'inferencia'), c('Falta de datos', 'inferencia')], por_que_compro: [c('Precio', 'dueño')] }), ejemplares: [ej(), ej()] };
+  assert.deepEqual(cambiosEntre(P1, P2), { mas: 2, menos: 0, confirmadas: 1, clientes: 1 });
+  assert.equal(textoCambios(P1, P2), '+2 afirmaciones, 1 suposición confirmada, +1 cliente modelo');
+  const P3 = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'dueño')] }), ejemplares: [ej(), ej()] };
+  assert.equal(textoCambios(P2, P3), '−3 afirmaciones');
+  assert.equal(textoCambios(P1, P3), '−1 afirmación, 1 suposición confirmada, +1 cliente modelo');
+});
+test('diff: an edited line is one removed and one added; changing only a state is not a profile change', () => {
+  const ed = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema muy lento', 'dueño'), c('Planillas', 'inferencia')] }), ejemplares: [ej({ estado: 'convertido' })] };
+  assert.equal(textoCambios(P1, ed), '+1 afirmación, −1');
+  assert.equal(textoCambios(P1, { perfil: P1.perfil, ejemplares: [ej({ estado: 'convertido' })] }), 'Sin cambios en el perfil');
+});
+test('perfilDeVersion: valid profile parses, junk is null', () => {
+  assert.ok(perfilDeVersion(P1.perfil)); assert.equal(perfilDeVersion('basura'), null); assert.equal(perfilDeVersion(null), null);
+});
+
+test('automatic reason for «Editar»: what the owner did, empty without changes', () => {
+  const base = { perfil: P1.perfil, puertas: PuertasSchema.parse({}), ejemplares: [ej(), ej()] };
+  assert.equal(resumenEdicion(base, base), ''); assert.equal(hayCambios(base, base), false);
+  const cur = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'dueño'), c('Planillas', 'dueño')] }), puertas: PuertasSchema.parse({ paises: ['AR'] }), ejemplares: [ej({ estado: 'convertido' }), ej()] };
+  assert.equal(resumenEdicion(base, cur), 'Confirmaste 2 suposiciones · cambiaste las reglas · 1 cliente pasó a convertido');
+  assert.equal(hayCambios(base, cur), true);
+  assert.equal(resumenEdicion(base, { ...base, ejemplares: [ej({ nombre: 'Z' }), ej({ origen: 'referido' })] }), 'Cambiaste cómo llegó a 1 cliente · cambiaste el nombre de 1 cliente');
+});
+
+if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
+console.log(`OK ${passed} tests`);

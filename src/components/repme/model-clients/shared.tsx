@@ -3,6 +3,7 @@ import { type ReactNode, type SelectHTMLAttributes } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { sb } from '@/lib/supabase-browser';
 import type { Claim, Persona, Profile, Puertas } from '@/lib/persona/schema';
+import { moverNombreEmpresa } from '@/lib/persona/clientes';
 
 export type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
 export type Listed = Persona & { id: string; version: number; huella: Huella; nivel: string; spec_text: string };
@@ -19,6 +20,10 @@ export async function call<T>(method: string, path: string, json?: unknown): Pro
     return res.ok ? { ok: true, data: j as T } : { ok: false, message: j.message ?? `Error ${res.status}` };
   } catch { return { ok: false, message: 'No se pudo conectar con el servidor.' }; }
 }
+
+/** Every save goes through here: the old profile-level company name moves to the first model client without one (the earlier versions stay untouched). */
+export const guardarPersona = (persona: Persona, change_reason: string, report: unknown, version_esperada: number) =>
+  call<{ version: number }>('POST', '/api/persona', { action: 'save', persona: moverNombreEmpresa(persona), change_reason, report, version_esperada });
 
 export const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink';
 /** Native select without the browser arrow glued to the border: our chevron, with room on the right. */

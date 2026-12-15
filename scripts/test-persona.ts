@@ -140,7 +140,7 @@ test('validation is deterministic', () => {
 
 // ---------------------------------------------------------------- level
 test('persona level: hipótesis until 3 cold/aviso exemplars that match', () => {
-  const e = { rubro: 'Metalúrgica', etapa: 'consolidada' as const, tamano: [200, 1000] as [number, number], rol: 'Gerente general', pais: 'AR', origen: 'frío' as const, estado: 'convertido' as const };
+  const e = { nombre: null, rubro: 'Metalúrgica', etapa: 'consolidada' as const, tamano: [200, 1000] as [number, number], rol: 'Gerente general', pais: 'AR', origen: 'frío' as const, estado: 'convertido' as const };
   assert.equal(personaLevel([e, e]), 'hipótesis');
   assert.equal(personaLevel([e, e, { ...e, tamano: [300, 500] }]), 'patrón');
   assert.equal(personaLevel([e, e, { ...e, origen: 'referido' }]), 'hipótesis');

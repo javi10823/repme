@@ -6,6 +6,7 @@ import 'server-only';
 import { admin } from '../supabase-server';
 import { ApiError } from '../env.server';
 import { isSensitiveSector, PersonaSchema, type Persona } from './schema';
+import { redact } from './redact';
 import { evidenceFootprint, personaLevel, sanitizeOnSave, type ValidationReport } from './validate-claims';
 
 export type StoredPersona = Persona & { id: string; status: string; version: number; updated_at: string };
@@ -36,7 +37,9 @@ export async function listPersonas(userId: string): Promise<StoredPersona[]> {
  * Left undefined it keeps the old behavior (no check), so callers can adopt it one at a time.
  */
 export async function savePersona(userId: string, input: unknown, changeReason: string, report: ValidationReport | null = null, expectedVersion?: number): Promise<{ id: string; version: number }> {
-  const p = PersonaSchema.parse(input);
+  const parsed = PersonaSchema.parse(input);
+  // The owner-written client name is display-only but still never keeps contact data or ID numbers.
+  const p = { ...parsed, ejemplares: parsed.ejemplares.map(e => ({ ...e, nombre: e.nombre ? redact(e.nombre).text.trim().slice(0, 120) || null : null })) };
   const perfil = sanitizeOnSave(p.perfil);
   if (isSensitiveSector(perfil.empresa.rubro?.valor) || [...(p.puertas.rubros_incluidos ?? []), ...p.ejemplares.map(e => e.rubro ?? '')].some(r => isSensitiveSector(r))) {
     throw new ApiError(422, 'PERSONA_SENSITIVE', 'El rubro salud está bloqueado hasta la revisión legal.');
@@ -69,7 +72,7 @@ export async function personaVersions(userId: string, id: string) {
   const { data: own, error } = await db.from('repme_buyer_personas').select('id').eq('id', id).eq('user_id', userId).maybeSingle();
   if (error) dbErr(error);
   if (!own) throw new ApiError(404, 'NOT_FOUND', 'Perfil no encontrado');
-  const { data, error: e2 } = await db.from('repme_buyer_persona_versions').select('version,change_reason,report,created_at').eq('persona_id', id).order('version', { ascending: false });
+  const { data, error: e2 } = await db.from('repme_buyer_persona_versions').select('version,change_reason,report,created_at,profile,ejemplares').eq('persona_id', id).order('version', { ascending: false });
   if (e2) dbErr(e2);
   return data ?? [];
 }
