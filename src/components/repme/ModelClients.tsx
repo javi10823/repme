@@ -158,6 +158,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   const [preview, setPreview] = useState<{ pegado: string; notas: string } | null>(null);
   const [an, setAn] = useState<Analysis | null>(null); const [perfil, setPerfil] = useState<Profile | null>(base?.perfil ?? null);
   const [reason, setReason] = useState(base ? '' : 'Alta desde un cliente modelo');
+  const [nuevoCliente, setNuevoCliente] = useState(!base); // a new version usually re-analyzes the same client: it must not count twice
   const [busy, setBusy] = useState<'' | 'preview' | 'analyze' | 'save'>(''); const [err, setErr] = useState<string | null>(null);
   const owner = { nombre: nombre || codigo, sitio, texto, por_que_compro: porQue, objeciones: obj, nombres_a_redactar: csv(nombres), empresa: empresa.trim() || null };
 
@@ -166,7 +167,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   const save = async () => {
     if (!perfil) return;
     setBusy('save'); setErr(null);
-    const nuevo: Ejemplar | null = an ? { rubro: perfil.empresa.rubro?.valor ?? null, etapa: (ETAPAS as readonly string[]).includes(perfil.empresa.etapa?.valor ?? '') ? perfil.empresa.etapa!.valor as Ejemplar['etapa'] : null, tamano: /^\d+-\d+$/.test(perfil.empresa.tamano?.valor ?? '') ? perfil.empresa.tamano!.valor.split('-').map(Number) as [number, number] : null, rol: perfil.decisor.abre?.valor ?? null, pais: puertas.paises[0] ?? null, origen, estado } : null;
+    const nuevo: Ejemplar | null = an && nuevoCliente ? { rubro: perfil.empresa.rubro?.valor ?? null, etapa: (ETAPAS as readonly string[]).includes(perfil.empresa.etapa?.valor ?? '') ? perfil.empresa.etapa!.valor as Ejemplar['etapa'] : null, tamano: /^\d+-\d+$/.test(perfil.empresa.tamano?.valor ?? '') ? perfil.empresa.tamano!.valor.split('-').map(Number) as [number, number] : null, rol: perfil.decisor.abre?.valor ?? null, pais: puertas.paises[0] ?? null, origen, estado } : null;
     const persona = { codigo, nombre: nombre || codigo, puertas, perfil, ejemplares: [...(base?.ejemplares ?? []), ...(nuevo ? [nuevo] : [])] };
     const r = await call<{ version: number }>('POST', '/api/persona', { action: 'save', persona, change_reason: reason || 'Ajuste del dueño', report: an?.report });
     setBusy(''); if (r.ok) onSaved(); else setErr(r.message);
@@ -209,6 +210,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
       <p className="mb-2 text-[12px] text-ink2">Las aplica el código. Si falta un dato o encajan dos personas, el lead queda «dudoso» y decidís vos.</p>
       <PuertasEditor key={an ? 'sug' : 'base'} v={puertas} onChange={setPuertas} />
       <div className="mt-4 flex flex-wrap items-end gap-2">
+        {base && an && <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={nuevoCliente} onChange={e => setNuevoCliente(e.target.checked)} /> Es otro cliente (suma un ejemplar)</label>}
         <div className="min-w-60 flex-1"><Field label="Motivo de esta versión"><input className={inp} value={reason} onChange={e => setReason(e.target.value)} /></Field></div>
         <Btn v="primary" onClick={save} disabled={!!busy || !/^P-[A-Z0-9-]{2,30}$/.test(codigo) || !reason.trim()}>{busy === 'save' ? <Spinner /> : null} Guardar versión</Btn>
       </div>
