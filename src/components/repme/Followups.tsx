@@ -22,6 +22,7 @@ export function Followups({ api, onCountChange }: { api: RepmeApi; onCountChange
   const [reviewing, setReviewing] = useState(false);
   const [cals, setCals] = useState<string[]>([]);
   const [calErr, setCalErr] = useState<string | null>(null);
+  const [speed, setSpeed] = useState<{ h: number; n: number } | null>(null);
   const alive = useRef(true);
   const top = useRef<HTMLHeadingElement>(null);
 
@@ -50,6 +51,7 @@ export function Followups({ api, onCountChange }: { api: RepmeApi; onCountChange
   // Opening the view: show the list at once, then check Gmail (only if the read permission is there).
   useEffect(() => {
     alive.current = true;
+    api.getFollowupCounts().then(c => { if (alive.current && c.ok && c.data.answer_median_h !== null) setSpeed({ h: c.data.answer_median_h, n: c.data.answer_n }); });
     (async () => { const v = await load(); if (v?.gmail.connected && v.gmail.can_read && !v.gmail.needs_reconnect && !v.migration_pending && shouldAutoReview(v.last_checked_at)) await review(); })();
     return () => { alive.current = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once on open
@@ -83,6 +85,7 @@ export function Followups({ api, onCountChange }: { api: RepmeApi; onCountChange
         </div>
       )}
       {calErr && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{t(`fu.cal.err.${calErr === 'CALENDAR_API_DISABLED' || calErr === 'CALENDAR_SCOPE' ? calErr : 'CALENDAR_FAILED'}` as TKey)}</p>}
+      {speed && <p className="mt-1 text-[12px] text-ink3">{t('fu.speed', { h: speed.h, n: speed.n })}{speed.n < 5 ? ` ${t('fu.speed.few')}` : ''}</p>}
       {cals.length > 0 && <p className="mt-2 text-[12px] text-ink3">{t('fu.cal.reading', { list: cals.join(', ') })}</p>}
       {view?.migration_pending && <p className="mt-3 rounded-xl bg-warnbg p-3 text-[14px] text-warn">{t('fu.migration')}</p>}
       {g && !g.connected && <p className="mt-3 rounded-xl bg-neutral p-3 text-[14px] text-ink2">{t('fu.notConnected')}</p>}

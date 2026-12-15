@@ -72,7 +72,7 @@ export interface RepmeApi {
   deleteAvatar(): Promise<ActionResult<ProfileView>>;
   getGoogle(): Promise<ActionResult<GoogleStatus>>;
   connectGoogle(opts?: { returnTo?: 'followups' }): Promise<ActionResult<{ authUrl: string }>>;
-  getFollowupCounts(): Promise<ActionResult<{ needs_reply: number; meeting: number }>>;
+  getFollowupCounts(): Promise<ActionResult<{ needs_reply: number; meeting: number; answer_median_h: number | null; answer_n: number }>>;
   disconnectGoogle(): Promise<ActionResult<{ ok: true }>>;
   getFollowups(): Promise<ActionResult<FollowupsView>>;
   /** review = read the replies/bounces of the threads RepMe sent; draft = write a reply with AI; edit = save the edited draft; send = send it in the same thread (owner click only); dismiss. */

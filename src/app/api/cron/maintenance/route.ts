@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { handle } from '@/lib/supabase-server';
 import { ApiError, env } from '@/lib/env.server';
 import { admin } from '@/lib/supabase-server';
-import { reviewFollowups } from '@/lib/followups.server';
+import { reviewFollowups, runFollowupAlert } from '@/lib/followups.server';
 import { promoteEmailVerify, purgeExpired, purgeUnusedClaims, sweepStaleRuns } from '@/lib/maintenance';
 
 export const runtime = 'nodejs';
@@ -26,5 +26,7 @@ export const GET = handle(async (req: Request) => {
   const emailVerifyOn = await promoteEmailVerify().catch(() => false);
   // Daily look at the replies/bounces of the OWNER's sent threads (no OpenAI). Never required: a failure here (no read permission, migration pending) does not affect the rest.
   const followups = await reviewOwnerFollowups();
-  return NextResponse.json({ followups, stale_runs: stale, unused_claims: claims, email_verify_on: emailVerifyOn, ...purged });
+  // One email to the owner (from the owner's own Gmail, to the owner) if a reply waits more than 28 h. Never required.
+  const alert = await runFollowupAlert(admin(), env.ownerId, new URL(req.url).origin).catch(e => ({ sent: 0, due: 0, error: e instanceof ApiError ? e.code : 'ERROR' }));
+  return NextResponse.json({ followups, alert, stale_runs: stale, unused_claims: claims, email_verify_on: emailVerifyOn, ...purged });
 });

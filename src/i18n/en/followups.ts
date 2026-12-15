@@ -109,5 +109,7 @@ export const followups: Record<keyof typeof es, string> = {
   "fu.cal.confirmed": "{name} booked {when}: marked as meeting confirmed.",
   "fu.cal.err.CALENDAR_API_DISABLED": "The Google Calendar API is not enabled in RepMe's Google project. Confirm meetings by hand meanwhile.",
   "fu.cal.err.CALENDAR_SCOPE": "Google Calendar needs you to reconnect and accept the read permission.",
-  "fu.cal.err.CALENDAR_FAILED": "Could not read Google Calendar now. Try again later; meetings can be confirmed by hand."
+  "fu.cal.err.CALENDAR_FAILED": "Could not read Google Calendar now. Try again later; meetings can be confirmed by hand.",
+  "fu.speed": "Your median time to answer: {h} h (last 30 days, {n} replies).",
+  "fu.speed.few": "That is few data points: not conclusive yet."
 } as const;

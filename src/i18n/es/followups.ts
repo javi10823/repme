@@ -111,5 +111,7 @@ export const followups = {
   "fu.cal.confirmed": "Detecté que {name} agendó para {when}: quedó como reunión confirmada.",
   "fu.cal.err.CALENDAR_API_DISABLED": "Falta activar la API de Google Calendar en el proyecto de Google de RepMe. Mientras tanto confirmá las reuniones a mano.",
   "fu.cal.err.CALENDAR_SCOPE": "Google Calendar pide que vuelvas a conectar y aceptes el permiso de lectura.",
-  "fu.cal.err.CALENDAR_FAILED": "No pude leer Google Calendar ahora. Probá en un rato; las reuniones se pueden confirmar a mano."
+  "fu.cal.err.CALENDAR_FAILED": "No pude leer Google Calendar ahora. Probá en un rato; las reuniones se pueden confirmar a mano.",
+  "fu.speed": "Tu tiempo mediano para contestar: {h} h (últimos 30 días, {n} respuestas).",
+  "fu.speed.few": "Son pocos datos: todavía no concluye nada."
 } as const;

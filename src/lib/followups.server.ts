@@ -5,6 +5,7 @@ import { zodTextFormat } from 'openai/helpers/zod';
 import { ApiError } from './env.server';
 import { admin } from './supabase-server';
 import { accessTokenFor, buildRaw, canCalendarScope, canReadScope, fromHeader } from './google';
+import { alertDayKey, alertEmail, dueAlerts, medianAnswerHours } from './followup-alert';
 import { matchMeetings, pickCalendars, type CalendarEvent, type CalendarListEntry } from './calendar-meetings';
 import { markBounced } from './bounce.server';
 import { AI } from './ai';
@@ -306,9 +307,12 @@ export async function threadConversation(userId: string, oppId: string): Promise
 }
 
 /** Numbers for the menu and Home: replies waiting for an answer and meetings still open. One cheap read, no Gmail. */
-export async function followupCounts(db: SupabaseClient, userId: string): Promise<{ needs_reply: number; meeting: number }> {
+export async function followupCounts(db: SupabaseClient, userId: string): Promise<{ needs_reply: number; meeting: number; answer_median_h: number | null; answer_n: number }> {
   const { rows } = await listFollowups(db, userId);
-  return { needs_reply: rows.filter(r => r.state === 'needs_reply').length, meeting: rows.filter(r => r.state === 'meeting').length };
+  const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+  const { data } = await db.from('repme_followups').select('received_at,answered_at').eq('user_id', userId).eq('kind', 'reply').eq('auto_reply', false).not('answered_at', 'is', null).gte('received_at', since);
+  const m = medianAnswerHours((data ?? []) as { received_at: string | null; answered_at: string | null }[]);
+  return { needs_reply: rows.filter(r => r.state === 'needs_reply').length, meeting: rows.filter(r => r.state === 'meeting').length, answer_median_h: m.hours, answer_n: m.n };
 }
 
 /** After a review that found new replies: writes the draft for up to `max` of them (oldest first). Paid, but capped by the daily draft quota and the spend guard; failures are skipped and refunded. Nothing is sent. */
@@ -452,4 +456,37 @@ export async function syncMeetings(db: SupabaseClient, userId: string): Promise<
     res.confirmed.push({ name: o.full_name as string, at: hit.startIso });
   }
   return res;
+}
+
+// ---------------------------------------------------------------- aviso por email (etapa 5)
+/**
+ * Daily: if replies have been waiting for an answer more than 28 h, the owner gets ONE email (sent from the owner's own connected Gmail to the owner's own address,
+ * no extra mail service). At most one per day; each reply alerts once. Nothing is sent to anyone else. A failure never breaks the cron.
+ */
+export async function runFollowupAlert(db: SupabaseClient, userId: string, appUrl: string): Promise<{ sent: number; due: number }> {
+  const { rows } = await listFollowups(db, userId);
+  const due = dueAlerts(rows);
+  if (!due.length) return { sent: 0, due: 0 };
+  const { data: seen } = await db.from('repme_events').select('request_key').eq('user_id', userId).in('request_key', due.map(d => d.key));
+  const done = new Set(((seen ?? []) as { request_key: string }[]).map(e => e.request_key));
+  const fresh = due.filter(d => !done.has(d.key));
+  if (!fresh.length) return { sent: 0, due: due.length };
+  const dayKey = alertDayKey();
+  const lock = await db.from('repme_events').insert({ user_id: userId, opportunity_id: fresh[0].opportunity_id, request_key: dayKey, scenario: 'live', kind: 'sent', payload: { reply: true, alert: 'followups' } });
+  if (lock.error) return { sent: 0, due: due.length }; // already alerted today
+  try {
+    const { token, email } = await accessTokenFor(userId);
+    const { data: prof } = await db.from('repme_profiles').select('display_name').eq('user_id', userId).maybeSingle();
+    const { subject, body } = alertEmail(fresh, appUrl);
+    const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ raw: buildRaw(fromHeader(prof?.display_name as string | undefined, email), email, subject, body) }), signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) throw new Error(`gmail_${r.status}`);
+    for (const d of fresh) await db.from('repme_events').insert({ user_id: userId, opportunity_id: d.opportunity_id, request_key: d.key, scenario: 'live', kind: 'sent', payload: { reply: true, alert: 'followups' } });
+    return { sent: fresh.length, due: due.length };
+  } catch (e) {
+    await db.from('repme_events').delete().eq('user_id', userId).eq('request_key', dayKey); // try again next run
+    throw e;
+  }
 }
