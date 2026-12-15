@@ -129,3 +129,11 @@ Apollo: 6 créditos gastados (quedan ~2640), autorizados por el dueño.
 | Nakama (Rosario, ~8) | MBO, CEO | verified | no | unknown (greylisted) | **ya contactada el 02/12** | excluida (duplicado) |
 Resultado: 1 mensaje (Bircle). Aprendizaje: los 6 mejores por señal ya incluían 2 contactadas por el otro flujo; conviene cruzar con Gmail ANTES de gastar créditos, y el catch-all bloquea ~1 de cada 3.
 ZeroBounce: 3 validaciones (centavos). Gasto acumulado de la validación: sigue muy por debajo de 10 USD.
+
+### Tanda 3: envío (2026-12-15)
+Enviado 1 correo aprobado por el dueño, desde javier@devlabs.dev, texto plano, con línea de baja.
+| Empresa | Iniciales | Grupo | Id de hilo (Gmail) |
+|---|---|---|---|
+| Bircle | ML-F | Caliente | 1a27a2275581ddc5 |
+Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo.
+Automatización (decisión del dueño, 2026-12-15): tarea `leads-preparar-tanda` martes y jueves 08:00 ART; busca, cruza con Gmail, enriquece ≤ 6, valida, deja borradores en Gmail y **espera el OK del dueño para enviar** (nunca envía sola).
