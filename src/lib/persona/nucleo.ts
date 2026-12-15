@@ -42,6 +42,22 @@ export function eventosDelPerfil(p: Profile, hoy = new Date()): Evento[] {
     .sort((a, b) => (b.fecha ?? '').localeCompare(a.fecha ?? ''));
 }
 
+/**
+ * Puts a month and year on an undated event line, from the owner's own input («2026-03» → «… (marzo de 2026)»). The line is then
+ * the owner's (the original quote no longer backs the new text). Returns the profile unchanged when the line or the month is not valid.
+ */
+export function fecharEvento(p: Profile, tipo: Evento['tipo'], texto: string, mes: string): Profile {
+  const m = /^(20\d{2}|19\d{2})-(0[1-9]|1[0-2])$/.exec(mes);
+  if (!m) return p;
+  const lista = (tipo === 'evento' ? p.empresa.eventos : tipo === 'empleo' ? p.empresa.busquedas : p.senales);
+  const i = lista.findIndex(c => c.valor === texto);
+  if (i < 0 || parseFecha(lista[i].valor)) return p;
+  const valor = `${texto.replace(/[.\s]+$/, '')} (${MESES[+m[2] - 1]} de ${m[1]})`.slice(0, 400);
+  const nueva: Claim = { valor, tipo: 'dueño', fuente_ids: ['dueño'], cita: null, confianza: 'alta' };
+  const lista2 = lista.map((c, j) => (j === i ? nueva : c));
+  return tipo === 'evento' ? { ...p, empresa: { ...p.empresa, eventos: lista2 } } : tipo === 'empleo' ? { ...p, empresa: { ...p.empresa, busquedas: lista2 } } : { ...p, senales: lista2 };
+}
+
 /** Which of the 7 core fields the persona has. `detalle` says what filled it (or what is missing). */
 export function nucleoDelPerfil(p: Profile, g: Puertas, hoy = new Date()): { key: NucleoKey; ok: boolean; detalle: string }[] {
   const ev = eventosDelPerfil(p, hoy);

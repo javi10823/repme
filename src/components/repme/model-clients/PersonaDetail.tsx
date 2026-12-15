@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Copy, Trash2 } from 'lucide-react';
 import { useT } from '@/i18n';
 import { Btn, Card, Chip, Spinner } from '../ui';
-import { eventosDelPerfil, NUCLEO_LABEL, nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
+import { eventosDelPerfil, fecharEvento, NUCLEO_LABEL, nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
 import { ESTADOS_EJEMPLAR, ORIGENES, type Ejemplar, type Persona, type Profile } from '@/lib/persona/schema';
 import { evidenceFootprint, personaLevel } from '@/lib/persona/validate-claims';
 import { errorDePuertas, explicarNivel, hayCambios, nombreDeCliente, perfilDeVersion, resumenEdicion, snapshotDeReport, textoCambios } from '@/lib/persona/clientes';
@@ -148,7 +148,7 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
       <Card><ProfileView p={cur.perfil} editable={editing} onChange={setPerfil} /></Card>
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">{t('persona.d.events.title')}</h4>
         <p className="mt-1 text-[12px] text-ink2">{t('persona.d.events.help')}</p>
-        {eventos.length === 0 ? <p className="mt-3 text-[13px] text-ink3">{t('persona.d.events.none')}</p> : <ul className="mt-3 divide-y divide-line">{eventos.slice(0, 8).map((e, i) => <li key={i} className="flex items-start gap-2 py-1.5 text-[13px]"><Chip tone={e.vigente ? 'green' : undefined}>{e.fecha ? e.fecha.slice(0, e.precision === 'año' ? 4 : 7) : t('persona.d.events.noDate')}</Chip><span className="min-w-0 flex-1">{e.texto}</span><span className="shrink-0 text-ink3">{e.tipo === 'empleo' ? t('persona.d.events.job') : e.tipo === 'senal' ? t('persona.d.events.signal') : t('persona.d.events.event')}</span></li>)}</ul>}</Card>
+        {eventos.length === 0 ? <p className="mt-3 text-[13px] text-ink3">{t('persona.d.events.none')}</p> : <ul className="mt-3 divide-y divide-line">{eventos.slice(0, 8).map((e, i) => <li key={i} className="flex items-start gap-2 py-1.5 text-[13px]">{e.fecha || !editing ? <Chip tone={e.vigente ? 'green' : undefined}>{e.fecha ? e.fecha.slice(0, e.precision === 'año' ? 4 : 7) : t('persona.d.events.noDate')}</Chip> : <input type="month" aria-label={t('persona.d.events.setDate.aria', { texto: e.texto })} title={t('persona.d.events.setDate')} className="h-11 w-40 shrink-0 rounded-xl border border-line bg-surface px-2 text-[13px]" onChange={ev => setPerfil(fecharEvento(cur.perfil, e.tipo, e.texto, ev.target.value))} />}<span className="min-w-0 flex-1">{e.texto}</span><span className="shrink-0 text-ink3">{e.tipo === 'empleo' ? t('persona.d.events.job') : e.tipo === 'senal' ? t('persona.d.events.signal') : t('persona.d.events.event')}</span></li>)}</ul>}</Card>
     </div>}
     {tab === 'reglas' && <div className="space-y-3">
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">{t('persona.rules.title')}</h4>
