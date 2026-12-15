@@ -48,7 +48,7 @@ export function personaToSearchSpec(p: Pick<Persona, 'codigo' | 'nombre' | 'puer
       dueno_al_frente: g.dueno_al_frente, it_max: g.it_max, cargos: uniq(cargos), palabras_clave: palabras,
     },
     exclusiones: uniq([...g.rubros_excluidos, ...anti]),
-    consultas_senales: uniq(triggers).slice(0, 8).map(t => ({ consulta: rubroCtx ? `${t} (rubro: ${rubroCtx})` : t, ventana_dias: ventanaDias })),
+    consultas_senales: uniq(triggers).slice(0, 8).map(t => ({ consulta: rubroCtx ? `${t} · rubro: ${rubroCtx}` : t, ventana_dias: ventanaDias })),
     angulo: uniq(angulo),
     vocabulario: uniq(vocab),
     omitidas_por_inferencia: skipped,
