@@ -164,7 +164,7 @@ Enviado 1 correo aprobado por el dueño en el chat, desde javier@devlabs.dev, te
 Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo. Pendiente: agregar la fila a "Control de envíos" (la hoja no es accesible desde el conector).
 
 ## Etiqueta por buyer persona (decisión del dueño, 2026-12-15)
-Desde ahora cada lead lleva una de estas etiquetas (ver `docs/PLAN-LEADS-BUYER-PERSONA.md` §16): `P-PYME` (pyme consolidada con sistema propio e IT mínimo), `P-EEUU` (fundador de startup de agentes en EE. UU., otra oferta) o `sin persona`. Retroactivo para tandas 1–3: `P-PYME` → Depocity, Tree Ingeniería, Subastas Electrónicas; `sin persona` (startups de software) → Satellites on Fire, Tintte, ChytaPay, Muu, Rexia, Rocbird, SURUS Labs; Mármoles Luvirma sin etiquetar (el dueño la excluyó de la prueba). Comparar respuestas por etiqueta recién con ≥ 20 envíos por grupo.
+Desde ahora cada lead lleva una de estas etiquetas (ver `docs/PLAN-LEADS-BUYER-PERSONA.md` §16): `P-PYME` (pyme consolidada con sistema propio e IT mínimo), `P-FOUNDER-IA` (fundador no técnico de startup de agentes de IA que busca ingeniero de IA, de cualquier país; otra oferta) o `sin persona`. Retroactivo para tandas 1–3: `P-PYME` → Depocity, Tree Ingeniería, Subastas Electrónicas; `sin persona` (startups de software) → Satellites on Fire, Tintte, ChytaPay, Muu, Rexia, Rocbird, SURUS Labs; Mármoles Luvirma sin etiquetar (el dueño la excluyó de la prueba). Comparar respuestas por etiqueta recién con ≥ 20 envíos por grupo.
 
 ## Tanda 5 · P-PYME: preparación (2026-12-15; nada enviado, a la espera del OK del dueño)
 Primera tanda con la ficha `P-PYME` (pyme consolidada, dueño al frente, ya digitalizada, IT mínimo). Descubrimiento gratis en Apollo (0 créditos): personas en Rosario/Santa Fe/Córdoba, empresas con sede en Santa Fe o Córdoba de 101 a 1.000 personas, cargos CEO/dueño/presidente/director o gerente general, sin software ni servicios de IT (NAICS 5415, 5112, 5182, 5191), email verified, no guardados; página 1 (31 resultados). Fuera por anti-patrón o regla: organismos públicos, bancos, club, medio, salud (prepaga, droguería, implantes, respiradores). 10 empresas investigadas por un subagente de solo lectura (web pública, sin redes ni agregadores de personas): **0 con señal fechada ≤ 180 días** (las más cercanas, marzo y abril de 2026). Cruce con Gmail: ninguna contactada antes.
@@ -197,3 +197,13 @@ Apollo gratis (Santa Fe/Córdoba, 51–1.000 empleados, dueño/C-suite, rubros i
 | Panadería Del Pilar | PR | Presidenta | P-PYME | solo casilla genérica (tesorería) | Descartada |
 | Limpro | PV | Gerente general | P-PYME | unknown (greylisted) de nuevo | Retenida |
 Mensaje: discovery exploratorio (sin demo gratis); «Más sobre mí en javierolivieri.com», que el dueño rehace a mano.
+
+## Tanda 7 · P-PYME Uruguay: preparación (2026-12-15, sin envíos)
+Prueba de una sola variable: el mismo persona P-PYME, otro país (Uruguay), para medir si pesa la cercanía. Apollo gratis (Uruguay, 51–1.000 empleados, fundadas antes de 2010, dueño/C-suite, sin software, salud ni finanzas): 135 resultados, 10 empresas investigadas en web pública (sin redes). Descartadas: AMS (multinacional Ultramar), Metrocall (grupo SkyTel), Tamibel (holding y permiso portuario en revisión), Gómez Platero (sin nada propio visible). Apollo: 4 créditos. ZeroBounce: 4, todos valid.
+| Empresa | Iniciales | Rol | Persona | Gancho | Estado |
+|---|---|---|---|---|---|
+| Funtour Viajes | MB | CEO y cofundador | P-PYME (UY) | app, portal y autogestión propios | Borrador |
+| Kopel Sánchez | FK | Cofundador y CEO | P-PYME (UY) | asistente con IA propio en el sitio y apertura de Cosmopolitan | Borrador |
+| Grupo RAS | RAS | Fundador, presidente y CEO | P-PYME (UY), en el borde (~900 personas) | oficina en Nueva York (17/06/2026) y e-RAS | Borrador |
+| Jetmar Viajes | AE | CEO contratado (no dueño) | P-PYME (UY), en el borde | tienda online y sucursales | Borrador |
+Nota: los ganchos salen de resúmenes de páginas públicas; el dueño los revisa antes de enviar. El mensaje dice «de Rosario, Argentina».

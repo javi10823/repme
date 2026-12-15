@@ -276,12 +276,12 @@ Se armaron dos fichas, a mano, con web pública (sin redes), lo que pegó el due
 
 | Persona | Ejemplar | Estado | Origen | % Dato + Material | Recupera al ejemplar |
 |---|---|---|---|---|---|
-| **P-EEUU** · fundador serial (con exit) de startup de agentes de IA en MVP, no técnico, que publica que busca ingeniero de IA | Cliente B (EE. UU.) | convertido: prueba paga de 2 semanas | **aviso** público + intro de un conocido | 43 % | sí, si el aviso está también fuera de LinkedIn |
+| **P-FOUNDER-IA** · fundador serial (con exit) de startup de agentes de IA en MVP, no técnico, que publica que busca ingeniero de IA | Cliente B (EE. UU.) | convertido: prueba paga de 2 semanas | **aviso** público + intro de un conocido | 43 % | sí, si el aviso está también fuera de LinkedIn |
 | **P-PYME** · pyme industrial/servicios consolidada (200–1.000 personas, > 20 años, dueño al frente), ya digitalizada (sistema propio), con IT mínimo (1 persona) | casi cliente (Rosario) | **en negociación** | frío al CEO → deriva a IT | 50 % | sí |
 
-**Decisión del dueño (2026-12-15)**: las dos son **hipótesis** y se trabajan **en paralelo**, como dos canales y estrategias distintas; cada lead se etiqueta con su persona (`P-EEUU`, `P-PYME` o `sin persona`). Nadie sabe aún cuál funciona: lo deciden las respuestas por persona (§5).
+**Decisión del dueño (2026-12-15)**: las dos son **hipótesis** y se trabajan **en paralelo**, como dos canales y estrategias distintas; cada lead se etiqueta con su persona (`P-FOUNDER-IA`, `P-PYME` o `sin persona`). Nadie sabe aún cuál funciona: lo deciden las respuestas por persona (§5).
 
-**Prueba de utilidad**: aplicada P-PYME a los 11 leads de las tandas 1–3 (sin uno que el dueño excluyó), cambia 9 decisiones: 3 empresas consolidadas suben o se mantienen y 7 startups de software bajan (anti-patrón). El hallazgo principal: la ficha no sirve tanto para **reordenar** la lista como para **cambiar de dónde salen los leads**. P-EEUU no aplica a las tandas (otra oferta y otro país).
+**Prueba de utilidad**: aplicada P-PYME a los 11 leads de las tandas 1–3 (sin uno que el dueño excluyó), cambia 9 decisiones: 3 empresas consolidadas suben o se mantienen y 7 startups de software bajan (anti-patrón). El hallazgo principal: la ficha no sirve tanto para **reordenar** la lista como para **cambiar de dónde salen los leads**. P-FOUNDER-IA no aplica a las tandas (otra oferta y otro país).
 
 **Cambios al plan que salen de P0**:
 1. El campo `origen` suma **`aviso`** (respondí a una necesidad publicada): frío / referido / red no alcanzaba.
@@ -292,4 +292,6 @@ Se armaron dos fichas, a mano, con web pública (sin redes), lo que pegó el due
 
 **Visión del dueño (2026-12-15)**: los buyer personas son parte del motor, para que la búsqueda no vaya a ciegas. Dos fuentes se alimentan: la medición de leads (tandas, respuestas por persona) mejora el motor, y el minado de clientes modelo arma los personas. Hoy lo usa el dueño; la meta es que en 3–6 meses cualquier usuario cargue su CV y sus clientes modelo y RepMe le busque leads a su medida. Por eso nada del persona debe quedar atado al caso del dueño (rubro, país, oferta).
 
-**Siguiente**: etiquetar por persona los leads de la próxima tanda; armar la primera tanda P-PYME con los filtros de la ficha y, cuando el dueño lo decida, una tanda P-EEUU (otra oferta, en inglés).
+**Siguiente**: etiquetar por persona los leads de la próxima tanda; armar la primera tanda P-PYME con los filtros de la ficha y, cuando el dueño lo decida, una tanda P-FOUNDER-IA (otra oferta, en inglés).
+
+**Etiquetas y geografía (decisión del dueño, 2026-12-15)**: P-EEUU pasa a llamarse **P-FOUNDER-IA**: el patrón es el fundador no técnico que busca ingeniero de IA, no el país. La geografía es un **filtro dentro de cada persona**, nunca un persona propio (no hay «P-LATAM»): una pyme uruguaya con el perfil de Cruci es P-PYME con país = UY. Un persona nuevo se justifica solo cuando un cliente o casi cliente compra por motivos distintos. **Quién etiqueta**: primero reglas deterministas en código con las puertas verificables del persona (tamaño, antigüedad, dueño al frente, IT, rubro excluido); el modelo solo propone en los casos dudosos (dato faltante o dos personas posibles), con motivo y cita, marcado «inferencia»; el dueño confirma o corrige al revisar, y sus correcciones ajustan las reglas.
