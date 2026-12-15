@@ -178,7 +178,6 @@ export function ContactPanel({ o, api, scenario, google, homeCity, onUpdated, on
   };
   const textFor = (cur: OpportunityView): string => {
     if (!c) return '';
-    if (c.kind === 'phone') return `+${c.value}`;
     if (useNote) return note;
     if (c.kind === 'email') return showSubject ? `${t('cp.copy.subjectPrefix')} ${cur.subject ?? ''}\n\n${cur.body ?? ''}` : (cur.body ?? '');
     return cur.body ?? '';

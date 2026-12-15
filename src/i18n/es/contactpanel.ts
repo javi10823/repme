@@ -72,7 +72,7 @@ export const contactpanel = {
   "cp.act.next": "Siguiente persona",
   "cp.act.working": "Preparando…",
   "cp.calendar.note": "RepMe no reserva por ti.",
-  "cp.phone.note": "RepMe nunca llama por ti: copia el número y escríbele tú.",
+  "cp.phone.note": "Se abre WhatsApp con el mensaje y vos tocás enviar. Si ese número no usa WhatsApp, copiá el mensaje y escribile por otro medio. RepMe nunca llama ni escribe por vos.",
   "cp.mail.long": "El mensaje es largo para abrirlo directo en tu correo: lo copiamos, pégalo ahí.",
   "cp.copy.subjectPrefix": "Asunto:",
   "cp.copied": "Copiado.",

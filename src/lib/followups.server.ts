@@ -67,6 +67,18 @@ export async function reviewFollowups(db: SupabaseClient, userId: string): Promi
   const existing = new Map((ex.data as Row[]).map(f => [f.opportunity_id as string, f]));
   const res: ReviewResult = { checked: 0, replies: 0, bounces: 0, errors: 0 };
   let fatal: ApiError | null = null;
+  const { data: prof0 } = await db.from('repme_profiles').select('*').eq('user_id', userId).maybeSingle();
+  const profile0 = (prof0 ?? {}) as Row;
+  /** WhatsApp que la persona dejó en CUALQUIER mensaje suyo del hilo (el hilo ya está leído; solo se guardan los números, no el texto). */
+  const saveWa = async (o: Row, msgs: GmailMessage[]) => {
+    try {
+      const conv = conversationOf(msgs, me, 20);
+      const cc = defaultCountryOf({ places: [o.place, o.city], geoLabel: (profile0.geo as { label?: string } | null)?.label, ownerWhatsapp: profile0.whatsapp_number });
+      const known = ((o.contact_channels ?? []) as { kind?: string; value?: string }[]).filter(c => c.kind === 'whatsapp' || c.kind === 'phone').map(c => c.value);
+      const r = waCandidatesFrom({ texts: conv.filter(m => !m.fromMe).map(m => m.text), ownerTexts: conv.filter(m => m.fromMe).map(m => m.text), cc, exclude: [profile0.whatsapp_number], known });
+      await db.from('repme_followups').update({ wa_candidates: r.candidates.length ? r.candidates : null, wa_needs_area: r.needsArea }).eq('opportunity_id', o.id).eq('user_id', userId); // needs migration 030; without it nothing breaks
+    } catch { /* optional */ }
+  };
 
   const one = async (o: Row) => {
     const msgs = await fetchThread(token, o.gmail_thread_id as string);
@@ -88,6 +100,7 @@ export async function reviewFollowups(db: SupabaseClient, userId: string): Promi
       const patch: Row = { checked_at: now, snippet: m.snippet.slice(0, SNIPPET_MAX) };
       if (v.answered && !prev.answered_at) patch.answered_at = now; // the owner already answered by hand in Gmail
       await db.from('repme_followups').update(patch).eq('id', prev.id);
+      await saveWa(o, msgs);
       return;
     }
     await db.from('repme_followups').upsert({
@@ -95,6 +108,7 @@ export async function reviewFollowups(db: SupabaseClient, userId: string): Promi
       received_at: new Date(m.at || Date.now()).toISOString(), from_email: m.replyTo || m.fromEmail || null, from_name: m.fromName || null, subject: m.subject.slice(0, 200), snippet: m.snippet.slice(0, SNIPPET_MAX),
       auto_reply: m.auto, classification: m.auto ? 'out_of_office' : null, wants_meeting: null, reply_subject: null, reply_body: null, draft_version: 0, answered_at: v.answered ? now : null, dismissed_at: null, checked_at: now,
     }, { onConflict: 'opportunity_id' });
+    await saveWa(o, msgs);
     if (!m.auto) {
       res.replies++;
       if (o.status === 'contacted') {
@@ -127,12 +141,14 @@ export type FollowupRow = {
 /** WhatsApp que la persona dejó escrito en su respuesta (calculado al vuelo, no se guarda). `text` = mensaje sugerido según el contexto; null si no corresponde escribir. */
 export type WaView = { candidates: WaCandidate[]; confident: boolean; needs_area: string | null; text: string | null; cc: string | null };
 
-function waFor(o: Row, f: Row | null, profile: Row, texts: string[], ownerTexts: string[]): WaView | null {
+/** `pre`: candidatos ya calculados por la revisión de Gmail sobre TODOS los mensajes de la persona en el hilo. */
+function waFor(o: Row, f: Row | null, profile: Row, texts: string[], ownerTexts: string[], pre?: { candidates: WaCandidate[]; needsArea: string | null } | null): WaView | null {
   if (!f || f.kind !== 'reply' || f.auto_reply) return null;
   const cls = (f.classification ?? quickClass(texts[texts.length - 1] ?? null) ?? null) as ReplyClass | null;
   const cc = defaultCountryOf({ places: [o.place, o.city], geoLabel: (profile.geo as { label?: string } | null)?.label, ownerWhatsapp: profile.whatsapp_number });
   const known = ((o.contact_channels ?? []) as { kind?: string; value?: string }[]).filter(c => c.kind === 'whatsapp' || c.kind === 'phone').map(c => c.value);
-  const r = waCandidatesFrom({ texts, ownerTexts, cc, exclude: [profile.whatsapp_number], known });
+  const live = waCandidatesFrom({ texts, ownerTexts, cc, exclude: [profile.whatsapp_number], known });
+  const r = pre && (pre.candidates.length || pre.needsArea) && !live.candidates.length ? (() => { const c = [...pre.candidates].sort((a, b) => b.score - a.score); return { candidates: c, confident: c.length === 1 ? !c[0].landline : c.length > 1 && c[0].score - c[1].score >= 2 && !c[0].landline, needsArea: c.length ? null : pre.needsArea }; })() : live;
   if (!r.candidates.length && !r.needsArea) return null;
   const lang = detectLang(String(o.body ?? ''), texts.join(' '));
   const text = waTemplate({ cls, name: o.full_name, ownerName: String(profile.display_name ?? ''), lang, remote: isRemoteRow(profile, o), link: schedulingForRow(profile, o), place: o.place || o.city || null, voseo: !cc || cc === 'AR' || cc === 'UY' });
@@ -169,7 +185,7 @@ export async function listFollowups(db: SupabaseClient, userId: string): Promise
       meeting_link: schedulingForRow(profile, o), alt_link: altLinkForRow(profile, o), link_off: linkOffForRow(profile, o), place: o.place || o.city || null, why: whyOf(o), link_kind: remote ? 'remote' : 'in_person', can_draft: state === 'needs_reply' && !!f && !f.auto_reply,
       photo_url: safePhotoUrl(o.photo_url), gmail_url: gmailThreadUrl(f?.thread_id ?? o.gmail_thread_id, accountEmail), answered_at: f?.answered_at ?? null,
       suggested: state === 'needs_reply' && !f?.classification && !f?.auto_reply ? quickClass(f?.snippet ? cutQuote(String(f.snippet)) : null) : null,
-      wa: (state === 'needs_reply' || state === 'meeting') && f?.snippet ? waFor(o, f, profile, [cutQuote(String(f.snippet))], []) : null,
+      wa: (state === 'needs_reply' || state === 'meeting') && f ? waFor(o, f, profile, f.snippet ? [cutQuote(String(f.snippet))] : [], [], Array.isArray(f.wa_candidates) || f.wa_needs_area ? { candidates: (f.wa_candidates ?? []) as WaCandidate[], needsArea: f.wa_needs_area ?? null } : null) : null,
     });
   }
   rows.sort((a, b) => STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state) || Date.parse(a.received_at ?? a.sent_at ?? '') - Date.parse(b.received_at ?? b.sent_at ?? ''));

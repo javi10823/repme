@@ -57,7 +57,7 @@ test('actions per channel', () => {
   assert.equal(actionFor('contact_form', { gmailConnected: false }).id, 'copy_form');
   for (const k of ['x', 'instagram', 'github'] as const) assert.equal(actionFor(k, { gmailConnected: false }).id, 'copy_profile');
   assert.equal(actionFor('calendar', { gmailConnected: false }).id, 'open_calendar');
-  const ph = actionFor('phone', { gmailConnected: false }); assert.equal(ph.id, 'copy_phone'); assert.equal(ph.external, false);
+  const ph = actionFor('phone', { gmailConnected: false }); assert.equal(ph.id, 'open_wa'); assert.equal(ph.external, true); assert.equal(ph.confirm, true);
   assert.equal(actionFor('other', { gmailConnected: false }).id, 'copy');
   assert.ok(['email', 'linkedin', 'x'].every(k => actionFor(k as never, { gmailConnected: true }).primary === true));
 });

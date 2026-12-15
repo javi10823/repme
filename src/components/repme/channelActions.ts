@@ -202,7 +202,7 @@ export function actionFor(kind: ChannelKind, opts: { gmailConnected: boolean; se
     case 'x': case 'instagram': case 'github': return A('copy_profile', 'cp.act.copyProfile', true, false, true);
     case 'website': return A('copy_site', 'cp.act.copySite', true, false, true);
     case 'calendar': return A('open_calendar', 'cp.act.openCalendar', true, false, false);
-    case 'phone': return A('copy_phone', 'cp.act.copyPhone', false, false, true);
+    case 'phone': return A('open_wa', 'cp.act.openWa', true, true, false); // un teléfono se escribe por WhatsApp: abre wa.me con el mensaje; el dueño toca enviar
     default: return A('copy', 'cp.act.copy', false, false, true);
   }
 }

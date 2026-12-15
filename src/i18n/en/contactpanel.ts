@@ -72,7 +72,7 @@ export const contactpanel: Record<keyof typeof es, string> = {
   "cp.act.next": "Next person",
   "cp.act.working": "Preparing…",
   "cp.calendar.note": "RepMe doesn't book for you.",
-  "cp.phone.note": "RepMe never calls for you: copy the number and reach out yourself.",
+  "cp.phone.note": "WhatsApp opens with the message and you tap send. If this number is not on WhatsApp, copy the message and reach out another way. RepMe never calls or writes for you.",
   "cp.mail.long": "The message is too long to open directly in your email: we copied it, paste it there.",
   "cp.copy.subjectPrefix": "Subject:",
   "cp.copied": "Copied.",
