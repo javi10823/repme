@@ -202,7 +202,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
     {an && <div className="mt-4 rounded-xl border border-line p-3 text-[13px]">
       <Footprint h={an.huella} />
       <p className="mt-2">Fuentes: {an.fuentes.map(f => f.etiqueta === 'web' ? `${f.url} (web)` : f.url ?? f.etiqueta ?? f.id).join(' · ') || 'ninguna'}</p>
-      {an.web === null && <p className="text-ink2">Búsqueda web apagada (Admin → Fuentes → Brave): solo se leyó el sitio.</p>}
+      {an.web === null && <p className="text-ink2">{an.fuentes.some(f => /^s\d/.test(f.id)) ? 'No hubo búsqueda web: si Brave está apagado en Admin → Fuentes o falta su clave, no corre.' : `No se buscó en la web porque no se leyó el sitio de la empresa${an.sitio_error ? ` (${an.sitio_error})` : ': falta la dirección en «Sitio de la empresa del cliente»'}. La búsqueda web necesita el sitio para reconocer las páginas de la empresa.`}</p>}
       {an.tecnologia.length > 0 && <p>Tecnología visible: {an.tecnologia.join(', ')}</p>}
       {(an.sitio_descartadas.length > 0 || an.report.fuentes_descartadas.length > 0) && <p className="text-ink2">Descartado por la regla de redes y agregadores: {[...an.sitio_descartadas.map(d => `${d.url} (${d.motivo})`), ...an.report.fuentes_descartadas.map(d => `${d.id} (${d.motivo})`)].join(' · ')}</p>}
       {an.report.descartados.length > 0 && <details className="mt-1"><summary className="cursor-pointer">{an.report.descartados.length} afirmaciones descartadas por no tener base</summary><ul className="mt-1 list-disc pl-5">{an.report.descartados.map((d, i) => <li key={i}>{d.campo}: {d.valor} ({d.motivo})</li>)}</ul></details>}
