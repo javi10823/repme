@@ -48,11 +48,13 @@ export function isStaleClaim(u: { lastSignInAt: string | null | undefined; grant
 }
 
 /** What Supabase put in the URL when the redirect back from Google/e-mail failed: 'no_invite' (sign-up closed), 'other', or null. */
-export function authUrlError(search: string, hash: string): 'no_invite' | 'other' | null {
+export function authUrlError(search: string, hash: string): 'no_invite' | 'provider' | 'other' | null {
   const p = new URLSearchParams(`${search.replace(/^\?/, '')}&${hash.replace(/^#/, '')}`);
   const code = p.get('error_code') ?? '', err = p.get('error') ?? '', desc = (p.get('error_description') ?? '').toLowerCase();
   if (!code && !err) return null;
   if (code === 'signup_disabled' || /signups? not allowed|signup is disabled|sign-?ups? (are )?disabled/.test(desc)) return 'no_invite';
   if (code === 'otp_expired' || code === 'access_denied' || err === 'access_denied') return 'other';
+  // Google answered but Supabase could not finish the sign-in (e.g. the provider's client secret is wrong): not an expired link.
+  if (err === 'server_error' || code === 'unexpected_failure' || /exchange external code/.test(desc)) return 'provider';
   return 'other';
 }

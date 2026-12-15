@@ -92,7 +92,7 @@ export default function App() {
   useEffect(() => {
     const e = authUrlError(window.location.search, window.location.hash);
     if (!e) return;
-    setAuthNotice(e === 'no_invite' ? t('auth.claim.noInvite') : t('auth.claim.linkError'));
+    setAuthNotice(e === 'no_invite' ? t('auth.claim.noInvite') : e === 'provider' ? t('auth.claim.providerError') : t('auth.claim.linkError'));
     setScreen(e === 'no_invite' ? 'signup' : 'login');
     window.history.replaceState(null, '', window.location.pathname);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- read once on load

@@ -75,6 +75,7 @@ export const auth: Record<keyof typeof es, string> = {
   "auth.claim.err.missing": "Enter your invitation code and your email.",
   "auth.claim.check.body": "If the code is valid, we sent an invitation to {email}. Open it, choose a password and you will go straight into RepMe.",
   "auth.claim.noInvite": "That Google account has no invitation. You need an invitation code to create an account.",
+  "auth.claim.providerError": "Google sign-in could not be completed (a configuration problem, not your account). Sign in with email and password while we fix it.",
   "auth.claim.linkError": "The link expired or was already used. Sign in or ask for a new one.",
   "auth.signup.check.back": "Go to sign in",
   "auth.forgot.title": "Reset your password",

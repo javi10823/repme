@@ -75,6 +75,7 @@ export const auth = {
   "auth.claim.err.missing": "Escribe tu código de invitación y tu email.",
   "auth.claim.check.body": "Si el código es válido, te enviamos una invitación a {email}. Ábrela, elige una contraseña y entrarás directo a RepMe.",
   "auth.claim.noInvite": "Esa cuenta de Google no tiene una invitación. Para crear una cuenta necesitas un código de invitación.",
+  "auth.claim.providerError": "No se pudo completar el inicio de sesión con Google (falla de configuración, no de tu cuenta). Entrá con email y contraseña mientras lo arreglamos.",
   "auth.claim.linkError": "El enlace venció o ya se usó. Inicia sesión o pide uno nuevo.",
   "auth.signup.check.back": "Ir a iniciar sesión",
   "auth.forgot.title": "Restablece tu contraseña",

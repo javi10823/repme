@@ -69,6 +69,7 @@ const input = { code: ' rm-ab12 cd34 ', email: ' Ana@Example.COM ', method: 'goo
     assert.equal(authUrlError('', '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid'), 'other');
     assert.equal(authUrlError('?error=server_error&error_description=Signups%20not%20allowed', ''), 'no_invite');
     assert.equal(authUrlError('?google=ok', '#type=recovery&access_token=x'), null);
+    assert.equal(authUrlError('?error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange+external+code%3A+4%2F0A', ''), 'provider');
     assert.equal(authUrlError('', ''), null);
   });
   await test('the claim route has its own strict per-IP limit', () => {
