@@ -20,7 +20,7 @@ import { isSensitiveSector } from './schema';
 
 export const EXTRACT_MAX_OUTPUT = 4000;
 
-export async function analyzePersona(userId: string, owner: OwnerInput & { sitio?: string | null; rubro_declarado?: string | null }) {
+export async function analyzePersona(userId: string, owner: OwnerInput & { sitio?: string | null }) {
   const fetcher = createFetcher({ timeoutMs: 6_000 });
   const site = owner.sitio?.trim() ? await readCompanySite(owner.sitio, fetcher, { signal: AbortSignal.timeout(20_000) }) : null;
   const pages = [...(site?.fuentes ?? [])];
@@ -33,7 +33,6 @@ export async function analyzePersona(userId: string, owner: OwnerInput & { sitio
   }
   const req = buildExtractRequest(owner, pages, randomBytes(9).toString('base64url'));
   if (!req.catalog.length) throw new ApiError(422, 'PERSONA_NO_SOURCES', site?.error ? `No pude leer el sitio (${site.error}) y no hay texto pegado ni notas.` : 'Pegá algo o escribí el sitio de la empresa.');
-  if (owner.rubro_declarado && isSensitiveSector(owner.rubro_declarado)) throw new ApiError(422, 'PERSONA_SENSITIVE', 'El rubro salud está bloqueado hasta la revisión legal.');
   let resp;
   try {
     resp = await callAI({ kind: 'other', userId, label: 'persona:extract' }, {
