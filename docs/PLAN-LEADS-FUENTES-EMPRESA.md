@@ -76,3 +76,11 @@ Nada de LinkedIn ni redes; no comprar bases de contactos; no saltear captchas ni
 
 ## 7. Recomendación
 Empezar por **F1 (Argentina)** y **F5 (señales)**: gratis, cubren el país donde ya se envía y atacan el cuello de botella medido (señal fechada). Después México (DENUE es lo más potente para descubrir parecidas: actividad + tamaño + sitio en una sola API), Chile y Uruguay. Apollo Basic solo si F1–F5 dejan el área de IT sin resolver y el dueño acepta su origen.
+
+## 8. Resultados de F1 y de la prueba de Apollo (2026-12-15)
+**Decisión del dueño:** no guardar el padrón entero en la base. Medido: 977.045 sociedades con fines de lucro y actividad vigente; 301.765 en industria y logística. No trae tamaño ni sitio ni decisor, así que no sirve para descubrir.
+- **Hecho (sin base de datos):** `scripts/empresas-ar.ts` arma un índice local fuera del repo (`~/.repme-data/empresas/`, 969.668 sociedades, 39 MB) y consulta por el CUIT que la empresa publica en su sitio o por nombre. `src/lib/empresas/ar.ts` y `rubros.ts` son lógica pura con pruebas.
+- **Cobertura del RNS** sobre 18 empresas de P-PYME: 11 por nombre, 2 ambiguas, 5 sin dato. Por nombre, 1 de 5 coincidencias apuntaba a otra empresa: solo el CUIT del sitio cuenta como dato; el nombre es una pista. Fechas de relleno (1901-01-01) se tratan como sin dato.
+- **IGJ:** autoridades y socios sin fecha de designación y solo CABA; no sirve para «dueño al frente». No se carga.
+- **Apollo, búsqueda de empresas** (1 crédito, Argentina, 101–1000 empleados, fundada antes de 2011, rubros industria y logística): 1.298 empresas. En la página de 100 vienen año de fundación (100 %), dominio (93 %), NAICS (100 %) y SIC (90 %); **no** vienen empleados, ciudad ni área. Hay ruido: agencias de personal y laboratorios. Contrastado con el RNS, el año difiere unos años en algunos casos (SECIN: 1978 contra 1974).
+- **Conclusión:** Apollo es la fuente para descubrir y filtrar por año, rubro y tamaño; el RNS verifica antigüedad y actividad oficial. El tamaño por área y los avisos de empleo exigen enriquecer (1 crédito por empresa), a evaluar solo para las finalistas.
