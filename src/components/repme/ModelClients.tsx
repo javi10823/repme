@@ -152,7 +152,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   const [codigo, setCodigo] = useState(base?.codigo ?? 'P-');
   const [nombre, setNombre] = useState(base?.nombre ?? '');
   const [sitio, setSitio] = useState(''); const [texto, setTexto] = useState('');
-  const [porQue, setPorQue] = useState(''); const [obj, setObj] = useState(''); const [nombres, setNombres] = useState(''); const [empresa, setEmpresa] = useState('');
+  const [porQue, setPorQue] = useState(''); const [obj, setObj] = useState(''); const [nombres, setNombres] = useState(''); const [empresa, setEmpresa] = useState(base?.perfil.empresa.nombre?.valor ?? '');
   const [origen, setOrigen] = useState<Ejemplar['origen']>('frío'); const [estado, setEstado] = useState<Ejemplar['estado']>('en negociación');
   const [consent, setConsent] = useState(false);
   const [puertas, setPuertas] = useState<Puertas>(base?.puertas ?? EMPTY_PUERTAS);
@@ -169,7 +169,8 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
     if (!perfil) return;
     setBusy('save'); setErr(null);
     const nuevo: Ejemplar | null = an && nuevoCliente ? { rubro: perfil.empresa.rubro?.valor ?? null, etapa: (ETAPAS as readonly string[]).includes(perfil.empresa.etapa?.valor ?? '') ? perfil.empresa.etapa!.valor as Ejemplar['etapa'] : null, tamano: /^\d+-\d+$/.test(perfil.empresa.tamano?.valor ?? '') ? perfil.empresa.tamano!.valor.split('-').map(Number) as [number, number] : null, rol: perfil.decisor.abre?.valor ?? null, pais: puertas.paises[0] ?? null, origen, estado } : null;
-    const persona = { codigo, nombre: nombre || codigo, puertas, perfil, ejemplares: [...(base?.ejemplares ?? []), ...(nuevo ? [nuevo] : [])] };
+    const perfilFinal: Profile = { ...perfil, empresa: { ...perfil.empresa, nombre: empresa.trim() ? ownerClaim(empresa.trim()) : null } };
+    const persona = { codigo, nombre: nombre || codigo, puertas, perfil: perfilFinal, ejemplares: [...(base?.ejemplares ?? []), ...(nuevo ? [nuevo] : [])] };
     const r = await call<{ version: number }>('POST', '/api/persona', { action: 'save', persona, change_reason: reason || 'Ajuste del dueño', report: an?.report });
     setBusy(''); if (r.ok) onSaved(); else setErr(r.message);
   };
@@ -180,7 +181,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
       <Field label="Código" hint="Ej.: P-PYME, P-FOUNDER-IA"><input className={inp} value={codigo} disabled={!!base} onChange={e => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} /></Field>
       <Field label="Nombre"><input className={inp} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Pyme consolidada con IT mínimo" /></Field>
       <Field label="Sitio de la empresa del cliente" hint="RepMe lo lee con su propio lector (hasta 5 páginas). Nunca redes ni agregadores."><input className={inp} value={sitio} onChange={e => setSitio(e.target.value)} placeholder="empresa.com.ar" /></Field>
-      <Field label="Empresa del cliente" hint="Se oculta en tus notas; RepMe la busca en la web pública (nunca redes) para completar la ficha con datos citados."><input className={inp} value={empresa} onChange={e => setEmpresa(e.target.value)} placeholder="Grupo Ejemplo S.A." /></Field>
+      <Field label="Empresa del cliente" hint="Se oculta en tus notas; RepMe la busca en la web pública (nunca redes) para completar la ficha con datos citados. Se guarda para mostrarla en la ficha (ej.: Nombre · ciudad); nunca se usa para buscar leads."><input className={inp} value={empresa} onChange={e => setEmpresa(e.target.value)} placeholder="Grupo Ejemplo S.A." /></Field>
       <Field label="Personas a ocultar (coma)" hint="El cliente y terceros: se reemplazan por [NOMBRE] en todo lo que se envía."><input className={inp} value={nombres} onChange={e => setNombres(e.target.value)} /></Field>
     </div>
     <Field label="Lo que sepas del cliente"><textarea className={`${inp} min-h-40 py-2`} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Pegá notas de la venta, un email, la propuesta, o el texto del LinkedIn de la persona (RepMe no entra a LinkedIn: lo pegás vos)." /></Field>
@@ -270,7 +271,8 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
   const chips = (xs: string[], tone: 'green' | 'red') => xs.length ? xs.map(x => <Chip key={x} tone={tone}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>;
   const gates = [g.empleados ? `${g.empleados.min} a ${g.empleados.max} empleados` : null, g.antiguedad_min != null ? `${g.antiguedad_min}+ años` : null, g.paises.length ? g.paises.join(', ') : null, g.etapas.length ? g.etapas.join(', ') : null, g.dueno_al_frente != null ? (g.dueno_al_frente ? 'dueño al frente' : 'sin dueño al frente') : null, g.it_max != null ? `IT hasta ${g.it_max}` : null].filter((x): x is string => !!x);
-  const initials = (p.codigo.replace(/^P-/, '').slice(0, 2) || 'P').toUpperCase();
+  const empresaNombre = p.perfil.empresa.nombre?.valor ?? null;
+  const initials = ((empresaNombre ?? p.codigo.replace(/^P-/, '')).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || 'P').toUpperCase();
   const rubro = p.perfil.empresa.rubro?.valor, pais = p.perfil.empresa.pais?.valor, tam = p.perfil.empresa.tamano?.valor;
   const sub = [rubro, pais, tam ? `${tam} personas` : null].filter(Boolean).join(' · ');
   const TABS: [typeof tab, string][] = [['resumen', 'Resumen'], ['detalle', 'Empresa y decisor'], ['senales', 'Señales'], ['reglas', 'Reglas de búsqueda'], ['versiones', 'Versiones']];
@@ -283,7 +285,8 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 basis-80">
             <div className="flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>{p.codigo} · v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip></div>
-            <h2 className="mt-2 text-[26px] font-bold leading-tight">{p.nombre}</h2>
+            <h2 className="mt-2 text-[26px] font-bold leading-tight">{empresaNombre ?? p.nombre}</h2>
+            {empresaNombre && <p className="text-[16px] font-semibold text-ink2">{p.nombre}</p>}
             {sub && <p className="mt-1 text-[14px] text-ink2">{sub}</p>}
           </div>
       <div className="flex flex-wrap gap-1"><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Ficha de búsqueda'}</Btn><Btn v="primary" onClick={onNew}>Nueva versión</Btn><button onClick={onDel} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
@@ -297,7 +300,7 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         <div><p className="text-[12px] font-semibold text-ink3">La empresa</p><p className="mt-1 text-[15px]">{res.empresa ?? 'Todavía no hay datos confirmados de la empresa.'}</p></div>
         <div><p className="text-[12px] font-semibold text-ink3">La persona que decide</p><p className="mt-1 text-[15px]">{res.decisor ?? 'Todavía no hay datos confirmados del decisor.'}</p></div>
       </div>
-      <p className="mt-3 text-[12px] text-ink3">Armado solo con lo confirmado (dato o dueño). RepMe no guarda el nombre de la empresa ni de la persona: para recordarlos, escribilos en «Nombre» con «Nueva versión».</p></Card>
+      <p className="mt-3 text-[12px] text-ink3">Armado solo con lo confirmado (dato o dueño). El nombre de la empresa lo escribís vos en «Nueva versión» (campo «Empresa del cliente»); RepMe no lo busca ni lo usa para encontrar leads.</p></Card>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {stat('Verificado', <span className="text-ok">{h.pct_dato} %</span>, `${h.dato} de ${h.total} afirmaciones con cita`)}
       {stat('Dueño', h.dueno, 'lo que sabés vos')}

@@ -29,6 +29,7 @@ const many = z.array(ClaimSchema).max(12).default([]);
 export const ProfileSchema = z.object({
   empresa: z.object({
     rubro: one, pais: one, modelo: one,
+    nombre: one,    // how the owner calls the client company; owner-written, only for display (never searched, never a verified fact)
     etapa: one,     // valor ∈ ETAPAS
     tamano: one,    // valor "min-max" (personas)
     financiacion: many, eventos: many, busquedas: many,
