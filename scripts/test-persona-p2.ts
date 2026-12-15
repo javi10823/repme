@@ -101,6 +101,8 @@ const fake: SiteFetcher = async (url) => {
     const h = '<a href="/en-en/pages/empresa">Company</a><a href="/pages/empresa">Empresa</a><a href="/en-en/pages/clientes">Clients</a><a href="/pages/novedades">Novedades</a>';
     assert.deepEqual(companyLinks(h, 'https://x.example/'), ['https://x.example/pages/empresa', 'https://x.example/pages/clientes', 'https://x.example/pages/novedades']);
     assert.deepEqual(companyLinks('<a href="/es/empresa">E</a><a href="/en/empresa">C</a>', 'https://x.example/es/'), ['https://x.example/es/empresa']);
+    // the server was redirected to /en-en/ (geolocation) but we asked for /: pages are read without the language segment
+    assert.deepEqual(companyLinks('<a href="/en-en/pages/empresa">C</a>', 'https://x.example/en-en', 4, 'https://x.example/'), ['https://x.example/pages/empresa']);
   });
   await test('rootDomain: another subdomain of the company is its own site, not the web', () => {
     assert.equal(rootDomain('site.cruci-ficticio.com.ar'), 'cruci-ficticio.com.ar'); assert.equal(rootDomain('www.ejemplo.io'), 'ejemplo.io');

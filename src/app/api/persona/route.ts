@@ -17,6 +17,10 @@ import { personaToSearchSpec, searchSpecText } from '@/lib/persona/to-search';
 import { labelLead } from '@/lib/persona/label';
 import { ETAPAS } from '@/lib/persona/schema';
 
+// The persona reader visits client sites, many in Latin America that geolocate the visitor: read them from São Paulo so they
+// answer in their own language (a US server gets the English copy). Owner-only route, the extra latency to the database is fine.
+export const preferredRegion = 'gru1';
+
 export const runtime = 'nodejs';
 export const maxDuration = 90;
 

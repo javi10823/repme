@@ -27,9 +27,10 @@ const LOCALE = /^\/[a-z]{2}(?:[-_][a-z]{2})?(?=\/|$)/i;
 
 /** Same-site links that describe the company, best first. A translated copy of a page (/en-en/empresa next to /empresa) counts once,
  *  and is always read in the home page's language. Pure. */
-export function companyLinks(html: string, pageUrl: string, max = 4): string[] {
+export function companyLinks(html: string, pageUrl: string, max = 4, requestedUrl?: string): string[] {
   const base = new URL(pageUrl); const host = bare(base.hostname);
-  const homeLocale = LOCALE.exec(base.pathname)?.[0].toLowerCase() ?? '';
+  // The language is the one of the address we ASKED for: a site that geolocates may redirect our server (abroad) to /en-en/.
+  const homeLocale = LOCALE.exec(new URL(requestedUrl ?? pageUrl).pathname)?.[0].toLowerCase() ?? '';
   const homeKey = base.pathname.replace(LOCALE, '').replace(/\/$/, '') || '/';
   const picked = new Map<string, string>(); // key = path without the language segment; insertion order = page order
   for (const m of String(html).matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi)) {
@@ -64,7 +65,7 @@ export async function readCompanySite(input: string, fetcher: SiteFetcher, opts:
   if (!home.ok) return { ...res, error: `sitio_no_disponible:${home.reason}` };
   if (!add(start, home.url, home.html)) return { ...res, error: res.descartadas.length ? 'red_o_agregador' : 'sin_texto' };
   res.tecnologia = techFingerprint(home.html);
-  for (const url of companyLinks(home.html, home.url, maxPages - 1)) {
+  for (const url of companyLinks(home.html, home.url, maxPages - 1, start)) {
     if (opts.signal?.aborted) break;
     const r = await fetcher(url, opts.signal);
     if (!r.ok) { res.descartadas.push({ url, motivo: r.reason }); continue; }
