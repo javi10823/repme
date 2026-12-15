@@ -2,7 +2,8 @@
 import { type ReactNode, type SelectHTMLAttributes } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { sb } from '@/lib/supabase-browser';
-import type { Claim, Persona, Profile, Puertas } from '@/lib/persona/schema';
+import { SINGLE_FIELDS, type Claim, type FieldPath, type Persona, type Profile, type Puertas } from '@/lib/persona/schema';
+import { RUBROS } from '@/lib/empresas/rubros';
 import { moverNombreEmpresa } from '@/lib/persona/clientes';
 
 export type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
@@ -34,8 +35,29 @@ export const Field = ({ label, hint, children }: { label: string; hint?: string;
 export const BADGE: Record<Claim['tipo'], { t: string; tone: 'green' | 'blue' | 'gray' }> = { dato: { t: 'Con cita', tone: 'green' }, 'dueño': { t: 'Lo sabés vos', tone: 'blue' }, inferencia: { t: 'Suposición', tone: 'gray' } };
 export const NIVEL = (n: string) => n === 'patrón' ? 'Patrón' : n === 'hipótesis' ? 'Hipótesis' : n;
 
-export const SINGLES: [string, string][] = [['empresa.rubro', 'Rubro'], ['empresa.pais', 'País'], ['empresa.modelo', 'Modelo de negocio'], ['empresa.etapa', 'Etapa'], ['empresa.tamano', 'Tamaño (personas)'], ['decisor.abre', 'Quien abre la puerta'], ['decisor.evalua', 'Quien evalúa'], ['decisor.firma', 'Quien firma']];
-export const LISTS: [string, string][] = [['empresa.financiacion', 'Financiación'], ['empresa.eventos', 'Eventos fechados'], ['empresa.busquedas', 'Búsquedas laborales'], ['dolores', 'Dolores'], ['disparadores', 'Disparadores de compra'], ['senales', 'Señales públicas'], ['objeciones', 'Objeciones'], ['por_que_compro', 'Por qué compró'], ['vocabulario', 'Vocabulario'], ['anti_patrones', 'A quién NO buscar'], ['angulo', 'Ángulo del mensaje']];
+/** The profile on screen, by group (the schema does not change: every path comes from SINGLE_FIELDS / LIST_FIELDS and the type below fails to compile if one is left out). */
+export const ETIQUETA: Record<FieldPath, string> = {
+  'empresa.rubro': 'Rubro', 'empresa.pais': 'País', 'empresa.modelo': 'Modelo de negocio', 'empresa.etapa': 'Etapa', 'empresa.tamano': 'Tamaño (personas)', 'empresa.financiacion': 'Financiación',
+  'decisor.abre': 'Quién abre la puerta', 'decisor.evalua': 'Quién evalúa', 'decisor.firma': 'Quién firma',
+  disparadores: 'Disparadores de compra', 'empresa.eventos': 'Eventos fechados del cliente',
+  senales: 'Señales públicas', 'empresa.busquedas': 'Avisos de empleo',
+  dolores: 'Dolores',
+  por_que_compro: 'Por qué compró', objeciones: 'Objeciones', vocabulario: 'Vocabulario', angulo: 'Ángulo del mensaje',
+  anti_patrones: 'A quién NO buscar',
+};
+export const GRUPOS = [
+  { titulo: 'La empresa', campos: ['empresa.rubro', 'empresa.pais', 'empresa.modelo', 'empresa.etapa', 'empresa.tamano', 'empresa.financiacion'] },
+  { titulo: 'Quién decide', campos: ['decisor.abre', 'decisor.evalua', 'decisor.firma'] },
+  { titulo: 'Antes de comprar', campos: ['disparadores', 'empresa.eventos'] },
+  { titulo: 'Lo que se ve desde afuera', campos: ['senales', 'empresa.busquedas'] },
+  { titulo: 'Dolores', campos: ['dolores'] },
+  { titulo: 'Para el mensaje', campos: ['por_que_compro', 'objeciones', 'vocabulario', 'angulo'] },
+  { titulo: 'A quién no buscar', campos: ['anti_patrones'] },
+] as const satisfies readonly { titulo: string; campos: readonly FieldPath[] }[];
+const _todosEnGrupos: Exclude<FieldPath, (typeof GRUPOS)[number]['campos'][number]> extends never ? true : never = true; void _todosEnGrupos;
+export const esSingular = (path: string) => (SINGLE_FIELDS as readonly string[]).includes(path);
+export const etiquetaDe = (campo: string) => (ETIQUETA as Record<string, string>)[campo] ?? campo;
+export const MAX_LINEAS = 12;
 export const get = (p: Profile, path: string) => path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], p);
 export function setPath(p: Profile, path: string, v: unknown): Profile {
   const out = structuredClone(p); const ks = path.split('.'); let o = out as unknown as Record<string, unknown>;
@@ -59,6 +81,31 @@ export function Footprint({ h }: { h: Huella }) {
 
 export const csv = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
 export const numOrNull = (s: string) => (s.trim() === '' || !Number.isFinite(Number(s)) ? null : Math.round(Number(s)));
+/** «1.000» and «1 000» are one thousand (dots and spaces as thousands separators); «2,5» or letters are not a whole number → null. */
+export function numMiles(s: string): number | null {
+  const t = s.trim().replace(/\s/g, ''); if (!t) return null;
+  if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ''));
+  return /^\d+$/.test(t) ? Number(t) : null;
+}
+
+/** Country names (and the usual short forms) → ISO code. Used to read the rules, to suggest them from the profile and to show names. */
+export const COUNTRY: Record<string, string> = { argentina: 'AR', uruguay: 'UY', chile: 'CL', paraguay: 'PY', bolivia: 'BO', peru: 'PE', 'perú': 'PE', colombia: 'CO', mexico: 'MX', 'méxico': 'MX', brasil: 'BR', brazil: 'BR', 'españa': 'ES', spain: 'ES', 'estados unidos': 'US', 'ee. uu.': 'US', 'ee.uu.': 'US', eeuu: 'US', usa: 'US', 'united states': 'US', canada: 'CA', 'canadá': 'CA' };
+export const PAIS_NOMBRE: Record<string, string> = { AR: 'Argentina', UY: 'Uruguay', CL: 'Chile', PY: 'Paraguay', BO: 'Bolivia', PE: 'Perú', CO: 'Colombia', MX: 'México', BR: 'Brasil', ES: 'España', US: 'Estados Unidos', CA: 'Canadá' };
+const sinTildes = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const PAIS_POR_NOMBRE = new Map(Object.entries(COUNTRY).map(([k, v]) => [sinTildes(k), v]));
+/** «Argentina (AR)» for a known code, the bare code otherwise. */
+export const nombrePais = (cc: string) => PAIS_NOMBRE[cc] ? `${PAIS_NOMBRE[cc]} (${cc})` : cc;
+/** Reads «Argentina, UY, chile»: names or two-letter codes. What it cannot read is returned apart so the screen can say so instead of dropping it. */
+export function leerPaises(raw: string): { codigos: string[]; desconocidos: string[] } {
+  const codigos: string[] = [], desconocidos: string[] = [];
+  for (const t of csv(raw)) {
+    const cc = PAIS_POR_NOMBRE.get(sinTildes(t)) ?? (/^[A-Za-z]{2}$/.test(t) ? t.toUpperCase() : null);
+    if (!cc) desconocidos.push(t); else if (!codigos.includes(cc)) codigos.push(cc);
+  }
+  return { codigos: codigos.slice(0, 30), desconocidos };
+}
+/** Industries suggested to the owner: the labels of the fixed table the rules are matched against (empresas/rubros.ts). */
+export const RUBROS_SUGERIDOS: string[] = Object.values(RUBROS).map(r => r.label);
 
 export const EMPTY_PUERTAS: Puertas = { empleados: null, antiguedad_min: null, paises: [], etapas: [], dueno_al_frente: null, it_max: null, rubros_excluidos: [], rubros_incluidos: [] };
 

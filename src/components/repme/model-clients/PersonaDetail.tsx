@@ -6,13 +6,13 @@ import { Btn, Card, Chip, Spinner } from '../ui';
 import { eventosDelPerfil, NUCLEO_LABEL, nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
 import { ESTADOS_EJEMPLAR, ORIGENES, type Ejemplar, type Persona, type Profile } from '@/lib/persona/schema';
 import { evidenceFootprint, personaLevel } from '@/lib/persona/validate-claims';
-import { explicarNivel, hayCambios, nombreDeCliente, perfilDeVersion, resumenEdicion, textoCambios } from '@/lib/persona/clientes';
+import { errorDePuertas, explicarNivel, hayCambios, nombreDeCliente, perfilDeVersion, resumenEdicion, snapshotDeReport, textoCambios } from '@/lib/persona/clientes';
 import { call, Field, guardarPersona, inp, Listed, NIVEL, pctConf, Select } from './shared';
 import { ProfileView } from './ProfileView';
-import { PuertasEditor } from './PuertasEditor';
+import { PuertasEditor, ReglasView } from './PuertasEditor';
 
-/** A saved version with its profile and model clients (the rules live in another table and are not versioned). */
-type Ver = { version: number; change_reason: string; report: { dato?: number; dueno?: number; inferencia?: number } | null; created_at: string; profile: unknown; ejemplares: Ejemplar[] };
+/** A saved version with its profile and model clients (the rules and the name are in report.snapshot from 15/12/2026 on). */
+type Ver = { version: number; change_reason: string; report: { dato?: number; dueno?: number; inferencia?: number; snapshot?: unknown } | null; created_at: string; profile: unknown; ejemplares: Ejemplar[] };
 type Draft = Pick<Persona, 'codigo' | 'nombre' | 'puertas' | 'perfil' | 'ejemplares'>;
 const toDraft = (p: Listed): Draft => structuredClone({ codigo: p.codigo, nombre: p.nombre, puertas: p.puertas, perfil: p.perfil, ejemplares: p.ejemplares });
 
@@ -20,7 +20,7 @@ function VersionRow({ v, prev, open, onToggle }: { v: Ver; prev: Ver | null; ope
   const perfil = perfilDeVersion(v.profile); const pPrev = prev ? perfilDeVersion(prev.profile) : null;
   const h = perfil ? evidenceFootprint(perfil) : null;
   const pc = h ? pctConf(h.dato, h.dueno, h.total) : 0;
-  const cambio = !perfil ? 'Sin datos legibles' : prev && !pPrev ? 'Sin datos de la versión anterior' : textoCambios(prev && pPrev ? { perfil: pPrev, ejemplares: prev.ejemplares } : null, { perfil, ejemplares: v.ejemplares });
+  const cambio = !perfil ? 'Sin datos legibles' : prev && !pPrev ? 'Sin datos de la versión anterior' : textoCambios(prev && pPrev ? { perfil: pPrev, ejemplares: prev.ejemplares, snapshot: snapshotDeReport(prev.report) } : null, { perfil, ejemplares: v.ejemplares, snapshot: snapshotDeReport(v.report) });
   return <li>
     <button onClick={onToggle} aria-expanded={open} aria-label={`Ver la versión ${v.version}`} className="block w-full text-left">
       <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><b>v{v.version}</b> · {v.change_reason}</span><span className="shrink-0 text-ink2">{h ? `${pc} % confirmado` : 'sin datos'}</span></div>
@@ -72,8 +72,7 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
   const listo = nucleo.filter(n => n.ok).length;
   const pct = pctConf(h.dato, h.dueno, h.total);
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
-  const chips = (xs: string[], tone: 'green' | 'red') => xs.length ? xs.map(x => <Chip key={x} tone={tone}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>;
-  const gates = [g.empleados ? `${g.empleados.min} a ${g.empleados.max} empleados` : null, g.antiguedad_min != null ? `${g.antiguedad_min}+ años` : null, g.paises.length ? g.paises.join(', ') : null, g.etapas.length ? g.etapas.join(', ') : null, g.dueno_al_frente != null ? (g.dueno_al_frente ? 'dueño al frente' : 'sin dueño al frente') : null, g.it_max != null ? `IT hasta ${g.it_max}` : null].filter((x): x is string => !!x);
+  const errorReglas = editing ? errorDePuertas(cur.puertas) : null;
   // The title is always the perfil's name; the client company's name lives in the model clients list.
   const rubro = cur.perfil.empresa.rubro?.valor, pais = cur.perfil.empresa.pais?.valor, tam = cur.perfil.empresa.tamano?.valor;
   const sub = [rubro, pais, tam ? `${tam} personas` : null].filter(Boolean).join(' · ');
@@ -82,7 +81,7 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
   const descartar = () => { if (cambios && !window.confirm('¿Descartar los cambios sin guardar?')) return; setDraft(null); setMotivo(null); setErr(null); };
   const volver = () => { if (cambios && !window.confirm('Tenés cambios sin guardar. ¿Salir igual?')) return; onBack(); };
   const guardar = async () => {
-    if (!draft || !cambios) return;
+    if (!draft || !cambios || errorReglas) return;
     setBusy(true); setErr(null);
     const r = await guardarPersona(draft, (motivo ?? auto).trim() || auto || 'Ajuste del dueño', null, p.version);
     setBusy(false);
@@ -137,25 +136,23 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
         {eventos.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Ninguno todavía. Se completan al leer el sitio y al agregar «Eventos fechados» o «Señales públicas» en la ficha.</p> : <ul className="mt-3 divide-y divide-line">{eventos.slice(0, 8).map((e, i) => <li key={i} className="flex items-start gap-2 py-1.5 text-[13px]"><Chip tone={e.vigente ? 'green' : undefined}>{e.fecha ? e.fecha.slice(0, e.precision === 'año' ? 4 : 7) : 'sin fecha'}</Chip><span className="min-w-0 flex-1">{e.texto}</span><span className="shrink-0 text-ink3">{e.tipo === 'empleo' ? 'empleo' : e.tipo === 'senal' ? 'señal' : 'evento'}</span></li>)}</ul>}</Card>
     </div>}
     {tab === 'reglas' && <div className="space-y-3">
-      {editing
-        ? <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas</h4><p className="mb-2 mt-1 text-[12px] text-ink2">Las aplica el código al etiquetar un lead. Si falta un dato o encajan dos perfiles, queda «dudoso» y decidís vos.</p><PuertasEditor v={cur.puertas} onChange={puertas => setDraft(d => (d ? { ...d, puertas } : d))} /></Card>
-        : <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas</h4>
-          <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros incluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_incluidos, 'green')}</div>
-          <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros excluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_excluidos, 'red')}</div>
-          <p className="mt-3 text-[12px] font-semibold text-ink3">Otras reglas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>}
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas</h4>
+        {editing
+          ? <><p className="mb-2 mt-1 text-[12px] text-ink2">Las aplica el código al etiquetar un lead. Si falta un dato o encajan dos perfiles, queda «dudoso» y decidís vos.</p><PuertasEditor v={cur.puertas} onChange={puertas => setDraft(d => (d ? { ...d, puertas } : d))} /></>
+          : <ReglasView g={g} />}</Card>
       <Card><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><p className="mt-0.5 text-[12px] text-ink2">RepMe todavía no busca con esta ficha: copiala y usala en tu buscador.{editing && ' La ficha se actualiza cuando guardás los cambios.'}</p><pre className="mt-2 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
     </div>}
     {tab === 'historial' && <div className="grid gap-3 md:grid-cols-2">
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Evolución por versión</h4>
-        <p className="mt-1 text-[12px] text-ink2">Tocá una versión para leer su perfil. Las reglas no se versionan: no figuran acá.</p>
+        <p className="mt-1 text-[12px] text-ink2">Tocá una versión para leer su perfil.{orden?.some(v => !snapshotDeReport(v.report)) && ' Las reglas se guardan por versión desde el 15/12/2026.'}</p>
         {orden === null ? <Spinner /> : orden.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Sin historial.</p> : <ul className="mt-3 space-y-3">{orden.map((v, i) => <VersionRow key={v.version} v={v} prev={orden[i + 1] ?? null} open={openV === v.version} onToggle={() => setOpenV(openV === v.version ? null : v.version)} />)}</ul>}</Card>
     </div>}
     {editing && <div className="sticky bottom-0 z-10 rounded-2xl border border-line bg-surface p-3 shadow-lg">
-      {err && <p role="alert" className="mb-2 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
+      {(err || errorReglas) && <p role="alert" className="mb-2 rounded-xl bg-errbg p-3 text-[14px] text-err">{err ?? `${errorReglas} (pestaña Reglas).`}</p>}
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-60 flex-1"><Field label="Motivo" hint={cambios ? 'Opcional: se completa solo con lo que hiciste.' : 'Todavía no cambiaste nada.'}><input className={inp} value={motivo ?? auto} onChange={e => setMotivo(e.target.value)} disabled={!cambios} /></Field></div>
         <Btn v="ghost" onClick={descartar} disabled={busy}>Descartar</Btn>
-        <Btn v="primary" onClick={guardar} disabled={busy || !cambios}>{busy ? <Spinner /> : null} Guardar cambios</Btn>
+        <Btn v="primary" onClick={guardar} disabled={busy || !cambios || !!errorReglas}>{busy ? <Spinner /> : null} Guardar cambios</Btn>
       </div>
     </div>}
   </div>;

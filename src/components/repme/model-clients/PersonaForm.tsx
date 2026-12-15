@@ -8,11 +8,12 @@ import { Btn, Card, Spinner } from '../ui';
 import { cleanPasted } from '@/lib/persona/clean-paste';
 import { mergeProfiles } from '@/lib/persona/merge';
 import { evidenceFootprint } from '@/lib/persona/validate-claims';
-import { Analysis, call, CODIGO_OK, codigoDesdeNombre, csv, EMPTY_PUERTAS, Field, Footprint, guardarPersona, inp, Listed, Select } from './shared';
+import { Analysis, call, CODIGO_OK, codigoDesdeNombre, COUNTRY, csv, EMPTY_PUERTAS, Field, guardarPersona, inp, Listed, Select } from './shared';
+import { errorDePuertas } from '@/lib/persona/clientes';
+import { ResultadoAnalisis } from './ResultadoAnalisis';
 import { ProfileView } from './ProfileView';
 import { PuertasEditor } from './PuertasEditor';
 
-const COUNTRY: Record<string, string> = { argentina: 'AR', uruguay: 'UY', chile: 'CL', paraguay: 'PY', bolivia: 'BO', peru: 'PE', 'perú': 'PE', colombia: 'CO', mexico: 'MX', 'méxico': 'MX', brasil: 'BR', brazil: 'BR', 'españa': 'ES', spain: 'ES', 'estados unidos': 'US', 'ee. uu.': 'US', 'ee.uu.': 'US', eeuu: 'US', usa: 'US', 'united states': 'US', canada: 'CA', 'canadá': 'CA' };
 /** Gates suggested from the profile, only where the owner left them empty: country, stage and size come straight from the claims. */
 function suggestGates(p: Profile, g: Puertas): Puertas {
   const out = { ...g };
@@ -95,14 +96,7 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
       {prevBusy && !preview ? <p className="mt-1"><Spinner /></p> : <pre className="mt-1 whitespace-pre-wrap font-sans">{preview ? [preview.pegado, preview.notas].filter(Boolean).join('\n\n') || '(vacío)' : ''}</pre>}
     </details>
     {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
-    {an && <div className="mt-4 rounded-xl border border-line p-3 text-[13px]">
-      <Footprint h={evidenceFootprint(perfil ?? an.perfil)} />
-      <p className="mt-2">Fuentes: {an.fuentes.map(f => f.etiqueta === 'web' ? `${f.url} (web)` : f.url ?? f.etiqueta ?? f.id).join(' · ') || 'ninguna'}</p>
-      {an.web === null && <p className="text-ink2">{an.fuentes.some(f => /^s\d/.test(f.id)) ? 'Sin búsqueda web: está apagada en Admin → Fuentes.' : `Sin búsqueda web: necesita el sitio de la empresa${an.sitio_error ? ` (${an.sitio_error})` : ''}.`}</p>}
-      {an.tecnologia.length > 0 && <p>Tecnología visible: {an.tecnologia.join(', ')}</p>}
-      {(an.sitio_descartadas.length > 0 || an.report.fuentes_descartadas.length > 0) && <p className="text-ink2">Descartado por la regla de redes y agregadores: {[...an.sitio_descartadas.map(d => `${d.url} (${d.motivo})`), ...an.report.fuentes_descartadas.map(d => `${d.id} (${d.motivo})`)].join(' · ')}</p>}
-      {an.report.descartados.length > 0 && <details className="mt-1"><summary className="cursor-pointer">{an.report.descartados.length} afirmaciones descartadas por no tener base</summary><ul className="mt-1 list-disc pl-5">{an.report.descartados.map((d, i) => <li key={i}>{d.campo}: {d.valor} ({d.motivo})</li>)}</ul></details>}
-    </div>}
+    {an && <ResultadoAnalisis an={an} h={evidenceFootprint(perfil ?? an.perfil)} />}
     {perfil && <>
       <ProfileView p={perfil} editable onChange={setPerfil} urls={urls} />
       <h4 className="mt-5 text-[13px] font-bold uppercase tracking-wide text-ink3">Reglas</h4>
@@ -110,7 +104,7 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
       <PuertasEditor key={an ? 'sug' : 'base'} v={puertas} onChange={setPuertas} />
       <div className="mt-4 flex flex-wrap items-end gap-2">
         <div className="min-w-60 flex-1"><Field label="Motivo de esta versión" hint="Opcional: se completa solo."><input className={inp} value={reason} onChange={e => setReason(e.target.value)} /></Field></div>
-        <Btn v="primary" onClick={save} disabled={!!busy || codigoMal || dup}>{busy === 'save' ? <Spinner /> : null} Guardar versión</Btn>
+        <Btn v="primary" onClick={save} disabled={!!busy || codigoMal || dup || !!errorDePuertas(puertas)}>{busy === 'save' ? <Spinner /> : null} Guardar versión</Btn>
       </div>
     </>}
   </Card>;

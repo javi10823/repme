@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cambiosEntre, clientesElegibles, explicarNivel, hayCambios, moverNombreEmpresa, nombreDeCliente, perfilDeVersion, resumenEdicion, textoCambios } from '../src/lib/persona/clientes';
+import { cambiosEntre, clientesElegibles, errorDePuertas, explicarNivel, fraseAnalisis, hayCambios, moverNombreEmpresa, nombreDeCliente, perfilDeVersion, reglasCambiadas, resumenEdicion, snapshotDeReport, textoCambios } from '../src/lib/persona/clientes';
 import { EjemplarSchema, PersonaSchema, ProfileSchema, PuertasSchema, type Ejemplar } from '../src/lib/persona/schema';
 import { personaToSearchSpec, searchSpecText } from '../src/lib/persona/to-search';
 import { personaLevel } from '../src/lib/persona/validate-claims';
@@ -87,6 +87,39 @@ test('automatic reason for «Editar»: what the owner did, empty without changes
   assert.equal(resumenEdicion(base, cur), 'Confirmaste 2 suposiciones · cambiaste las reglas · 1 cliente pasó a convertido');
   assert.equal(hayCambios(base, cur), true);
   assert.equal(resumenEdicion(base, { ...base, ejemplares: [ej({ nombre: 'Z' }), ej({ origen: 'referido' })] }), 'Cambiaste cómo llegó a 1 cliente · cambiaste el nombre de 1 cliente');
+});
+
+test('historial de reglas: con snapshot en las dos versiones suma qué reglas y el nombre; sin snapshot no inventa nada', () => {
+  const snap = (nombre: string, puertas: object) => ({ nombre, puertas: PuertasSchema.parse(puertas) });
+  const a = { ...P1, snapshot: snap('Pyme', { paises: ['AR'], rubros_incluidos: ['Industria'] }) };
+  assert.equal(textoCambios(a, { ...P1, snapshot: snap('Pyme', { paises: ['AR'], rubros_incluidos: ['Industria'] }) }), 'Sin cambios en el perfil');
+  assert.equal(textoCambios(a, { ...P1, snapshot: snap('Pyme', { paises: ['AR', 'UY'], rubros_incluidos: ['Industria', 'Agro'] }) }), 'Cambiaste las reglas: países, rubros incluidos');
+  assert.equal(textoCambios(a, { ...P1, snapshot: snap('Otra pyme', { paises: ['AR'], rubros_incluidos: ['Industria'] }) }), 'Cambiaste el nombre');
+  const P2 = { perfil: ProfileSchema.parse({ empresa: { rubro: c('Fabricación', 'dato') }, decisor: {}, dolores: [c('Sistema lento', 'dueño'), c('Planillas', 'inferencia')] }), ejemplares: [ej()] };
+  assert.equal(textoCambios(a, { ...P2, snapshot: snap('Pyme', { it_max: 3 }) }), '1 suposición confirmada · cambiaste las reglas: países, área de IT, rubros incluidos');
+  assert.equal(textoCambios(a, P2), '1 suposición confirmada', 'si falta el snapshot de una versión, las reglas no se comparan');
+  assert.equal(textoCambios({ ...P1, snapshot: null }, { ...P1, snapshot: snap('X', { paises: ['AR'] }) }), 'Sin cambios en el perfil');
+  assert.deepEqual(reglasCambiadas(PuertasSchema.parse({}), PuertasSchema.parse({ empleados: { min: 1, max: 5 }, dueno_al_frente: true })), ['empleados', 'dueño al frente']);
+});
+test('snapshotDeReport: lee el snapshot guardado y devuelve null si falta o está roto', () => {
+  assert.deepEqual(snapshotDeReport({ dato: 1, snapshot: { nombre: 'P', puertas: { paises: ['AR'] } } })?.puertas.paises, ['AR']);
+  assert.equal(snapshotDeReport({ dato: 1 }), null); assert.equal(snapshotDeReport(null), null);
+  assert.equal(snapshotDeReport({ snapshot: { nombre: 'P', puertas: { paises: ['ARG'] } } }), null);
+});
+test('errorDePuertas: mínimo mayor que máximo o máximo 0 no se pueden guardar', () => {
+  assert.equal(errorDePuertas(PuertasSchema.parse({})), null);
+  assert.equal(errorDePuertas(PuertasSchema.parse({ empleados: { min: 10, max: 50 } })), null);
+  assert.equal(errorDePuertas(PuertasSchema.parse({ empleados: { min: 100, max: 50 } })), 'El mínimo es mayor que el máximo');
+  assert.match(errorDePuertas({ ...PuertasSchema.parse({}), empleados: { min: 0, max: 0 } }) ?? '', /al menos 1/);
+});
+test('fraseAnalisis: cuenta páginas del sitio y públicas sin ids; sin lectura dice el motivo', () => {
+  const h = { dato: 6, dueno: 1, inferencia: 3 };
+  const r = fraseAnalisis({ fuentes: [{ id: 's1', etiqueta: null }, { id: 's2', etiqueta: null }, { id: 's3', etiqueta: 'web' }, { id: 'p1', etiqueta: null }], webApagada: false, sitioError: null }, h);
+  assert.equal(r.frase, 'Leí 2 páginas del sitio y 1 página pública sobre la empresa. 6 cosas tienen cita, 1 la sabés vos y 3 son suposiciones para confirmar.'); assert.equal(r.nota, null);
+  assert.ok(!/\b[spd]\d\b/.test(r.frase));
+  const sin = fraseAnalisis({ fuentes: [{ id: 'p1', etiqueta: null }], webApagada: true, sitioError: 'no se pudo leer' }, { dato: 0, dueno: 1, inferencia: 1 });
+  assert.equal(sin.frase, 'No leí páginas del sitio: no se pudo leer. 0 cosas tienen cita, 1 la sabés vos y 1 es una suposición para confirmar.'); assert.equal(sin.nota, null);
+  assert.match(fraseAnalisis({ fuentes: [{ id: 's1', etiqueta: null }], webApagada: true, sitioError: null }, h).nota ?? '', /apagada en Admin/);
 });
 
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
