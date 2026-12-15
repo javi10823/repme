@@ -186,3 +186,14 @@ El dueño rehízo el enlace a mano en Gmail (el conector envuelve cualquier enla
 | Lozada Viajes | AC | P-PYME | Tibio | 1a27a76eaba13fb8 |
 Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo. Limpro sigue retenida (email greylisted).
 **Cambio de mensaje (decisión del dueño, 2026-12-15)**: no se ofrece más la demo gratis de 1 o 2 días; el discovery se cobra. Frase nueva: «Podemos hacer un discovery exploratorio para ver qué dolores o cuellos de botella tienen hoy, o acelerar procesos o tareas que estén lentos por falta de personal.» El enlace va como «Más sobre mí en javierolivieri.com» y el dueño lo rehace a `https://javierolivieri.com/es/` en Gmail antes de enviar. Plantilla de la tarea `leads-preparar-tanda` actualizada.
+
+## Tanda 6 · P-PYME: preparación (2026-12-15, sin envíos)
+Apollo gratis (Santa Fe/Córdoba, 51–1.000 empleados, dueño/C-suite, rubros industriales/agro/alimentos, sin software ni salud): 10 empresas investigadas en web pública (sin redes). 4 con señal fechada de 2026 o reciente (Gaviglio, TTE; Venturino 2025). Descartada DISCAR (software propio, equipo técnico grande). Apollo: 4 créditos. ZeroBounce: 3 + 1 (Limpro).
+| Empresa | Iniciales | Rol | Persona | Email | Estado |
+|---|---|---|---|---|---|
+| Gaviglio | AG | Presidenta (familia) | P-PYME | valid (Apollo marca dominio catch-all; ZeroBounce valid) | Borrador |
+| Venturino | FNF | Gerente general | P-PYME | valid | Borrador |
+| Tubos Trans Electric | JT | Dueño/director | P-PYME | valid | Borrador |
+| Panadería Del Pilar | PR | Presidenta | P-PYME | solo casilla genérica (tesorería) | Descartada |
+| Limpro | PV | Gerente general | P-PYME | unknown (greylisted) de nuevo | Retenida |
+Mensaje: discovery exploratorio (sin demo gratis); «Más sobre mí en javierolivieri.com», que el dueño rehace a mano.
