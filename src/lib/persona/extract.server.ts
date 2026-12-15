@@ -10,10 +10,11 @@ import { zodTextFormat } from 'openai/helpers/zod';
 import { AI } from '../ai';
 import { callAI } from '../usage';
 import { createFetcher } from '../safe-fetch';
-import { ApiError } from '../env.server';
+import { ApiError, env } from '../env.server';
 import { buildExtractRequest, INSTRUCTIONS, ModelProfile, type OwnerInput } from './extract';
 import { readCompanySite, searchCompanyWeb } from './research';
 import { discoveryJson } from '../discovery/fetch';
+import { sellar } from './seal';
 import { bumpSourceStats, sourceAllowed } from '../source-control';
 import { evidenceFootprint, validateProfile } from './validate-claims';
 import { isSensitiveSector } from './schema';
@@ -47,7 +48,7 @@ export async function analyzePersona(userId: string, owner: OwnerInput & { sitio
   const { profile, report } = validateProfile(resp.output_parsed, req.catalog);
   if (isSensitiveSector(profile.empresa.rubro?.valor)) throw new ApiError(422, 'PERSONA_SENSITIVE', 'El rubro salud está bloqueado hasta la revisión legal.');
   return {
-    perfil: profile, report, huella: evidenceFootprint(profile),
+    perfil: sellar(profile, env.secretKey), report, huella: evidenceFootprint(profile),
     tecnologia: site?.tecnologia ?? [],
     fuentes: req.catalog.map(f => ({ id: f.id, tipo: f.tipo, url: f.url ?? null, etiqueta: f.etiqueta ?? null })),
     sitio_descartadas: [...(site?.descartadas ?? []), ...(web?.descartadas ?? [])], web: web ? { paginas: web.fuentes.length, busquedas: web.api_calls } : null, sitio_error: site?.error ?? null,

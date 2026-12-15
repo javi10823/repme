@@ -20,6 +20,7 @@ export const ClaimSchema = z.object({
   fuente_ids: z.array(z.string().max(40)).max(6).default([]),
   cita: z.string().max(800).nullish(),
   confianza: z.enum(['alta', 'media', 'baja']).default('media'),
+  sello: z.string().max(64).nullish(),   // set by the server on a `dato` the validator confirmed (seal.ts); never trusted from the client
 });
 export type Claim = z.infer<typeof ClaimSchema>;
 

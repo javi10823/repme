@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { companyLinks, normalizeSiteUrl, readCompanySite, rootDomain, searchCompanyWeb, type SiteFetcher } from '../src/lib/persona/research';
 import { buildExtractRequest, ModelProfile } from '../src/lib/persona/extract';
+import { huellasDeDatos, sellar, selloValido } from '../src/lib/persona/seal';
+import type { SaveTrust } from '../src/lib/persona/validate-claims';
 import { judgeClaim, cleanCatalog, sanitizeOnSave, sizeCovers, validateProfile } from '../src/lib/persona/validate-claims';
 import { emptyProfile } from '../src/lib/persona/schema';
 import { personaFor, fixtureResponses } from './fixtures/ai-responses';
@@ -106,6 +108,22 @@ const fake: SiteFetcher = async (url) => {
     assert.equal(s.angulo[0].tipo, 'dueño');
     const all = JSON.stringify(s);
     for (const leak of ['ana@x.example', '555-0101', 'linkedin.com', '12.345.678']) assert.ok(!all.includes(leak), leak);
+  });
+
+  await test('seal: a quoted fact survives only with the server seal or if it is already stored; a made-up quote becomes dueño', () => {
+    const KEY = 'clave-de-prueba';
+    const real = emptyProfile();
+    real.empresa.rubro = { valor: 'tanques', tipo: 'dato', fuente_ids: ['s1'], cita: 'Fabricamos tanques de acero inoxidable', confianza: 'media' };
+    const sealed = sellar(real, KEY);
+    const trust = (conf: Set<string>): SaveTrust => ({ verificar: (campo, c) => selloValido(KEY, campo, c), confiables: conf });
+    assert.equal(sanitizeOnSave(sealed, trust(new Set())).empresa.rubro?.tipo, 'dato');
+    const forged = structuredClone(real); forged.empresa.rubro!.cita = 'Una cita inventada que nadie leyó en ninguna página';
+    assert.equal(sanitizeOnSave(forged, trust(new Set())).empresa.rubro?.tipo, 'dueño');
+    const edited = structuredClone(sealed); edited.empresa.rubro!.valor = 'otra cosa';   // the text changed after the seal
+    assert.equal(sanitizeOnSave(edited, trust(new Set())).empresa.rubro?.tipo, 'dueño');
+    const moved = structuredClone(sealed); moved.empresa.pais = moved.empresa.rubro; moved.empresa.rubro = null;   // a seal is bound to its field
+    assert.equal(sanitizeOnSave(moved, trust(new Set())).empresa.pais?.tipo, 'dueño');
+    assert.equal(sanitizeOnSave(real, trust(huellasDeDatos(real))).empresa.rubro?.tipo, 'dato');   // already stored for this perfil
   });
 
   await test('companyLinks: a translated copy counts once and is read in the home page language', () => {

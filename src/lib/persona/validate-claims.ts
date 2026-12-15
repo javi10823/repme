@@ -176,13 +176,21 @@ export function personaLevel(ejemplares: Ejemplar[]): 'hipótesis' | 'patrón' {
  * Trust boundary on save: the owner may confirm an inference (→ dueño) or edit text, but a `dato` survives only with a source and a
  * quote of MIN_QUOTE+ characters, as the validator produced it. Anything else claimed as dato becomes dueño (the owner vouches).
  */
-export function sanitizeOnSave(p: Profile): Profile {
+export type SaveTrust = {
+  /** True when the claim carries the server's seal (seal.ts). With it, a `dato` that is not sealed and not already stored is a made-up quote. */
+  verificar: (campo: FieldPath, c: Claim) => boolean;
+  /** `campo|valor|cita` of the `dato` claims already stored for this perfil (verified when they were saved). */
+  confiables: Set<string>;
+};
+export function sanitizeOnSave(p: Profile, trust?: SaveTrust): Profile {
   const out = ProfileSchema.parse(structuredClone(p));
   for (const { campo, claim } of allClaims(out)) {
     const c = claim as Claim;
     // A `dato` needs a source, a real quote, and a field that may be cited at all (dolores, ángulo, disparadores… never are).
+    if (trust && c.tipo === 'dato' && !(trust.verificar(campo, c) || trust.confiables.has(`${campo}|${c.valor}|${c.cita ?? ''}`))) { c.tipo = 'dueño'; c.cita = null; }
     if (c.tipo === 'dato' && !(DATO_OK.has(campo) && c.cita && c.cita.trim().length >= MIN_QUOTE && c.fuente_ids.length)) { c.tipo = 'dueño'; c.cita = null; }
     // What the owner types by hand is stored as written, but never contact data or ID numbers (e-mails, phones, profile links, DNI).
+    if (c.tipo !== 'dato') c.sello = undefined;
     c.valor = redact(c.valor).text.slice(0, 400);
     if (c.cita) c.cita = redact(c.cita).text;
   }

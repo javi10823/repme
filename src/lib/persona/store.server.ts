@@ -4,8 +4,9 @@ import 'server-only';
  * reason. Without the migration every call fails with PERSONA_MIGRATION (503) and the rest of the app is unaffected.
  */
 import { admin } from '../supabase-server';
-import { ApiError } from '../env.server';
-import { isSensitiveSector, PersonaSchema, type Persona } from './schema';
+import { huellasDeDatos, selloValido } from './seal';
+import { ApiError, env } from '../env.server';
+import { isSensitiveSector, PersonaSchema, ProfileSchema, type Persona } from './schema';
 import { redact } from './redact';
 import { evidenceFootprint, personaLevel, sanitizeOnSave, type ValidationReport } from './validate-claims';
 
@@ -40,8 +41,7 @@ export async function savePersona(userId: string, input: unknown, changeReason: 
   const parsed = PersonaSchema.parse(input);
   // The owner-written client name is display-only but still never keeps contact data or ID numbers.
   const p = { ...parsed, ejemplares: parsed.ejemplares.map(e => ({ ...e, nombre: e.nombre ? redact(e.nombre).text.trim().slice(0, 120) || null : null })) };
-  const perfil = sanitizeOnSave(p.perfil);
-  if (isSensitiveSector(perfil.empresa.rubro?.valor) || [...(p.puertas.rubros_incluidos ?? []), ...p.ejemplares.map(e => e.rubro ?? '')].some(r => isSensitiveSector(r))) {
+  if (isSensitiveSector(p.perfil.empresa.rubro?.valor) || [...(p.puertas.rubros_incluidos ?? []), ...p.ejemplares.map(e => e.rubro ?? '')].some(r => isSensitiveSector(r))) {
     throw new ApiError(422, 'PERSONA_SENSITIVE', 'El rubro salud está bloqueado hasta la revisión legal.');
   }
   const reason = changeReason.trim().slice(0, 400) || 'sin motivo';
@@ -52,6 +52,13 @@ export async function savePersona(userId: string, input: unknown, changeReason: 
   if (expectedVersion !== undefined && expectedVersion !== current) {
     throw new ApiError(409, 'PERSONA_CONFLICT', expectedVersion === 0 ? `Ya existe un cliente modelo con el código ${p.codigo}. Elegí otro código o abrilo y creá una versión nueva.` : 'Hay una versión más nueva de este cliente modelo (guardada en otra pestaña). Recargá para verla antes de guardar.');
   }
+  // A `dato` is kept only with the server's seal or if it is already stored for this perfil; a made-up quote becomes «dueño».
+  let guardados = new Set<string>();
+  if (existing?.id && current > 0) {
+    const { data: v } = await db.from('repme_buyer_persona_versions').select('profile').eq('persona_id', existing.id).eq('version', current).maybeSingle();
+    const prev = ProfileSchema.safeParse(v?.profile); if (prev.success) guardados = huellasDeDatos(prev.data);
+  }
+  const perfil = sanitizeOnSave(p.perfil, { verificar: (campo, c) => selloValido(env.secretKey, campo, c), confiables: guardados });
   let id = existing?.id as string | undefined; const version = current + 1;
   if (!id) {
     const { data, error: e } = await db.from('repme_buyer_personas').insert({ user_id: userId, codigo: p.codigo, nombre: p.nombre, puertas: p.puertas, current_version: 0 }).select('id').single();
