@@ -5,11 +5,12 @@
  * Pure: no I/O. The call itself lives in extract.server.ts.
  */
 import { z } from 'zod';
+import { cleanPasted } from './clean-paste';
 import { neutralize, redact, wrapUntrusted, type RedactCounts } from './redact';
 import { CLAIM_TIPOS } from './schema';
 import type { Fuente } from './validate-claims';
 
-export const MAX_PASTED = 8000;
+export const MAX_PASTED = 24000;   // characters AFTER cleaning (cleanPasted); the raw paste may be longer
 export const MAX_NOTES = 1500;
 
 export type OwnerInput = {
@@ -62,7 +63,7 @@ export function buildExtractRequest(owner: OwnerInput, pages: Fuente[], nonce: s
   const catalog: Fuente[] = [];
   for (const p of pages) { const r = redact(p.texto, names); counts = sum(counts, r.counts); catalog.push({ ...p, texto: r.text }); }
   const ownerNames = [...names, ...(owner.empresa?.trim() ? [owner.empresa.trim()] : [])];
-  const pasted = redact(String(owner.texto ?? '').slice(0, MAX_PASTED), ownerNames); counts = sum(counts, pasted.counts);
+  const pasted = redact(cleanPasted(String(owner.texto ?? '')).slice(0, MAX_PASTED), ownerNames); counts = sum(counts, pasted.counts);
   const notesRaw = [
     owner.por_que_compro?.trim() ? `Por qué compró: ${owner.por_que_compro.trim().slice(0, MAX_NOTES)}` : '',
     owner.objeciones?.trim() ? `Objeciones: ${owner.objeciones.trim().slice(0, MAX_NOTES)}` : '',

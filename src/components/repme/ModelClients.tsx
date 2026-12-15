@@ -11,6 +11,7 @@ import { sb } from '@/lib/supabase-browser';
 import type { Claim, Ejemplar, Persona, Profile, Puertas } from '@/lib/persona/schema';
 import { ESTADOS_EJEMPLAR, ETAPAS, ORIGENES } from '@/lib/persona/schema';
 import { Btn, Card, Chip, Spinner } from './ui';
+import { cleanPasted } from '@/lib/persona/clean-paste';
 import { eventosDelPerfil, NUCLEO_LABEL, nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
 
 type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
@@ -184,7 +185,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
       <Field label="Empresa del cliente" hint="Se oculta en tus notas; RepMe la busca en la web pública (nunca redes) para completar la ficha con datos citados. Se guarda para mostrarla en la ficha (ej.: Nombre · ciudad); nunca se usa para buscar leads."><input className={inp} value={empresa} onChange={e => setEmpresa(e.target.value)} placeholder="Grupo Ejemplo S.A." /></Field>
       <Field label="Personas a ocultar (coma)" hint="El cliente y terceros: se reemplazan por [NOMBRE] en todo lo que se envía."><input className={inp} value={nombres} onChange={e => setNombres(e.target.value)} /></Field>
     </div>
-    <Field label="Lo que sepas del cliente"><textarea className={`${inp} min-h-40 py-2`} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Pegá notas de la venta, un email, la propuesta, o el texto del LinkedIn de la persona (RepMe no entra a LinkedIn: lo pegás vos)." /></Field>
+    <Field label="Lo que sepas del cliente" hint={texto.trim() ? (() => { const n = cleanPasted(texto).length; return `Pegaste ${texto.length.toLocaleString('es-AR')} caracteres; limpiando enlaces y ruido quedan ${n.toLocaleString('es-AR')}. Se leen hasta 24.000${n > 24000 ? ` (se corta el final: pegá primero lo más importante, o una persona por vez)` : ''}.`; })() : 'Podés pegar el perfil completo de una o más personas: RepMe saca los enlaces y el ruido y se queda con el cargo, la experiencia y lo que publican.'}><textarea className={`${inp} min-h-40 py-2`} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Pegá notas de la venta, un email, la propuesta, o el texto del LinkedIn de la persona (RepMe no entra a LinkedIn: lo pegás vos)." /></Field>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field label="Cómo llegó"><Select value={origen} onChange={e => setOrigen(e.target.value as Ejemplar['origen'])}>{ORIGENES.map(o => <option key={o}>{o}</option>)}</Select></Field>
       <Field label="Estado"><Select value={estado} onChange={e => setEstado(e.target.value as Ejemplar['estado'])}>{ESTADOS_EJEMPLAR.map(o => <option key={o}>{o}</option>)}</Select></Field>

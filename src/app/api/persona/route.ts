@@ -27,7 +27,7 @@ export const maxDuration = 90;
 const Owner = z.object({
   nombre: z.string().trim().min(1).max(120),
   sitio: z.string().trim().max(300).nullish(),
-  texto: z.string().max(MAX_PASTED * 2).nullish(),
+  texto: z.string().max(MAX_PASTED * 5).nullish(),
   por_que_compro: z.string().max(MAX_NOTES).nullish(), objeciones: z.string().max(MAX_NOTES).nullish(), otras_notas: z.string().max(MAX_NOTES).nullish(),
   rubro_declarado: z.string().max(120).nullish(),
   empresa: z.string().trim().max(120).nullish(),
