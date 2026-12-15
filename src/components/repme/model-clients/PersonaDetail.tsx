@@ -78,8 +78,10 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
   const errorReglas = editing ? errorDePuertas(cur.puertas) : null;
   // The title is always the perfil's name; the client company's name lives in the model clients list.
-  const rubro = cur.perfil.empresa.rubro?.valor, pais = cur.perfil.empresa.pais?.valor, tam = cur.perfil.empresa.tamano?.valor;
-  const sub = [rubro, pais, tam ? t('persona.d.sizePeople', { n: tam }) : null].filter(Boolean).join(' · ');
+  const e0 = cur.perfil.empresa; const conf = (c: typeof e0.rubro) => (c && c.tipo !== 'inferencia' ? c.valor : undefined);   // an inference is not shown as a fact in the header
+  const rubro = conf(e0.rubro), pais = conf(e0.pais), tam = conf(e0.tamano);
+  const hayDudas = [e0.rubro, e0.pais, e0.tamano].some(c => c && c.tipo === 'inferencia');
+  const sub = [rubro, pais, tam ? t('persona.d.sizePeople', { n: tam }) : null, hayDudas ? t('persona.d.subGuess') : null].filter(Boolean).join(' · ');
   const TABS: typeof tab[] = ['resumen', 'perfil', 'reglas', 'historial'];
   const setPerfil = (perfil: Profile) => setDraft(d => (d ? { ...d, perfil } : d));
   const descartar = () => { if (cambios && !window.confirm(t('persona.d.discard.confirm'))) return; setDraft(null); setMotivo(null); setErr(null); };

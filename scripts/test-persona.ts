@@ -222,5 +222,10 @@ test('a date between parentheses is not a phone; the company name never reaches 
   assert.ok(!personaToSearchSpec(p as never).filtros.palabras_clave.join(' ').includes('Ficticios'));
 });
 
+test('a 2-letter name listed by the owner is hidden as a whole word', () => {
+  const r = redact('Hablé con Li ayer; Lisandro estuvo después. Li dijo que sí.', ['Li']);
+  assert.equal(r.text, 'Hablé con [NOMBRE] ayer; Lisandro estuvo después. [NOMBRE] dijo que sí.');
+});
+
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }
 console.log(`OK ${passed} tests`);

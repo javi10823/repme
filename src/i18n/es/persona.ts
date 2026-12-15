@@ -268,6 +268,8 @@ export const persona = {
   "persona.form.paste.counts": "Pegaste {n} caracteres; sin enlaces ni ruido quedan {m}. Se leen hasta {max}.{cut}",
   "persona.form.paste.cut": " (se corta el final: pegá primero lo más importante, o una persona por vez)",
   "persona.form.hide": "Personas a ocultar (coma)",
+  "persona.form.conflict.reload": "Recargar y ver la versión nueva (este borrador se descarta)",
+  "persona.d.subGuess": "· algunos datos sin confirmar",
   "persona.form.hide.hintWarn": "Ojo: el texto pegado puede traer nombres de personas y no se acuerda de la vez anterior. Escribilos acá o viajan tal cual al modelo.",
   "persona.form.hide.hint": "Nombres que no querés que lleguen al modelo: se reemplazan por [NOMBRE].",
   "persona.form.origin": "Cómo llegó",

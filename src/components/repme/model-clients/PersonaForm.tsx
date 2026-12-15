@@ -64,7 +64,7 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
   const [an, setAn] = useState<Analysis | null>(null); const [perfil, setPerfil] = useState<Profile | null>(base?.perfil ?? null);
   const [reason, setReason] = useState(MOTIVO_AUTO[modo]);
   const sumaCliente = modo !== 'reanalizar'; // re-reading the same client's site must not count it twice
-  const [busy, setBusy] = useState<'' | 'analyze' | 'save'>(''); const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'' | 'analyze' | 'save'>(''); const [err, setErr] = useState<string | null>(null); const [conflicto, setConflicto] = useState(false);
   const [prevOpen, setPrevOpen] = useState(false); const [prevBusy, setPrevBusy] = useState(false); const prevAsked = useRef(false);
   // The label that goes to the model: the name, else the code when it is valid, else a neutral «Perfil nuevo» (never the bare «P-»).
   const owner = armarOwner({ nombre: nombre || (CODIGO_OK.test(codigo) ? codigo : 'Perfil nuevo'), sitio, texto, antes, porQue, obj, nombres: csv(nombres), empresa });
@@ -97,9 +97,9 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
     const nuevo: Ejemplar | null = sumaCliente ? { nombre: empresa.trim().slice(0, 120) || null, rubro: firm(perfil.empresa.rubro)?.slice(0, 120) ?? null, etapa: (ETAPAS as readonly string[]).includes(etapaV ?? '') ? etapaV as Ejemplar['etapa'] : null, tamano: /^\d+-\d+$/.test(tamV ?? '') ? tamV!.split('-').map(Number) as [number, number] : null, rol: firm(perfil.decisor.abre)?.slice(0, 120) ?? null, pais: puertas.paises[0] ?? null, origen, estado } : null;
     const persona = { codigo, nombre: nombre || codigo, puertas, perfil, ejemplares: [...(base?.ejemplares ?? []), ...(nuevo ? [nuevo] : [])] };
     const r = await guardarPersona(t, persona, reason.trim() || MOTIVO_AUTO[modo], an?.report ?? null, base?.version ?? 0);
-    setBusy(''); if (r.ok) onSaved(); else setErr(r.message);
+    setBusy(''); if (r.ok) onSaved(); else { setErr(r.message); setConflicto(r.message === t('errors.PERSONA_CONFLICT')); }
   };
-  const error = err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>;
+  const error = err && <div role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}{conflicto && <div className="mt-2"><Btn v="ghost" onClick={onSaved}>{t('persona.form.conflict.reload')}</Btn></div>}</div>;
 
   return <Card>
     <div className="flex items-center justify-between gap-2"><h3 className="text-[18px] font-bold">{modo === 'agregar' && base ? t('persona.form.title.agregar', { codigo: base.codigo }) : modo === 'reanalizar' && base ? t('persona.form.title.reanalizar', { codigo: base.codigo }) : t('persona.form.title.nuevo')}</h3><Btn v="ghost" onClick={onCancel}>{t('persona.form.cancel')}</Btn></div>
@@ -153,7 +153,7 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
       {error}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Btn onClick={() => ir(2)} disabled={!!busy}><ArrowLeft size={16} /> {t('persona.form.back')}</Btn>
-        <Btn v="primary" onClick={save} disabled={!!busy || codigoMal || dup || !!errorDePuertas(puertas)}>{busy === 'save' ? <Spinner /> : null} {t('persona.form.saveVersion')}</Btn>
+        <Btn v="primary" onClick={save} disabled={!!busy || conflicto || codigoMal || dup || !!errorDePuertas(puertas)}>{busy === 'save' ? <Spinner /> : null} {t('persona.form.saveVersion')}</Btn>
       </div>
     </section>}
   </Card>;

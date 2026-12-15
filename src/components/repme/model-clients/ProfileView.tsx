@@ -20,15 +20,15 @@ function ClaimRow({ c, urls, etiqueta, onConfirm, onDelete, onEdit }: { c: Claim
   const [val, setVal] = useState(c.valor);
   if (editing && onEdit) return <li className="flex flex-wrap items-center gap-2 py-1.5">
     <input className={`${inp} mt-0 min-w-0 flex-1`} value={val} autoFocus onChange={e => setVal(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && val.trim()) { onEdit(val.trim()); setEditing(false); } if (e.key === 'Escape') setEditing(false); }} aria-label={t('persona.claim.text.aria')} />
-    <button onClick={() => { if (val.trim()) { onEdit(val.trim()); setEditing(false); } }} className="text-[12px] font-semibold text-primary">{t('persona.claim.done')}</button>
-    <button onClick={() => { setVal(c.valor); setEditing(false); }} className="text-[12px] font-semibold text-ink2">{t('persona.claim.cancel')}</button>
+    <button onClick={() => { if (val.trim()) { onEdit(val.trim()); setEditing(false); } }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[12px] font-semibold text-primary">{t('persona.claim.done')}</button>
+    <button onClick={() => { setVal(c.valor); setEditing(false); }} className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[12px] font-semibold text-ink2">{t('persona.claim.cancel')}</button>
   </li>;
   return <li className="flex flex-wrap items-start gap-2 py-1.5 text-[14px]">
     <Chip tone={b.tone} className="shrink-0">{t(b.k)}</Chip>
     <span className={`min-w-0 flex-1 ${c.tipo === 'inferencia' ? 'text-ink2' : ''}`}>{etiqueta && <span className="block text-[11px] font-semibold text-ink3">{etiqueta}</span>}{c.valor}{c.cita && <span className="mt-0.5 block text-[12px] text-ink3">“{c.cita}”{host && ` — ${host}`}</span>}</span>
-    {onConfirm && c.tipo === 'inferencia' && <button onClick={onConfirm} aria-label={t('persona.claim.confirm.aria', { valor: c.valor })} className="text-[12px] font-semibold text-primary">{t('persona.claim.confirm')}</button>}
-    {onEdit && <button onClick={() => { setVal(c.valor); setEditing(true); }} aria-label={t('persona.claim.edit.aria', { valor: c.valor })} className="text-[12px] font-semibold text-ink2">{t('persona.claim.edit')}</button>}
-    {onDelete && <button onClick={onDelete} aria-label={t('persona.claim.delete.aria', { valor: c.valor })} className="text-[12px] font-semibold text-err">{t('persona.claim.delete')}</button>}
+    {onConfirm && c.tipo === 'inferencia' && <button onClick={onConfirm} aria-label={t('persona.claim.confirm.aria', { valor: c.valor })} className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[12px] font-semibold text-primary">{t('persona.claim.confirm')}</button>}
+    {onEdit && <button onClick={() => { setVal(c.valor); setEditing(true); }} aria-label={t('persona.claim.edit.aria', { valor: c.valor })} className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[12px] font-semibold text-ink2">{t('persona.claim.edit')}</button>}
+    {onDelete && <button onClick={onDelete} aria-label={t('persona.claim.delete.aria', { valor: c.valor })} className="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-[12px] font-semibold text-err">{t('persona.claim.delete')}</button>}
   </li>;
 }
 

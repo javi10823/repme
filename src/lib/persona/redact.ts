@@ -30,7 +30,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /** Pattern matching a name with or without accents, case-insensitive, on word boundaries. */
 function namePattern(name: string): RegExp | null {
-  const n = name.trim(); if (n.length < 3) return null;
+  const n = name.trim(); if (n.length < 2) return null;   // a 2-letter name (Li, Wu) is hidden too, as a whole word only
   const body = [...fold(n)].map(ch => {
     const c = escapeRe(ch);
     const map: Record<string, string> = { a: '[aáàäâ]', e: '[eéèëê]', i: '[iíìïî]', o: '[oóòöô]', u: '[uúùüû]', n: '[nñ]' };
