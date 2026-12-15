@@ -2,9 +2,9 @@
 // Buyer persona P2 (docs/PLAN-LEADS-BUYER-PERSONA.md §17): site reader with a fake fetcher, the extraction request (redaction,
 // nonce, catalog = what the model sees), the recorded dev answer through the REAL validator, and the save boundary. Offline, fictional.
 import assert from 'node:assert/strict';
-import { companyLinks, normalizeSiteUrl, readCompanySite, type SiteFetcher } from '../src/lib/persona/research';
+import { companyLinks, normalizeSiteUrl, readCompanySite, searchCompanyWeb, type SiteFetcher } from '../src/lib/persona/research';
 import { buildExtractRequest, ModelProfile } from '../src/lib/persona/extract';
-import { sanitizeOnSave, validateProfile } from '../src/lib/persona/validate-claims';
+import { judgeClaim, cleanCatalog, sanitizeOnSave, sizeCovers, validateProfile } from '../src/lib/persona/validate-claims';
 import { emptyProfile } from '../src/lib/persona/schema';
 import { personaFor, fixtureResponses } from './fixtures/ai-responses';
 
@@ -95,6 +95,43 @@ const fake: SiteFetcher = async (url) => {
     const s = sanitizeOnSave(p);
     assert.equal(s.empresa.rubro?.tipo, 'dato'); assert.equal(s.empresa.pais?.tipo, 'dueño'); assert.equal(s.dolores[0].tipo, 'dueño');
     assert.equal(p.empresa.pais?.tipo, 'dato'); // input not mutated
+  });
+
+  await test('companyLinks: a translated copy counts once, main-language pages first', () => {
+    const h = '<a href="/en-en/pages/empresa">Company</a><a href="/pages/empresa">Empresa</a><a href="/en-en/pages/clientes">Clients</a><a href="/pages/novedades">Novedades</a>';
+    assert.deepEqual(companyLinks(h, 'https://x.example/'), ['https://x.example/pages/empresa', 'https://x.example/pages/novedades', 'https://x.example/en-en/pages/clientes']);
+  });
+  await test('searchCompanyWeb: Brave finds, our reader confirms; networks, own site and pages that do not name the company are out', async () => {
+    const calls: string[] = [];
+    const json = async (u: string) => { calls.push(u); return { web: { results: [
+      { url: 'https://www.linkedin.com/company/tf' }, { url: 'https://tanques-ficticios.example/prensa' }, { url: 'https://diario.example/nota-tanques' },
+      { url: 'https://otro.example/bob-marley' }, { url: 'https://camara.example/socios' } ] } }; };
+    const pages: Record<string, string> = {
+      'https://diario.example/nota-tanques': '<p>La empresa tanques-ficticios.example, con 240 empleados, inauguró una planta en 2026.</p>',
+      'https://otro.example/bob-marley': '<p>Una nota sobre música que no nombra a la empresa en absoluto, solo tanques.</p>',
+      'https://camara.example/socios': '<p>Socios: Tanques Ficticios S.A. y otras empresas de la región con mucha historia.</p>',
+    };
+    const f: SiteFetcher = async (u) => pages[u] ? { ok: true, url: u, status: 200, html: pages[u], truncated: false, redirects: 0 } : { ok: false, reason: 'http_status' as never };
+    const r = await searchCompanyWeb('tanques-ficticios.example', 'Tanques Ficticios', json, f, { firstId: 3 });
+    assert.equal(r.api_calls, 2); assert.ok(calls[0].includes(encodeURIComponent('"tanques-ficticios.example"')));
+    assert.deepEqual(r.fuentes.map(x => [x.id, x.url, x.etiqueta]), [['s3', 'https://diario.example/nota-tanques', 'web'], ['s4', 'https://camara.example/socios', 'web']]);
+    assert.deepEqual(r.descartadas.map(d => d.motivo), ['no nombra a la empresa']);
+    const short = await searchCompanyWeb('tanques-ficticios.example', 'TF', json, f, { firstId: 1 });
+    assert.equal(short.api_calls, 1); // a 2-letter brand is not searched on its own
+  });
+  await test('size: a stated head count inside the range backs it; elsewhere or without people-word it does not', () => {
+    assert.ok(sizeCovers('201-1000', 'Capital humano 450 colaboradores'));
+    assert.ok(sizeCovers('11-50', 'un equipo de 1.200 personas'.replace('1.200', '12')));
+    assert.ok(!sizeCovers('201-1000', 'fundada en 1992, 450 m2 de planta'));
+    assert.ok(!sizeCovers('1-10', '450 colaboradores'));
+    const { catalog } = cleanCatalog([{ id: 's1', tipo: 'leida', url: 'https://x.example/', texto: 'Somos una empresa familiar. Capital humano 450 colaboradores en tres plantas.' }]);
+    const j = judgeClaim({ valor: '201-1000', tipo: 'dato', fuente_ids: ['s1'], cita: 'Capital humano 450 colaboradores', confianza: 'media' }, 'empresa.tamano', catalog);
+    assert.equal(j.claim?.tipo, 'dato');
+  });
+  await test('empresa is hidden in the owner text only; its public pages keep the name (so they can be cited)', () => {
+    const r = buildExtractRequest({ nombre: 'x', texto: 'Tanques Ficticios me contrató.', empresa: 'Tanques Ficticios' }, [{ id: 's1', tipo: 'leida', url: 'https://x.example/', texto: 'Tanques Ficticios fabrica tanques desde 1985 para la industria.' }], 'N');
+    assert.ok(r.catalog.find(f => f.id === 's1')!.texto.includes('Tanques Ficticios'));
+    assert.ok(!r.catalog.find(f => f.id === 'p1')!.texto.includes('Tanques Ficticios'));
   });
 
   if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }

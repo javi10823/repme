@@ -5,8 +5,8 @@
  * writes; every claim shows its level (Dato / Dueño / Inferencia) and the owner confirms or deletes inferences before saving.
  * Nothing pasted is stored: only the claims, the gates and anonymous exemplars.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Copy, Plus, Trash2, Sparkles, Eye, Tag } from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { ChevronDown, Copy, Plus, Trash2, Sparkles, Eye, Tag } from 'lucide-react';
 import { sb } from '@/lib/supabase-browser';
 import type { Claim, Ejemplar, Persona, Profile, Puertas } from '@/lib/persona/schema';
 import { ESTADOS_EJEMPLAR, ETAPAS, ORIGENES } from '@/lib/persona/schema';
@@ -15,7 +15,7 @@ import { Btn, Card, Chip, Spinner } from './ui';
 type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
 type Listed = Persona & { id: string; version: number; huella: Huella; nivel: string; spec_text: string };
 type Report = { dato: number; dueno: number; inferencia: number; bajados: number; descartados: { campo: string; valor: string; motivo: string }[]; fuentes_descartadas: { id: string; motivo: string }[] };
-type Analysis = { perfil: Profile; report: Report; huella: Huella; tecnologia: string[]; fuentes: { id: string; tipo: string; url: string | null; etiqueta: string | null }[]; sitio_descartadas: { url: string; motivo: string }[]; sitio_error: string | null; redaccion: Record<string, number> };
+type Analysis = { web: { paginas: number; busquedas: number } | null; perfil: Profile; report: Report; huella: Huella; tecnologia: string[]; fuentes: { id: string; tipo: string; url: string | null; etiqueta: string | null }[]; sitio_descartadas: { url: string; motivo: string }[]; sitio_error: string | null; redaccion: Record<string, number> };
 type R<T> = { ok: true; data: T } | { ok: false; message: string };
 
 async function call<T>(method: string, path: string, json?: unknown): Promise<R<T>> {
@@ -29,6 +29,9 @@ async function call<T>(method: string, path: string, json?: unknown): Promise<R<
 }
 
 const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink';
+/** Native select without the browser arrow glued to the border: our chevron, with room on the right. */
+const Select = ({ className = '', children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) =>
+  <span className="relative mt-1 block"><select {...p} className={`${inp} mt-0 appearance-none pr-10 ${className}`}>{children}</select><ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink2" /></span>;
 const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) =>
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
 const BADGE: Record<Claim['tipo'], { t: string; tone: 'green' | 'blue' | 'gray' }> = { dato: { t: 'Dato', tone: 'green' }, 'dueño': { t: 'Dueño', tone: 'blue' }, inferencia: { t: 'Inferencia', tone: 'gray' } };
@@ -42,28 +45,60 @@ function setPath(p: Profile, path: string, v: unknown): Profile {
   o[ks[ks.length - 1]] = v; return out;
 }
 
-function ClaimRow({ c, onConfirm, onDelete }: { c: Claim; onConfirm?: () => void; onDelete?: () => void }) {
+function ClaimRow({ c, onConfirm, onDelete, onEdit }: { c: Claim; onConfirm?: () => void; onDelete?: () => void; onEdit?: (valor: string) => void }) {
   const b = BADGE[c.tipo];
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState(c.valor);
+  if (editing && onEdit) return <li className="flex flex-wrap items-center gap-2 py-1.5">
+    <input className={`${inp} mt-0 min-w-0 flex-1`} value={val} autoFocus onChange={e => setVal(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && val.trim()) { onEdit(val.trim()); setEditing(false); } if (e.key === 'Escape') setEditing(false); }} aria-label="Texto de la línea" />
+    <button onClick={() => { if (val.trim()) { onEdit(val.trim()); setEditing(false); } }} className="text-[12px] font-semibold text-primary">Listo</button>
+    <button onClick={() => { setVal(c.valor); setEditing(false); }} className="text-[12px] font-semibold text-ink2">Cancelar</button>
+  </li>;
   return <li className="flex flex-wrap items-start gap-2 py-1.5 text-[14px]">
     <Chip tone={b.tone} className="shrink-0">{b.t}</Chip>
     <span className={`min-w-0 flex-1 ${c.tipo === 'inferencia' ? 'text-ink2' : ''}`}>{c.valor}{c.cita && <span className="mt-0.5 block text-[12px] text-ink3">«{c.cita}» · {c.fuente_ids.join(', ')}</span>}</span>
-    {onConfirm && c.tipo === 'inferencia' && <button onClick={onConfirm} className="text-[12px] font-semibold text-primary">Confirmar</button>}
-    {onDelete && <button onClick={onDelete} aria-label="Borrar" className="text-[12px] font-semibold text-err">Borrar</button>}
+    {onConfirm && c.tipo === 'inferencia' && <button onClick={onConfirm} aria-label={`Confirmar: ${c.valor}`} className="text-[12px] font-semibold text-primary">Confirmar</button>}
+    {onEdit && <button onClick={() => { setVal(c.valor); setEditing(true); }} aria-label={`Editar: ${c.valor}`} className="text-[12px] font-semibold text-ink2">Editar</button>}
+    {onDelete && <button onClick={onDelete} aria-label={`Borrar: ${c.valor}`} className="text-[12px] font-semibold text-err">Borrar</button>}
   </li>;
 }
 
+/** Inline "add a line" control: what the owner writes is an owner claim (Dueño), never a Dato. */
+function AddLine({ label, onAdd }: { label: string; onAdd: (valor: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [val, setVal] = useState('');
+  const done = () => { if (val.trim()) onAdd(val.trim()); setVal(''); setOpen(false); };
+  if (!open) return <li className="py-1"><button onClick={() => setOpen(true)} aria-label={`Agregar en ${label}`} className="inline-flex items-center gap-1 text-[12px] font-semibold text-primary"><Plus size={12} aria-hidden /> Agregar</button></li>;
+  return <li className="flex flex-wrap items-center gap-2 py-1.5">
+    <input className={`${inp} mt-0 min-w-0 flex-1`} value={val} autoFocus placeholder={`Nueva línea en ${label.toLowerCase()}`} aria-label={`Nueva línea en ${label}`} onChange={e => setVal(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') done(); if (e.key === 'Escape') setOpen(false); }} />
+    <button onClick={done} className="text-[12px] font-semibold text-primary">Agregar</button>
+    <button onClick={() => { setVal(''); setOpen(false); }} className="text-[12px] font-semibold text-ink2">Cancelar</button>
+  </li>;
+}
+
+const ownerClaim = (valor: string): Claim => ({ valor: valor.slice(0, 400), tipo: 'dueño', fuente_ids: ['dueño'], cita: null, confianza: 'alta' });
+
 function ProfileView({ p, editable, onChange }: { p: Profile; editable?: boolean; onChange?: (p: Profile) => void }) {
-  const edit = (path: string, idx: number | null, op: 'confirm' | 'delete') => {
+  // Confirm turns an inference into an owner claim; edit rewrites the text (the cited quote no longer backs it, so it becomes Dueño too).
+  const edit = (path: string, idx: number | null, op: 'confirm' | 'delete' | { valor: string }) => {
     if (!onChange) return;
     const cur = get(p, path);
-    if (idx === null) onChange(setPath(p, path, op === 'delete' ? null : { ...(cur as Claim), tipo: 'dueño' }));
-    else { const arr = [...(cur as Claim[])]; if (op === 'delete') arr.splice(idx, 1); else arr[idx] = { ...arr[idx], tipo: 'dueño' }; onChange(setPath(p, path, arr)); }
+    const next = (c: Claim): Claim | null => op === 'delete' ? null : op === 'confirm' ? { ...c, tipo: 'dueño' } : { ...ownerClaim(op.valor), confianza: c.confianza };
+    if (idx === null) onChange(setPath(p, path, next(cur as Claim)));
+    else { const arr = [...(cur as Claim[])]; const n = next(arr[idx]); if (n) arr[idx] = n; else arr.splice(idx, 1); onChange(setPath(p, path, arr)); }
   };
+  const add = (path: string, valor: string, single: boolean) => {
+    if (!onChange) return;
+    onChange(setPath(p, path, single ? ownerClaim(valor) : [...((get(p, path) as Claim[]) ?? []), ownerClaim(valor)].slice(0, 12)));
+  };
+  const row = (c: Claim, path: string, idx: number | null) => <ClaimRow key={`${path}:${idx}:${c.valor}`} c={c}
+    onConfirm={editable ? () => edit(path, idx, 'confirm') : undefined} onDelete={editable ? () => edit(path, idx, 'delete') : undefined} onEdit={editable ? v => edit(path, idx, { valor: v }) : undefined} />;
   const sec = (title: string, rows: ReactNode[]) => <div className="mt-4"><h4 className="text-[13px] font-bold uppercase tracking-wide text-ink3">{title}</h4><ul className="divide-y divide-line">{rows}</ul></div>;
-  const singles = SINGLES.map(([path, label]) => { const c = get(p, path) as Claim | null; return <li key={path} className="py-1.5"><span className="text-[12px] font-semibold text-ink3">{label}</span>{c ? <ul><ClaimRow c={c} onConfirm={editable ? () => edit(path, null, 'confirm') : undefined} onDelete={editable ? () => edit(path, null, 'delete') : undefined} /></ul> : <span className="block text-[13px] text-ink3">sin dato</span>}</li>; });
+  const singles = SINGLES.map(([path, label]) => { const c = get(p, path) as Claim | null; return <li key={path} className="py-1.5"><span className="text-[12px] font-semibold text-ink3">{label}</span><ul>{c ? row(c, path, null) : editable ? <AddLine label={label} onAdd={v => add(path, v, true)} /> : <li className="text-[13px] text-ink3">sin dato</li>}</ul></li>; });
   return <div>
+    {editable && <p className="mt-3 text-[12px] text-ink2">Lo que agregás o editás vos queda como «Dueño». «Dato» solo sale de una cita del sitio.</p>}
     {sec('Empresa y decisor', singles)}
-    {LISTS.map(([path, label]) => { const cs = (get(p, path) as Claim[]) ?? []; return cs.length ? <div key={path}>{sec(label, cs.map((c, i) => <ClaimRow key={i} c={c} onConfirm={editable ? () => edit(path, i, 'confirm') : undefined} onDelete={editable ? () => edit(path, i, 'delete') : undefined} />))}</div> : null; })}
+    {LISTS.map(([path, label]) => { const cs = (get(p, path) as Claim[]) ?? []; return cs.length || editable ? <div key={path}>{sec(label, [...cs.map((c, i) => row(c, path, i)), ...(editable && cs.length < 12 ? [<AddLine key="add" label={label} onAdd={v => add(path, v, false)} />] : [])])}</div> : null; })}
   </div>;
 }
 
@@ -76,6 +111,12 @@ function Footprint({ h }: { h: Huella }) {
 }
 
 const csv = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
+
+/** Comma-separated list input: shows what the owner types (commas and spaces included) and reports the parsed list on each change. */
+function ListInput({ value, parse, onChange }: { value: string[]; parse: (raw: string) => string[]; onChange: (v: string[]) => void }) {
+  const [raw, setRaw] = useState(value.join(', '));
+  return <input className={inp} value={raw} onChange={e => { setRaw(e.target.value); onChange(parse(e.target.value)); }} onBlur={() => setRaw(parse(raw).join(', '))} />;
+}
 const numOrNull = (s: string) => (s.trim() === '' || !Number.isFinite(Number(s)) ? null : Math.round(Number(s)));
 
 function PuertasEditor({ v, onChange }: { v: Puertas; onChange: (v: Puertas) => void }) {
@@ -85,12 +126,23 @@ function PuertasEditor({ v, onChange }: { v: Puertas; onChange: (v: Puertas) => 
     <Field label="Empleados máximo"><input className={inp} inputMode="numeric" value={v.empleados?.max ?? ''} onChange={e => { const n = numOrNull(e.target.value); set({ empleados: n === null && !v.empleados?.min ? null : { min: v.empleados?.min ?? 0, max: n ?? 100000 } }); }} /></Field>
     <Field label="Antigüedad mínima (años)"><input className={inp} inputMode="numeric" value={v.antiguedad_min ?? ''} onChange={e => set({ antiguedad_min: numOrNull(e.target.value) })} /></Field>
     <Field label="Área de IT máxima (personas)"><input className={inp} inputMode="numeric" value={v.it_max ?? ''} onChange={e => set({ it_max: numOrNull(e.target.value) })} /></Field>
-    <Field label="Países (códigos, separados por coma)" hint="La geografía es un filtro, no un persona."><input className={inp} value={v.paises.join(', ')} onChange={e => set({ paises: csv(e.target.value).map(x => x.toUpperCase().slice(0, 2)).filter(x => x.length === 2) })} /></Field>
-    <Field label="Dueño al frente"><select className={inp} value={v.dueno_al_frente === null ? '' : String(v.dueno_al_frente)} onChange={e => set({ dueno_al_frente: e.target.value === '' ? null : e.target.value === 'true' })}><option value="">No importa</option><option value="true">Sí</option><option value="false">No</option></select></Field>
-    <Field label="Rubros incluidos (coma)"><input className={inp} value={v.rubros_incluidos.join(', ')} onChange={e => set({ rubros_incluidos: csv(e.target.value) })} /></Field>
-    <Field label="Rubros excluidos (coma)"><input className={inp} value={v.rubros_excluidos.join(', ')} onChange={e => set({ rubros_excluidos: csv(e.target.value) })} /></Field>
-    <Field label="Etapas (coma)" hint={ETAPAS.join(' · ')}><input className={inp} value={v.etapas.join(', ')} onChange={e => set({ etapas: csv(e.target.value).filter((x): x is (typeof ETAPAS)[number] => (ETAPAS as readonly string[]).includes(x)) })} /></Field>
+    <Field label="Países (códigos, separados por coma)" hint="La geografía es un filtro, no un persona."><ListInput value={v.paises} parse={r => csv(r).map(x => x.toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x))} onChange={paises => set({ paises })} /></Field>
+    <Field label="Dueño al frente"><Select value={v.dueno_al_frente === null ? '' : String(v.dueno_al_frente)} onChange={e => set({ dueno_al_frente: e.target.value === '' ? null : e.target.value === 'true' })}><option value="">No importa</option><option value="true">Sí</option><option value="false">No</option></Select></Field>
+    <Field label="Rubros incluidos (coma)"><ListInput value={v.rubros_incluidos} parse={csv} onChange={rubros_incluidos => set({ rubros_incluidos })} /></Field>
+    <Field label="Rubros excluidos (coma)"><ListInput value={v.rubros_excluidos} parse={csv} onChange={rubros_excluidos => set({ rubros_excluidos })} /></Field>
+    <Field label="Etapas (coma)" hint={ETAPAS.join(' · ')}><ListInput value={v.etapas} parse={r => csv(r).map(x => x.toLowerCase()).filter(x => (ETAPAS as readonly string[]).includes(x))} onChange={etapas => set({ etapas: etapas as Puertas['etapas'] })} /></Field>
   </div>;
+}
+
+const COUNTRY: Record<string, string> = { argentina: 'AR', uruguay: 'UY', chile: 'CL', paraguay: 'PY', bolivia: 'BO', peru: 'PE', 'perú': 'PE', colombia: 'CO', mexico: 'MX', 'méxico': 'MX', brasil: 'BR', brazil: 'BR', 'españa': 'ES', spain: 'ES', 'estados unidos': 'US', 'ee. uu.': 'US', 'ee.uu.': 'US', eeuu: 'US', usa: 'US', 'united states': 'US', canada: 'CA', 'canadá': 'CA' };
+/** Gates suggested from the profile, only where the owner left them empty: country, stage and size come straight from the claims. */
+function suggestGates(p: Profile, g: Puertas): Puertas {
+  const out = { ...g };
+  const pais = (p.empresa.pais?.valor ?? '').toLowerCase();
+  if (!out.paises.length) { const cc = Object.entries(COUNTRY).filter(([k]) => pais.includes(k)).map(([, v]) => v); if (cc.length) out.paises = [...new Set(cc)]; }
+  const et = p.empresa.etapa?.valor; if (!out.etapas.length && et && (ETAPAS as readonly string[]).includes(et)) out.etapas = [et as Puertas['etapas'][number]];
+  const m = /^(\d+)\s*-\s*(\d+)$/.exec(p.empresa.tamano?.valor ?? ''); if (!out.empleados && m) out.empleados = { min: Number(m[1]), max: Number(m[2]) };
+  return out;
 }
 
 const EMPTY_PUERTAS: Puertas = { empleados: null, antiguedad_min: null, paises: [], etapas: [], dueno_al_frente: null, it_max: null, rubros_excluidos: [], rubros_incluidos: [] };
@@ -99,7 +151,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   const [codigo, setCodigo] = useState(base?.codigo ?? 'P-');
   const [nombre, setNombre] = useState(base?.nombre ?? '');
   const [sitio, setSitio] = useState(''); const [texto, setTexto] = useState('');
-  const [porQue, setPorQue] = useState(''); const [obj, setObj] = useState(''); const [nombres, setNombres] = useState('');
+  const [porQue, setPorQue] = useState(''); const [obj, setObj] = useState(''); const [nombres, setNombres] = useState(''); const [empresa, setEmpresa] = useState('');
   const [origen, setOrigen] = useState<Ejemplar['origen']>('frío'); const [estado, setEstado] = useState<Ejemplar['estado']>('en negociación');
   const [consent, setConsent] = useState(false);
   const [puertas, setPuertas] = useState<Puertas>(base?.puertas ?? EMPTY_PUERTAS);
@@ -107,10 +159,10 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   const [an, setAn] = useState<Analysis | null>(null); const [perfil, setPerfil] = useState<Profile | null>(base?.perfil ?? null);
   const [reason, setReason] = useState(base ? '' : 'Alta desde un cliente modelo');
   const [busy, setBusy] = useState<'' | 'preview' | 'analyze' | 'save'>(''); const [err, setErr] = useState<string | null>(null);
-  const owner = { nombre: nombre || codigo, sitio, texto, por_que_compro: porQue, objeciones: obj, nombres_a_redactar: csv(nombres) };
+  const owner = { nombre: nombre || codigo, sitio, texto, por_que_compro: porQue, objeciones: obj, nombres_a_redactar: csv(nombres), empresa: empresa.trim() || null };
 
   const doPreview = async () => { setBusy('preview'); setErr(null); const r = await call<{ pegado: string; notas: string }>('POST', '/api/persona', { action: 'preview', ...owner }); setBusy(''); if (r.ok) setPreview(r.data); else setErr(r.message); };
-  const analyze = async () => { setBusy('analyze'); setErr(null); const r = await call<Analysis>('POST', '/api/persona', { action: 'analyze', consentimiento: true, ...owner }); setBusy(''); if (r.ok) { setAn(r.data); setPerfil(r.data.perfil); } else setErr(r.message); };
+  const analyze = async () => { setBusy('analyze'); setErr(null); const r = await call<Analysis>('POST', '/api/persona', { action: 'analyze', consentimiento: true, ...owner }); setBusy(''); if (r.ok) { setAn(r.data); setPerfil(r.data.perfil); setPuertas(p => suggestGates(r.data.perfil, p)); } else setErr(r.message); };
   const save = async () => {
     if (!perfil) return;
     setBusy('save'); setErr(null);
@@ -126,12 +178,13 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
       <Field label="Código" hint="Ej.: P-PYME, P-FOUNDER-IA"><input className={inp} value={codigo} disabled={!!base} onChange={e => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} /></Field>
       <Field label="Nombre"><input className={inp} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Pyme consolidada con IT mínimo" /></Field>
       <Field label="Sitio de la empresa del cliente" hint="RepMe lo lee con su propio lector (hasta 5 páginas). Nunca redes ni agregadores."><input className={inp} value={sitio} onChange={e => setSitio(e.target.value)} placeholder="empresa.com.ar" /></Field>
-      <Field label="Nombres a ocultar (coma)" hint="El cliente, la empresa, terceros: se reemplazan por [NOMBRE] antes de enviar."><input className={inp} value={nombres} onChange={e => setNombres(e.target.value)} /></Field>
+      <Field label="Empresa del cliente" hint="Se oculta en tus notas; RepMe la busca en la web pública (nunca redes) para completar la ficha con datos citados."><input className={inp} value={empresa} onChange={e => setEmpresa(e.target.value)} placeholder="Grupo Ejemplo S.A." /></Field>
+      <Field label="Personas a ocultar (coma)" hint="El cliente y terceros: se reemplazan por [NOMBRE] en todo lo que se envía."><input className={inp} value={nombres} onChange={e => setNombres(e.target.value)} /></Field>
     </div>
     <Field label="Lo que sepas del cliente"><textarea className={`${inp} min-h-40 py-2`} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Pegá notas de la venta, un email, la propuesta, o el texto del LinkedIn de la persona (RepMe no entra a LinkedIn: lo pegás vos)." /></Field>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-      <Field label="Cómo llegó"><select className={inp} value={origen} onChange={e => setOrigen(e.target.value as Ejemplar['origen'])}>{ORIGENES.map(o => <option key={o}>{o}</option>)}</select></Field>
-      <Field label="Estado"><select className={inp} value={estado} onChange={e => setEstado(e.target.value as Ejemplar['estado'])}>{ESTADOS_EJEMPLAR.map(o => <option key={o}>{o}</option>)}</select></Field>
+      <Field label="Cómo llegó"><Select value={origen} onChange={e => setOrigen(e.target.value as Ejemplar['origen'])}>{ORIGENES.map(o => <option key={o}>{o}</option>)}</Select></Field>
+      <Field label="Estado"><Select value={estado} onChange={e => setEstado(e.target.value as Ejemplar['estado'])}>{ESTADOS_EJEMPLAR.map(o => <option key={o}>{o}</option>)}</Select></Field>
       <Field label="Por qué compró"><textarea className={`${inp} min-h-20 py-2`} value={porQue} onChange={e => setPorQue(e.target.value)} /></Field>
       <Field label="Objeciones"><textarea className={`${inp} min-h-20 py-2`} value={obj} onChange={e => setObj(e.target.value)} /></Field>
     </div>
@@ -144,7 +197,8 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
     {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
     {an && <div className="mt-4 rounded-xl border border-line p-3 text-[13px]">
       <Footprint h={an.huella} />
-      <p className="mt-2">Fuentes: {an.fuentes.map(f => f.url ?? f.etiqueta ?? f.id).join(' · ') || 'ninguna'}</p>
+      <p className="mt-2">Fuentes: {an.fuentes.map(f => f.etiqueta === 'web' ? `${f.url} (web)` : f.url ?? f.etiqueta ?? f.id).join(' · ') || 'ninguna'}</p>
+      {an.web === null && <p className="text-ink2">Búsqueda web apagada (Admin → Fuentes → Brave): solo se leyó el sitio.</p>}
       {an.tecnologia.length > 0 && <p>Tecnología visible: {an.tecnologia.join(', ')}</p>}
       {(an.sitio_descartadas.length > 0 || an.report.fuentes_descartadas.length > 0) && <p className="text-ink2">Descartado por la regla de redes y agregadores: {[...an.sitio_descartadas.map(d => `${d.url} (${d.motivo})`), ...an.report.fuentes_descartadas.map(d => `${d.id} (${d.motivo})`)].join(' · ')}</p>}
       {an.report.descartados.length > 0 && <details className="mt-1"><summary className="cursor-pointer">{an.report.descartados.length} afirmaciones descartadas por no tener base</summary><ul className="mt-1 list-disc pl-5">{an.report.descartados.map((d, i) => <li key={i}>{d.campo}: {d.valor} ({d.motivo})</li>)}</ul></details>}
@@ -153,7 +207,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
       <ProfileView p={perfil} editable onChange={setPerfil} />
       <h4 className="mt-5 text-[13px] font-bold uppercase tracking-wide text-ink3">Puertas para etiquetar leads</h4>
       <p className="mb-2 text-[12px] text-ink2">Las aplica el código. Si falta un dato o encajan dos personas, el lead queda «dudoso» y decidís vos.</p>
-      <PuertasEditor v={puertas} onChange={setPuertas} />
+      <PuertasEditor key={an ? 'sug' : 'base'} v={puertas} onChange={setPuertas} />
       <div className="mt-4 flex flex-wrap items-end gap-2">
         <div className="min-w-60 flex-1"><Field label="Motivo de esta versión"><input className={inp} value={reason} onChange={e => setReason(e.target.value)} /></Field></div>
         <Btn v="primary" onClick={save} disabled={!!busy || !/^P-[A-Z0-9-]{2,30}$/.test(codigo) || !reason.trim()}>{busy === 'save' ? <Spinner /> : null} Guardar versión</Btn>
@@ -163,10 +217,10 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
 }
 
 function LabelTester() {
-  const [f, setF] = useState({ empleados: '', fundada: '', pais: '', dueno: '', it: '', rubro: '' });
+  const [f, setF] = useState({ empleados: '', fundada: '', pais: '', dueno: '', it: '', rubro: '', etapa: '' });
   const [res, setRes] = useState<string | null>(null);
   const run = async () => {
-    const lead = { empleados: numOrNull(f.empleados), fundada: numOrNull(f.fundada), pais: f.pais.trim().toUpperCase().slice(0, 2) || null, dueno_al_frente: f.dueno === '' ? null : f.dueno === 'true', it_personas: numOrNull(f.it), rubro: f.rubro.trim() || null };
+    const lead = { empleados: numOrNull(f.empleados), fundada: numOrNull(f.fundada), pais: f.pais.trim().toUpperCase().slice(0, 2) || null, dueno_al_frente: f.dueno === '' ? null : f.dueno === 'true', it_personas: numOrNull(f.it), rubro: f.rubro.trim() || null, etapa: f.etapa || null };
     const r = await call<{ etiqueta: string; via: string; candidatos: { codigo: string; faltan: string[] }[] }>('POST', '/api/persona', { action: 'label', lead });
     setRes(r.ok ? `${r.data.etiqueta} · ${r.data.via}${r.data.via === 'dudoso' ? ` (falta: ${r.data.candidatos.map(c => `${c.codigo}: ${c.faltan.join(', ') || 'encajan dos'}`).join('; ')})` : ''}` : r.message);
   };
@@ -177,9 +231,10 @@ function LabelTester() {
       <Field label="Empleados"><input className={inp} inputMode="numeric" value={f.empleados} onChange={s('empleados')} /></Field>
       <Field label="Año de fundación"><input className={inp} inputMode="numeric" value={f.fundada} onChange={s('fundada')} /></Field>
       <Field label="País (AR, UY…)"><input className={inp} value={f.pais} onChange={s('pais')} /></Field>
-      <Field label="Dueño al frente"><select className={inp} value={f.dueno} onChange={s('dueno')}><option value="">No sé</option><option value="true">Sí</option><option value="false">No</option></select></Field>
+      <Field label="Dueño al frente"><Select value={f.dueno} onChange={s('dueno')}><option value="">No sé</option><option value="true">Sí</option><option value="false">No</option></Select></Field>
       <Field label="Personas en IT"><input className={inp} inputMode="numeric" value={f.it} onChange={s('it')} /></Field>
       <Field label="Rubro"><input className={inp} value={f.rubro} onChange={s('rubro')} /></Field>
+      <Field label="Etapa"><Select value={f.etapa} onChange={s('etapa')}><option value="">No sé</option>{ETAPAS.map(e => <option key={e} value={e}>{e}</option>)}</Select></Field>
     </div>
     <div className="mt-3 flex items-center gap-3"><Btn onClick={run}>Etiquetar</Btn>{res && <span className="text-[14px] font-semibold">{res}</span>}</div>
   </Card>;

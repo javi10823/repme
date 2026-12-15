@@ -53,8 +53,18 @@ export function quoteCovers(valor: string, cita: string): boolean {
   const c = normText(cita); const cNums = new Set(numbersIn(cita));
   return numbersIn(valor).every(n => cNums.has(n)) && properNouns(valor).every(p => c.includes(p));
 }
-/** Same check against a whole text (owner material). */
-const textCovers = (valor: string, text: string) => quoteCovers(valor, text);
+const PEOPLE = /^\s*(?:\+\s*)?(?:de\s+)?(?:personas|colaboradores|empleados|trabajadores|integrantes|employees|people|staff|team members)/;
+/** A size range "min-max" is backed by a text that states a head count inside it ("450 colaboradores" backs "201-1000"). */
+export function sizeCovers(valor: string, text: string): boolean {
+  const m = /^(\d+)\s*-\s*(\d+)$/.exec(valor.trim()); if (!m) return false;
+  const lo = Number(m[1]), hi = Number(m[2]); if (!(lo <= hi)) return false;
+  const t = normText(text);
+  for (const x of t.matchAll(/\d+(?:[.,]\d{3})*/g)) {
+    const n = Number(digits(x[0])); const after = t.slice((x.index ?? 0) + x[0].length, (x.index ?? 0) + x[0].length + 30);
+    if (n >= lo && n <= hi && PEOPLE.test(after)) return true;
+  }
+  return false;
+}
 const risky = (valor: string) => numbersIn(valor).length > 0 || properNouns(valor).length > 0;
 
 /** Sources that may be cited: owner material always; a read page only if its requested and final URL are allowed. */
@@ -80,12 +90,13 @@ export function judgeClaim(raw: Claim, campo: FieldPath, catalog: Map<string, Fu
   if (campo === 'empresa.etapa' && !(ETAPAS as readonly string[]).includes(normText(valor).replace('recien', 'recién'))) return { claim: null, motivo: 'etapa fuera de la lista', bajado: false };
   if (campo === 'empresa.tamano' && !/^\d+\s*-\s*\d+$/.test(valor)) return { claim: null, motivo: 'tamaño sin rango min-max', bajado: false };
   const ids = [...new Set(raw.fuente_ids)].filter(id => catalog.has(id));
+  const covers = (v: string, t: string) => quoteCovers(v, t) || (campo === 'empresa.tamano' && sizeCovers(v, t));
   const base = { valor, cita: null, confianza: raw.confianza };
 
   // 1. dato: only an aspect that may be dato, a read page, a long verbatim quote that carries the value's numbers and names.
   if (raw.tipo === 'dato' && DATO_OK.has(campo) && raw.cita) {
     const q = normText(raw.cita);
-    if (q.length >= MIN_QUOTE && quoteCovers(valor, raw.cita)) {
+    if (q.length >= MIN_QUOTE && covers(valor, raw.cita)) {
       const src = ids.find(id => { const f = catalog.get(id)!; return f.tipo === 'leida' && f.norm.includes(q); });
       if (src) return { claim: { ...base, tipo: 'dato', fuente_ids: [src], cita: raw.cita.trim() }, bajado: false };
     }
@@ -94,7 +105,7 @@ export function judgeClaim(raw: Claim, campo: FieldPath, catalog: Map<string, Fu
   const ownerIds = ids.filter(id => OWNER.has(catalog.get(id)!.tipo));
   if (ownerIds.length && raw.tipo !== 'inferencia') {
     const text = ownerIds.map(id => catalog.get(id)!.texto).join('\n');
-    if (textCovers(valor, text)) return { claim: { ...base, tipo: 'dueño', fuente_ids: ownerIds }, bajado: raw.tipo === 'dato' };
+    if (covers(valor, text)) return { claim: { ...base, tipo: 'dueño', fuente_ids: ownerIds }, bajado: raw.tipo === 'dato' };
   }
   // 3. inferencia: never with a number or proper noun that no source sustains.
   if (risky(valor)) return { claim: null, motivo: 'número o nombre propio sin cita verificada', bajado: false };

@@ -22,18 +22,27 @@ export function normalizeSiteUrl(input: string): string | null {
   try { const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); u.protocol = 'https:'; u.hash = ''; return /\./.test(u.hostname) ? u.toString() : null; } catch { return null; }
 }
 
-/** Same-site links that describe the company, best first. Pure. */
+/** A leading language segment ("/en/", "/en-us/", "/pt-br/"): the same page in another language. */
+const LOCALE = /^\/[a-z]{2}(?:[-_][a-z]{2})?(?=\/|$)/i;
+
+/** Same-site links that describe the company, best first. A translated copy of a page (/en-en/empresa next to /empresa) counts once,
+ *  and pages in the site's main language go before translated ones. Pure. */
 export function companyLinks(html: string, pageUrl: string, max = 4): string[] {
   const base = new URL(pageUrl); const host = bare(base.hostname);
-  const out: string[] = []; const seen = new Set<string>([base.toString().replace(/\/$/, '')]);
+  const homeLocale = LOCALE.exec(base.pathname)?.[0].toLowerCase() ?? '';
+  const homeKey = base.pathname.replace(LOCALE, '').replace(/\/$/, '') || '/';
+  const picked = new Map<string, { url: string; main: boolean }>(); // key = path without the language segment; insertion order = page order
   for (const m of String(html).matchAll(/<a\b[^>]*\bhref\s*=\s*["']([^"']+)["']/gi)) {
     let u: URL; try { u = new URL(m[1], base); } catch { continue; }
     if (!/^https?:$/.test(u.protocol) || bare(u.hostname) !== host || SKIP_EXT.test(u.pathname) || !USEFUL.test(u.pathname)) continue;
     u.protocol = 'https:'; u.hash = ''; u.search = '';
-    const k = u.toString().replace(/\/$/, ''); if (seen.has(k)) continue; seen.add(k);
-    out.push(u.toString()); if (out.length >= max) break;
+    const isMain = (LOCALE.exec(u.pathname)?.[0].toLowerCase() ?? '') === homeLocale;
+    const k = u.pathname.replace(LOCALE, '').replace(/\/$/, '') || '/'; if (k === homeKey) continue;
+    const prev = picked.get(k);
+    if (!prev || (!prev.main && isMain)) picked.set(k, { url: u.toString(), main: isMain });
   }
-  return out;
+  const all = [...picked.values()];
+  return [...all.filter(x => x.main), ...all.filter(x => !x.main)].map(x => x.url).slice(0, max);
 }
 
 export async function readCompanySite(input: string, fetcher: SiteFetcher, opts: { maxPages?: number; maxChars?: number; signal?: AbortSignal } = {}): Promise<SiteRead> {
@@ -60,6 +69,54 @@ export async function readCompanySite(input: string, fetcher: SiteFetcher, opts:
     const r = await fetcher(url, opts.signal);
     if (!r.ok) { res.descartadas.push({ url, motivo: r.reason }); continue; }
     add(url, r.url, r.html);
+  }
+  return res;
+}
+
+/** Hosts never used as web sources for a company (social networks and brokers are blocked separately by blockedHost). */
+const WEB_SKIP = ['wikipedia.org', 'indeed.com', 'glassdoor.com', 'computrabajo.com', 'bumeran.com', 'zonajobs.com', 'mercadolibre.com', 'mercadolibre.com.ar', 'google.com', 'youtube.com', 'medium.com', 'reddit.com', 'pinterest.com', 'github.com', 'clutch.co'];
+const ES_TLD = /\.(ar|uy|cl|mx|co|pe|es|bo|py|ve|ec|cr|pa|gt|hn|sv|ni|cu|do)$/i;
+const normWeb = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export type WebJson = (url: string, signal?: AbortSignal) => Promise<unknown>;
+export type WebRead = { fuentes: Fuente[]; descartadas: { url: string; motivo: string }[]; api_calls: number };
+
+/**
+ * Public web pages about the company (press, directories, chambers), found with Brave and read with RepMe's OWN reader: Brave's
+ * snippets are never used. A page counts only if its text names the company precisely: its domain, or the full name the owner gave
+ * (two words or more, or 6+ letters), so a short brand ("marley") does not pull pages about something else. Networks, brokers, job
+ * boards and the company's own site are skipped. Queries: the domain, plus the owner's company name when given. Pure (I/O injected).
+ */
+export async function searchCompanyWeb(site: string, empresa: string | null | undefined, json: WebJson, fetcher: SiteFetcher, opts: { firstId: number; max?: number; maxChars?: number; signal?: AbortSignal }): Promise<WebRead> {
+  const res: WebRead = { fuentes: [], descartadas: [], api_calls: 0 };
+  const start = normalizeSiteUrl(site); if (!start) return res;
+  const domain = bare(new URL(start).hostname);
+  const name = String(empresa ?? '').trim();
+  const nameOk = name.length >= 6 || name.split(/\s+/).length >= 2;
+  const queries = [`"${domain}"`, ...(nameOk ? [`"${name}"`] : [])];
+  const lang = ES_TLD.test(domain) ? 'es' : 'en';
+  const urls: string[] = [];
+  for (const q of queries) {
+    if (opts.signal?.aborted) break;
+    res.api_calls++;
+    const j = await json(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=10&search_lang=${lang}`, opts.signal) as { web?: { results?: { url?: string }[] } } | null;
+    for (const r of j?.web?.results ?? []) {
+      const u = r.url ?? ''; let h: string; try { h = bare(new URL(u).hostname); } catch { continue; }
+      if (!u.startsWith('https://') || h === domain || h.endsWith('.' + domain) || urls.includes(u)) continue;
+      if (blockedHost(u) || WEB_SKIP.some(x => h === x || h.endsWith('.' + x)) || SKIP_EXT.test(new URL(u).pathname)) continue;
+      urls.push(u);
+    }
+  }
+  const needles = [normWeb(domain), ...(nameOk ? [normWeb(name)] : [])];
+  for (const url of urls) {
+    if (res.fuentes.length >= (opts.max ?? 3) || opts.signal?.aborted) break;
+    const r = await fetcher(url, opts.signal);
+    if (!r.ok) { res.descartadas.push({ url, motivo: r.reason }); continue; }
+    const chk = fetchedPageAllowed(url, r.url);
+    if (!chk.ok) { res.descartadas.push({ url, motivo: `${chk.reason} (redirige)` }); continue; }
+    const texto = htmlToText(r.html, opts.maxChars ?? 4000);
+    if (!needles.some(n => normWeb(texto).includes(n))) { res.descartadas.push({ url, motivo: 'no nombra a la empresa' }); continue; }
+    res.fuentes.push({ id: `s${opts.firstId + res.fuentes.length}`, tipo: 'leida', url, final_url: r.url, texto, etiqueta: 'web' });
   }
   return res;
 }

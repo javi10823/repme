@@ -26,6 +26,7 @@ const Owner = z.object({
   texto: z.string().max(MAX_PASTED * 2).nullish(),
   por_que_compro: z.string().max(MAX_NOTES).nullish(), objeciones: z.string().max(MAX_NOTES).nullish(), otras_notas: z.string().max(MAX_NOTES).nullish(),
   rubro_declarado: z.string().max(120).nullish(),
+  empresa: z.string().trim().max(120).nullish(),
   nombres_a_redactar: z.array(z.string().max(120)).max(20).default([]),
 });
 const Body = z.discriminatedUnion('action', [
