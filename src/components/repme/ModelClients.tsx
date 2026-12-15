@@ -261,6 +261,7 @@ function Donut({ h }: { h: Huella }) {
 
 function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed; onBack: () => void; onNew: () => void; onDel: () => void; onCopy: () => void; copied: boolean }) {
   const [vers, setVers] = useState<Ver[] | null>(null);
+  const [tab, setTab] = useState<'resumen' | 'detalle' | 'senales' | 'reglas' | 'versiones'>('resumen');
   useEffect(() => { let on = true; call<{ versions: Ver[] }>('GET', `/api/persona?id=${p.id}&versions=1`).then(r => { if (on) setVers(r.ok ? r.data.versions : []); }); return () => { on = false; }; }, [p.id, p.version]);
   const h = p.huella, g = p.puertas;
   const nucleo = nucleoDelPerfil(p.perfil, g), eventos = eventosDelPerfil(p.perfil), res = resumenDelPerfil(p.perfil);
@@ -269,14 +270,29 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
   const chips = (xs: string[], tone: 'green' | 'red') => xs.length ? xs.map(x => <Chip key={x} tone={tone}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>;
   const gates = [g.empleados ? `${g.empleados.min} a ${g.empleados.max} empleados` : null, g.antiguedad_min != null ? `${g.antiguedad_min}+ años` : null, g.paises.length ? g.paises.join(', ') : null, g.etapas.length ? g.etapas.join(', ') : null, g.dueno_al_frente != null ? (g.dueno_al_frente ? 'dueño al frente' : 'sin dueño al frente') : null, g.it_max != null ? `IT hasta ${g.it_max}` : null].filter((x): x is string => !!x);
+  const initials = (p.codigo.replace(/^P-/, '').slice(0, 2) || 'P').toUpperCase();
+  const rubro = p.perfil.empresa.rubro?.valor, pais = p.perfil.empresa.pais?.valor, tam = p.perfil.empresa.tamano?.valor;
+  const sub = [rubro, pais, tam ? `${tam} personas` : null].filter(Boolean).join(' · ');
+  const TABS: [typeof tab, string][] = [['resumen', 'Resumen'], ['detalle', 'Empresa y decisor'], ['senales', 'Señales'], ['reglas', 'Reglas de búsqueda'], ['versiones', 'Versiones']];
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <button onClick={onBack} className="min-h-11 text-[14px] font-semibold text-ink2">← Clientes modelo</button>
-      <div className="flex gap-1"><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Ficha de búsqueda'}</Btn><Btn v="primary" onClick={onNew}>Nueva versión</Btn><button onClick={onDel} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
+    <button onClick={onBack} className="min-h-11 text-[14px] font-semibold text-ink2">← Clientes modelo</button>
+    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="h-24 bg-gradient-to-r from-okbg via-provbg to-neutral" />
+      <div className="px-5 pb-0">
+        <div className="-mt-10 flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-surface bg-neutral text-[24px] font-bold text-ink2" aria-hidden>{initials}</div>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-80">
+            <div className="flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>{p.codigo} · v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip></div>
+            <h2 className="mt-2 text-[26px] font-bold leading-tight">{p.nombre}</h2>
+            {sub && <p className="mt-1 text-[14px] text-ink2">{sub}</p>}
+          </div>
+      <div className="flex flex-wrap gap-1"><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Ficha de búsqueda'}</Btn><Btn v="primary" onClick={onNew}>Nueva versión</Btn><button onClick={onDel} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
+        </div>
+        <div role="tablist" className="-mx-1 mt-3 flex flex-wrap border-t border-line">{TABS.map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`min-h-11 border-b-[3px] px-3 text-[14px] font-semibold ${tab === k ? 'border-ok text-ok' : 'border-transparent text-ink2'}`}>{label}</button>)}</div>
+      </div>
     </div>
-    <div><h2 className="text-[26px] font-bold leading-tight">{p.codigo} · {p.nombre}</h2>
-      <div className="mt-2 flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip>{gates.slice(0, 2).map(x => <Chip key={x}>{x}</Chip>)}</div></div>
-    <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Quién es</h4>
+    {tab === 'resumen' && <>
+    <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Acerca de</h4>
       <div className="mt-2 grid gap-4 md:grid-cols-2">
         <div><p className="text-[12px] font-semibold text-ink3">La empresa</p><p className="mt-1 text-[15px]">{res.empresa ?? 'Todavía no hay datos confirmados de la empresa.'}</p></div>
         <div><p className="text-[12px] font-semibold text-ink3">La persona que decide</p><p className="mt-1 text-[15px]">{res.decisor ?? 'Todavía no hay datos confirmados del decisor.'}</p></div>
@@ -294,31 +310,34 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
           <ul className="min-w-[180px] flex-1 space-y-2 text-[14px]">
             {([['Dato, con cita textual', h.dato, 'bg-ok'], ['Dueño, lo que sabés vos', h.dueno, 'bg-prov'], ['Inferencia, sin confirmar', h.inferencia, 'bg-ink2']] as const).map(([l, n, c]) => <li key={l} className="flex items-center gap-2"><span className={`h-3 w-3 shrink-0 rounded-sm ${c}`} /><span className="flex-1">{l}</span><b>{n}</b></li>)}
           </ul></div></Card>
-      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Evolución por versión</h4>
-        {vers === null ? <Spinner /> : vers.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Sin historial.</p> : <ul className="mt-3 space-y-3">{[...vers].reverse().map(v => { const pc = pctOf(v.report); return <li key={v.version}>
-          <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><b>v{v.version}</b> · {v.change_reason}</span><span className="shrink-0 text-ink2">{pc} % verificado</span></div>
-          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-neutral"><span className="block h-full rounded-full bg-ok" style={{ width: `${pc}%` }} /></div></li>; })}</ul>}</Card>
-    </div>
-    <div className="grid gap-3 md:grid-cols-2">
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Afirmaciones por sección</h4>
         <ul className="mt-3 space-y-2.5">{GROUPS.map(([label, paths]) => { const [d, o, i] = count(paths), t = d + o + i; return <li key={label}>
           <div className="flex justify-between text-[13px]"><span>{label}</span><span className="text-ink2">{t ? `${d} dato · ${o} dueño · ${i} inferencia` : 'sin datos'}</span></div>
           <div className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-neutral">{t ? <><span className="bg-ok" style={{ width: `${(d / t) * 100}%` }} /><span className="bg-prov" style={{ width: `${(o / t) * 100}%` }} /><span className="bg-ink2/50" style={{ width: `${(i / t) * 100}%` }} /></> : null}</div></li>; })}</ul></Card>
-      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas de búsqueda</h4>
-        <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros incluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_incluidos, 'green')}</div>
-        <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros excluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_excluidos, 'red')}</div>
-        <p className="mt-3 text-[12px] font-semibold text-ink3">Puertas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>
     </div>
-    <div className="grid gap-3 md:grid-cols-2">
+    </>}
+    {tab === 'detalle' && <Card><ProfileView p={p.perfil} /></Card>}
+    {tab === 'senales' && <div className="grid gap-3 md:grid-cols-2">
       <Card><div className="flex items-baseline justify-between"><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Núcleo de datos</h4><span className="text-[13px] font-semibold text-ink2">{nucleo.filter(n => n.ok).length} de 7</span></div>
         <p className="mt-1 text-[12px] text-ink2">Lo mínimo para buscar empresas parecidas. Lo que falta se completa con las reglas o la ficha.</p>
         <ul className="mt-3 divide-y divide-line">{nucleo.map(n => <li key={n.key} className="flex items-center gap-2 py-1.5 text-[14px]"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${n.ok ? 'bg-ok' : 'bg-neutral'}`} /><span className="flex-1">{NUCLEO_LABEL[n.key]}</span><span className={`max-w-[55%] truncate text-[13px] ${n.ok ? 'text-ink' : 'text-ink3'}`}>{n.ok ? n.detalle : 'falta'}</span></li>)}</ul></Card>
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Eventos fechados</h4>
         <p className="mt-1 text-[12px] text-ink2">Avisos de empleo (vigentes 90 días), eventos y señales (12 meses). Sin fecha, no cuenta como reciente.</p>
         {eventos.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Ninguno todavía. Se completan al leer el sitio y al agregar «Eventos fechados» o «Señales públicas» en la ficha.</p> : <ul className="mt-3 divide-y divide-line">{eventos.slice(0, 8).map((e, i) => <li key={i} className="flex items-start gap-2 py-1.5 text-[13px]"><Chip tone={e.vigente ? 'green' : undefined}>{e.fecha ? e.fecha.slice(0, e.precision === 'año' ? 4 : 7) : 'sin fecha'}</Chip><span className="min-w-0 flex-1">{e.texto}</span><span className="shrink-0 text-ink3">{e.tipo === 'empleo' ? 'empleo' : e.tipo === 'senal' ? 'señal' : 'evento'}</span></li>)}</ul>}</Card>
-    </div>
-    <Card><ProfileView p={p.perfil} /></Card>
+    </div>}
+    {tab === 'reglas' && <div className="space-y-3">
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas de búsqueda</h4>
+        <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros incluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_incluidos, 'green')}</div>
+        <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros excluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_excluidos, 'red')}</div>
+        <p className="mt-3 text-[12px] font-semibold text-ink3">Puertas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>
     <Card><div className="flex items-center justify-between"><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Copiar'}</Btn></div><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
+    </div>}
+    {tab === 'versiones' && <div className="grid gap-3 md:grid-cols-2">
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Evolución por versión</h4>
+        {vers === null ? <Spinner /> : vers.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Sin historial.</p> : <ul className="mt-3 space-y-3">{[...vers].reverse().map(v => { const pc = pctOf(v.report); return <li key={v.version}>
+          <div className="flex justify-between gap-2 text-[13px]"><span className="min-w-0 truncate"><b>v{v.version}</b> · {v.change_reason}</span><span className="shrink-0 text-ink2">{pc} % verificado</span></div>
+          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-neutral"><span className="block h-full rounded-full bg-ok" style={{ width: `${pc}%` }} /></div></li>; })}</ul>}</Card>
+    </div>}
   </div>;
 }
 
