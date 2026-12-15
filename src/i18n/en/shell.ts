@@ -10,6 +10,7 @@ export const shell: Record<keyof typeof es, string> = {
   "shell.nav.opps": "Opportunities",
   "shell.nav.settings": "Settings",
   "shell.nav.mission": "Profile & mission",
+  "persona.nav": "Model clients",
   "shell.retry": "Retry",
   "shell.tagline": "Your personal AI representative",
   "shell.career": "Career · Business",

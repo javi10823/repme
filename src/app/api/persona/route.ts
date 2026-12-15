@@ -65,7 +65,7 @@ export const POST = handle(async (req: Request) => {
   if (b.action === 'analyze') return NextResponse.json(await analyzePersona(user.id, b));
   if (b.action === 'save') {
     try { return NextResponse.json(await savePersona(user.id, b.persona, b.change_reason, (b.report as never) ?? null)); }
-    catch (e) { if (e instanceof z.ZodError) throw new ApiError(422, 'INVALID_INPUT', 'El cliente modelo tiene datos inválidos'); throw e; }
+    catch (e) { if (e instanceof z.ZodError) throw new ApiError(422, 'INVALID_INPUT', 'El perfil tiene datos inválidos'); throw e; }
   }
   const ps = await listPersonas(user.id);
   return NextResponse.json(labelLead(b.lead, ps, new Date().getUTCFullYear()));

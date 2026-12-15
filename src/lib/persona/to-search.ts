@@ -69,6 +69,6 @@ export function searchSpecText(s: SearchSpec): string {
   if (s.angulo.length) L.push('', 'Ángulo del mensaje', ...s.angulo.map(x => `- ${x}`));
   if (s.vocabulario.length) L.push('', 'Vocabulario (para el mensaje)', `- ${s.vocabulario.join(', ')}`);
   const n = s.omitidas_por_inferencia;
-  if (n) L.push('', n === 1 ? '1 afirmación sin confirmar no se usó (es una inferencia).' : `${n} afirmaciones sin confirmar no se usaron (son inferencias).`);
+  if (n) L.push('', n === 1 ? '1 afirmación sin confirmar no se usó (es una suposición).' : `${n} afirmaciones sin confirmar no se usaron (son suposiciones).`);
   return L.join('\n');
 }

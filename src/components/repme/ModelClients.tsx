@@ -1,8 +1,8 @@
 'use client';
 /**
  * "Clientes modelo" (docs/PLAN-LEADS-BUYER-PERSONA.md §11, §17). Owner only (the API refuses everyone else). Owner-facing beta
- * screen written in Spanish. Builds a buyer persona from a model client: the company site read by RepMe + what the owner pastes and
- * writes; every claim shows its level (Dato / Dueño / Inferencia) and the owner confirms or deletes inferences before saving.
+ * screen written in Spanish. Builds a perfil from a model client: the company site read by RepMe + what the owner pastes and
+ * writes; every claim shows its level (Con cita / Lo sabés vos / Suposición) and the owner confirms or deletes suposiciones before saving.
  * Nothing pasted is stored: only the claims, the gates and anonymous exemplars.
  */
 import { useCallback, useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
@@ -38,7 +38,8 @@ const Select = ({ className = '', children, ...p }: SelectHTMLAttributes<HTMLSel
   <span className="relative mt-1 block"><select {...p} className={`${inp} mt-0 appearance-none pr-10 ${className}`}>{children}</select><ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink2" /></span>;
 const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) =>
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
-const BADGE: Record<Claim['tipo'], { t: string; tone: 'green' | 'blue' | 'gray' }> = { dato: { t: 'Dato', tone: 'green' }, 'dueño': { t: 'Dueño', tone: 'blue' }, inferencia: { t: 'Inferencia', tone: 'gray' } };
+const BADGE: Record<Claim['tipo'], { t: string; tone: 'green' | 'blue' | 'gray' }> = { dato: { t: 'Con cita', tone: 'green' }, 'dueño': { t: 'Lo sabés vos', tone: 'blue' }, inferencia: { t: 'Suposición', tone: 'gray' } };
+const NIVEL = (n: string) => n === 'patrón' ? 'Patrón' : n === 'hipótesis' ? 'Hipótesis' : n;
 
 const SINGLES: [string, string][] = [['empresa.rubro', 'Rubro'], ['empresa.pais', 'País'], ['empresa.modelo', 'Modelo de negocio'], ['empresa.etapa', 'Etapa'], ['empresa.tamano', 'Tamaño (personas)'], ['decisor.abre', 'Quien abre la puerta'], ['decisor.evalua', 'Quien evalúa'], ['decisor.firma', 'Quien firma']];
 const LISTS: [string, string][] = [['empresa.financiacion', 'Financiación'], ['empresa.eventos', 'Eventos fechados'], ['empresa.busquedas', 'Búsquedas laborales'], ['dolores', 'Dolores'], ['disparadores', 'Disparadores de compra'], ['senales', 'Señales públicas'], ['objeciones', 'Objeciones'], ['por_que_compro', 'Por qué compró'], ['vocabulario', 'Vocabulario'], ['anti_patrones', 'A quién NO buscar'], ['angulo', 'Ángulo del mensaje']];
@@ -67,7 +68,7 @@ function ClaimRow({ c, onConfirm, onDelete, onEdit }: { c: Claim; onConfirm?: ()
   </li>;
 }
 
-/** Inline "add a line" control: what the owner writes is an owner claim (Dueño), never a Dato. */
+/** Inline "add a line" control: what the owner writes is an owner claim (Lo sabés vos), never a Con cita. */
 function AddLine({ label, onAdd }: { label: string; onAdd: (valor: string) => void }) {
   const [open, setOpen] = useState(false);
   const [val, setVal] = useState('');
@@ -83,7 +84,7 @@ function AddLine({ label, onAdd }: { label: string; onAdd: (valor: string) => vo
 const ownerClaim = (valor: string): Claim => ({ valor: valor.slice(0, 400), tipo: 'dueño', fuente_ids: ['dueño'], cita: null, confianza: 'alta' });
 
 function ProfileView({ p, editable, onChange }: { p: Profile; editable?: boolean; onChange?: (p: Profile) => void }) {
-  // Confirm turns an inference into an owner claim; edit rewrites the text (the cited quote no longer backs it, so it becomes Dueño too).
+  // Confirm turns an inference into an owner claim; edit rewrites the text (the cited quote no longer backs it, so it becomes Lo sabés vos too).
   const edit = (path: string, idx: number | null, op: 'confirm' | 'delete' | { valor: string }) => {
     if (!onChange) return;
     const cur = get(p, path);
@@ -100,7 +101,7 @@ function ProfileView({ p, editable, onChange }: { p: Profile; editable?: boolean
   const sec = (title: string, rows: ReactNode[]) => <div className="mt-4"><h4 className="text-[13px] font-bold uppercase tracking-wide text-ink3">{title}</h4><ul className="divide-y divide-line">{rows}</ul></div>;
   const singles = SINGLES.map(([path, label]) => { const c = get(p, path) as Claim | null; return <li key={path} className="py-1.5"><span className="text-[12px] font-semibold text-ink3">{label}</span><ul>{c ? row(c, path, null) : editable ? <AddLine label={label} onAdd={v => add(path, v, true)} /> : <li className="text-[13px] text-ink3">sin dato</li>}</ul></li>; });
   return <div>
-    {editable && <p className="mt-3 text-[12px] text-ink2">Lo que agregás o editás vos queda como «Dueño». «Dato» solo sale de una cita del sitio.</p>}
+    {editable && <p className="mt-3 text-[12px] text-ink2">Lo que agregás o editás vos queda como «Lo sabés vos». «Con cita» solo sale de una cita literal de una página que leyó RepMe.</p>}
     {sec('Empresa y decisor', singles)}
     {LISTS.map(([path, label]) => { const cs = (get(p, path) as Claim[]) ?? []; return cs.length || editable ? <div key={path}>{sec(label, [...cs.map((c, i) => row(c, path, i)), ...(editable && cs.length < 12 ? [<AddLine key="add" label={label} onAdd={v => add(path, v, false)} />] : [])])}</div> : null; })}
   </div>;
@@ -110,7 +111,7 @@ function Footprint({ h }: { h: Huella }) {
   const w = (n: number) => `${h.total ? (n / h.total) * 100 : 0}%`;
   return <div aria-label={`Verificado ${h.pct_dato} %`}>
     <div className="flex h-2.5 overflow-hidden rounded-full bg-neutral"><span className="bg-ok" style={{ width: w(h.dato) }} /><span className="bg-prov" style={{ width: w(h.dueno) }} /><span className="bg-ink3/40" style={{ width: w(h.inferencia) }} /></div>
-    <p className="mt-1 text-[12px] text-ink2">{h.pct_dato} % verificado · {h.dato} dato · {h.dueno} dueño · {h.inferencia} inferencia</p>
+    <p className="mt-1 text-[12px] text-ink2">{h.pct_dato} % verificado · {h.dato} con cita · {h.dueno} lo sabés vos · {h.inferencia} suposiciones</p>
   </div>;
 }
 
@@ -130,7 +131,7 @@ function PuertasEditor({ v, onChange }: { v: Puertas; onChange: (v: Puertas) => 
     <Field label="Empleados máximo"><input className={inp} inputMode="numeric" value={v.empleados?.max ?? ''} onChange={e => { const n = numOrNull(e.target.value); set({ empleados: n === null && !v.empleados?.min ? null : { min: v.empleados?.min ?? 0, max: n ?? 100000 } }); }} /></Field>
     <Field label="Antigüedad mínima (años)"><input className={inp} inputMode="numeric" value={v.antiguedad_min ?? ''} onChange={e => set({ antiguedad_min: numOrNull(e.target.value) })} /></Field>
     <Field label="Área de IT máxima (personas)"><input className={inp} inputMode="numeric" value={v.it_max ?? ''} onChange={e => set({ it_max: numOrNull(e.target.value) })} /></Field>
-    <Field label="Países (códigos, separados por coma)" hint="La geografía es un filtro, no un persona."><ListInput value={v.paises} parse={r => csv(r).map(x => x.toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x))} onChange={paises => set({ paises })} /></Field>
+    <Field label="Países (códigos, separados por coma)" hint="La geografía es un filtro, no un perfil."><ListInput value={v.paises} parse={r => csv(r).map(x => x.toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x))} onChange={paises => set({ paises })} /></Field>
     <Field label="Dueño al frente"><Select value={v.dueno_al_frente === null ? '' : String(v.dueno_al_frente)} onChange={e => set({ dueno_al_frente: e.target.value === '' ? null : e.target.value === 'true' })}><option value="">No importa</option><option value="true">Sí</option><option value="false">No</option></Select></Field>
     <Field label="Rubros incluidos (coma)"><ListInput value={v.rubros_incluidos} parse={csv} onChange={rubros_incluidos => set({ rubros_incluidos })} /></Field>
     <Field label="Rubros excluidos (coma)"><ListInput value={v.rubros_excluidos} parse={csv} onChange={rubros_excluidos => set({ rubros_excluidos })} /></Field>
@@ -179,7 +180,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   };
 
   return <Card>
-    <div className="flex items-center justify-between gap-2"><h3 className="text-[18px] font-bold">{base ? `Nueva versión de ${base.codigo}` : 'Nuevo desde un cliente'}</h3><Btn v="ghost" onClick={onCancel}>Cancelar</Btn></div>
+    <div className="flex items-center justify-between gap-2"><h3 className="text-[18px] font-bold">{base ? `Nueva versión del perfil ${base.codigo}` : 'Nuevo perfil desde un cliente'}</h3><Btn v="ghost" onClick={onCancel}>Cancelar</Btn></div>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field label="Código" hint="Ej.: P-PYME, P-FOUNDER-IA"><input className={inp} value={codigo} disabled={!!base} onChange={e => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} /></Field>
       <Field label="Nombre"><input className={inp} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Pyme consolidada con IT mínimo" /></Field>
@@ -211,11 +212,11 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
     </div>}
     {perfil && <>
       <ProfileView p={perfil} editable onChange={setPerfil} />
-      <h4 className="mt-5 text-[13px] font-bold uppercase tracking-wide text-ink3">Puertas para etiquetar leads</h4>
-      <p className="mb-2 text-[12px] text-ink2">Las aplica el código. Si falta un dato o encajan dos personas, el lead queda «dudoso» y decidís vos.</p>
+      <h4 className="mt-5 text-[13px] font-bold uppercase tracking-wide text-ink3">Reglas</h4>
+      <p className="mb-2 text-[12px] text-ink2">Las aplica el código al etiquetar un lead. Si falta un dato o encajan dos perfiles, queda «dudoso» y decidís vos.</p>
       <PuertasEditor key={an ? 'sug' : 'base'} v={puertas} onChange={setPuertas} />
       <div className="mt-4 flex flex-wrap items-end gap-2">
-        {base && an && <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={nuevoCliente} onChange={e => setNuevoCliente(e.target.checked)} /> Es otro cliente (suma un ejemplar)</label>}
+        {base && an && <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={nuevoCliente} onChange={e => setNuevoCliente(e.target.checked)} /> Es otro cliente modelo (se suma al perfil)</label>}
         <div className="min-w-60 flex-1"><Field label="Motivo de esta versión"><input className={inp} value={reason} onChange={e => setReason(e.target.value)} /></Field></div>
         <Btn v="primary" onClick={save} disabled={!!busy || !/^P-[A-Z0-9-]{2,30}$/.test(codigo) || !reason.trim()}>{busy === 'save' ? <Spinner /> : null} Guardar versión</Btn>
       </div>
@@ -248,7 +249,7 @@ function LabelTester() {
 }
 
 
-/** Detail subpage of one buyer persona: summary numbers, charts and the layers below (design: Claude Design mockup 2026-12-15). */
+/** Detail subpage of one perfil: summary numbers, charts and the layers below (design: Claude Design mockup 2026-12-15). */
 type Ver = { version: number; change_reason: string; report: { dato?: number; dueno?: number; inferencia?: number } | null; created_at: string };
 const pctOf = (r: Ver['report']) => { const t = (r?.dato ?? 0) + (r?.dueno ?? 0) + (r?.inferencia ?? 0); return t ? Math.round(((r?.dato ?? 0) / t) * 100) : 0; };
 const GROUPS: [string, string[]][] = [['Empresa', ['empresa.rubro', 'empresa.pais', 'empresa.modelo', 'empresa.etapa', 'empresa.tamano', 'empresa.financiacion', 'empresa.eventos', 'empresa.busquedas']], ['Decisor', ['decisor.abre', 'decisor.evalua', 'decisor.firma']], ['Dolores y disparadores', ['dolores', 'disparadores']], ['Señales públicas', ['senales']], ['Objeciones y compra', ['objeciones', 'por_que_compro']], ['Mensaje', ['vocabulario', 'angulo', 'anti_patrones']]];
@@ -256,7 +257,7 @@ const GROUPS: [string, string[]][] = [['Empresa', ['empresa.rubro', 'empresa.pai
 function Donut({ h }: { h: Huella }) {
   const R = 15.9, C = 2 * Math.PI * R; let off = 0;
   const seg = (n: number, color: string) => { const len = h.total ? (n / h.total) * C : 0; const el = <circle key={color} cx="21" cy="21" r={R} fill="none" stroke={color} strokeWidth="5" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-off} transform="rotate(-90 21 21)" />; off += len; return el; };
-  return <svg width="150" height="150" viewBox="0 0 42 42" role="img" aria-label={`${h.dato} dato, ${h.dueno} dueño, ${h.inferencia} inferencia`} className="shrink-0">
+  return <svg width="150" height="150" viewBox="0 0 42 42" role="img" aria-label={`${h.dato} con cita, ${h.dueno} lo sabés vos, ${h.inferencia} suposiciones`} className="shrink-0">
     <circle cx="21" cy="21" r={R} fill="none" stroke="var(--color-neutral)" strokeWidth="5" />
     {seg(h.dato, 'var(--color-ok)')}{seg(h.dueno, 'var(--color-prov)')}{seg(h.inferencia, 'var(--color-ink2)')}
     <text x="21" y="23.5" textAnchor="middle" fontSize="7" fontWeight="700" fill="var(--color-ink)">{h.total}</text>
@@ -278,7 +279,7 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
   const initials = ((empresaNombre ?? p.codigo.replace(/^P-/, '')).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2) || 'P').toUpperCase();
   const rubro = p.perfil.empresa.rubro?.valor, pais = p.perfil.empresa.pais?.valor, tam = p.perfil.empresa.tamano?.valor;
   const sub = [rubro, pais, tam ? `${tam} personas` : null].filter(Boolean).join(' · ');
-  const TABS: [typeof tab, string][] = [['resumen', 'Resumen'], ['detalle', 'Empresa y decisor'], ['senales', 'Señales'], ['reglas', 'Reglas de búsqueda'], ['versiones', 'Versiones']];
+  const TABS: [typeof tab, string][] = [['resumen', 'Resumen'], ['detalle', 'Empresa y decisor'], ['senales', 'Señales'], ['reglas', 'Reglas'], ['versiones', 'Versiones']];
   return <div className="space-y-4">
     <button onClick={onBack} className="min-h-11 text-[14px] font-semibold text-ink2">← Clientes modelo</button>
     <div className="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -287,7 +288,7 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         <div className="-mt-10 flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-surface bg-neutral text-[24px] font-bold text-ink2" aria-hidden>{initials}</div>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 basis-80">
-            <div className="flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>{p.codigo} · v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip></div>
+            <div className="flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{NIVEL(p.nivel)}</Chip><Chip>{p.codigo} · v{p.version}</Chip><Chip>{p.ejemplares.length === 1 ? '1 cliente modelo' : `${p.ejemplares.length} clientes modelo`}</Chip></div>
             <h2 className="mt-2 text-[26px] font-bold leading-tight">{empresaNombre ?? p.nombre}</h2>
             {empresaNombre && <p className="text-[16px] font-semibold text-ink2">{p.nombre}</p>}
             {sub && <p className="mt-1 text-[14px] text-ink2">{sub}</p>}
@@ -303,22 +304,22 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         <div><p className="text-[12px] font-semibold text-ink3">La empresa</p><p className="mt-1 text-[15px]">{res.empresa ?? 'Todavía no hay datos confirmados de la empresa.'}</p></div>
         <div><p className="text-[12px] font-semibold text-ink3">La persona que decide</p><p className="mt-1 text-[15px]">{res.decisor ?? 'Todavía no hay datos confirmados del decisor.'}</p></div>
       </div>
-      <p className="mt-3 text-[12px] text-ink3">Armado solo con lo confirmado (dato o dueño). El nombre de la empresa lo escribís vos en «Nueva versión» (campo «Empresa del cliente»); RepMe no lo busca ni lo usa para encontrar leads.</p></Card>
+      <p className="mt-3 text-[12px] text-ink3">Armado solo con lo confirmado (con cita o lo sabés vos). El nombre de la empresa lo escribís vos en «Nueva versión» (campo «Empresa del cliente»); RepMe no lo busca ni lo usa para encontrar leads.</p></Card>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {stat('Verificado', <span className="text-ok">{h.pct_dato} %</span>, `${h.dato} de ${h.total} afirmaciones con cita`)}
-      {stat('Dueño', h.dueno, 'lo que sabés vos')}
-      {stat('Ejemplares', p.ejemplares.length, p.nivel === 'patrón' ? 'ya es un patrón' : 'patrón con 3 o más coincidentes')}
+      {stat('Lo sabés vos', h.dueno, 'lo que confirmaste o escribiste')}
+      {stat('Clientes modelo', p.ejemplares.length, p.nivel === 'patrón' ? 'ya es un patrón' : 'es patrón con 3 clientes parecidos')}
       {stat('Señales fechadas', señales, señales ? 'confirmadas' : 'ninguna confirmada todavía')}
     </div>
     <div className="grid gap-3 md:grid-cols-2">
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Qué tan sólido es el perfil</h4>
         <div className="mt-3 flex flex-wrap items-center gap-6"><Donut h={h} />
           <ul className="min-w-[180px] flex-1 space-y-2 text-[14px]">
-            {([['Dato, con cita textual', h.dato, 'bg-ok'], ['Dueño, lo que sabés vos', h.dueno, 'bg-prov'], ['Inferencia, sin confirmar', h.inferencia, 'bg-ink2']] as const).map(([l, n, c]) => <li key={l} className="flex items-center gap-2"><span className={`h-3 w-3 shrink-0 rounded-sm ${c}`} /><span className="flex-1">{l}</span><b>{n}</b></li>)}
+            {([['Con cita textual', h.dato, 'bg-ok'], ['Lo sabés vos', h.dueno, 'bg-prov'], ['Suposición, sin confirmar', h.inferencia, 'bg-ink2']] as const).map(([l, n, c]) => <li key={l} className="flex items-center gap-2"><span className={`h-3 w-3 shrink-0 rounded-sm ${c}`} /><span className="flex-1">{l}</span><b>{n}</b></li>)}
           </ul></div></Card>
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Afirmaciones por sección</h4>
         <ul className="mt-3 space-y-2.5">{GROUPS.map(([label, paths]) => { const [d, o, i] = count(paths), t = d + o + i; return <li key={label}>
-          <div className="flex justify-between text-[13px]"><span>{label}</span><span className="text-ink2">{t ? `${d} dato · ${o} dueño · ${i} inferencia` : 'sin datos'}</span></div>
+          <div className="flex justify-between text-[13px]"><span>{label}</span><span className="text-ink2">{t ? `${d} con cita · ${o} lo sabés vos · ${i} suposiciones` : 'sin datos'}</span></div>
           <div className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-neutral">{t ? <><span className="bg-ok" style={{ width: `${(d / t) * 100}%` }} /><span className="bg-prov" style={{ width: `${(o / t) * 100}%` }} /><span className="bg-ink2/50" style={{ width: `${(i / t) * 100}%` }} /></> : null}</div></li>; })}</ul></Card>
     </div>
     </>}
@@ -332,10 +333,10 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
         {eventos.length === 0 ? <p className="mt-3 text-[13px] text-ink3">Ninguno todavía. Se completan al leer el sitio y al agregar «Eventos fechados» o «Señales públicas» en la ficha.</p> : <ul className="mt-3 divide-y divide-line">{eventos.slice(0, 8).map((e, i) => <li key={i} className="flex items-start gap-2 py-1.5 text-[13px]"><Chip tone={e.vigente ? 'green' : undefined}>{e.fecha ? e.fecha.slice(0, e.precision === 'año' ? 4 : 7) : 'sin fecha'}</Chip><span className="min-w-0 flex-1">{e.texto}</span><span className="shrink-0 text-ink3">{e.tipo === 'empleo' ? 'empleo' : e.tipo === 'senal' ? 'señal' : 'evento'}</span></li>)}</ul>}</Card>
     </div>}
     {tab === 'reglas' && <div className="space-y-3">
-      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas de búsqueda</h4>
+      <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Reglas</h4>
         <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros incluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_incluidos, 'green')}</div>
         <p className="mt-3 text-[12px] font-semibold text-ink3">Rubros excluidos</p><div className="mt-1 flex flex-wrap gap-1.5">{chips(g.rubros_excluidos, 'red')}</div>
-        <p className="mt-3 text-[12px] font-semibold text-ink3">Puertas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>
+        <p className="mt-3 text-[12px] font-semibold text-ink3">Otras reglas</p><div className="mt-1 flex flex-wrap gap-1.5">{gates.length ? gates.map(x => <Chip key={x}>{x}</Chip>) : <span className="text-[13px] text-ink3">sin definir</span>}</div></Card>
     <Card><div className="flex items-center justify-between"><h4 className="text-[13px] font-bold">Ficha de búsqueda</h4><Btn v="ghost" onClick={onCopy}><Copy size={14} /> {copied ? 'Copiada' : 'Copiar'}</Btn></div><pre className="mt-1 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
     </div>}
     {tab === 'versiones' && <div className="grid gap-3 md:grid-cols-2">
@@ -355,21 +356,21 @@ export function ModelClients() {
   const [copied, setCopied] = useState<string | null>(null);
   const load = useCallback(async () => { const r = await call<{ personas: Listed[] }>('GET', '/api/persona'); if (r.ok) { setList(r.data.personas); setErr(null); } else { setErr(r.message); setList([]); } }, []);
   useEffect(() => { load(); }, [load]);
-  const del = async (p: Listed) => { if (!window.confirm(`¿Borrar ${p.codigo} y todas sus versiones? No se puede deshacer.`)) return; const r = await call('DELETE', `/api/persona?id=${p.id}`); if (r.ok) { setDetail(null); load(); } else setErr(r.message); };
+  const del = async (p: Listed) => { if (!window.confirm(`¿Borrar el perfil ${p.codigo} y todas sus versiones? No se puede deshacer.`)) return; const r = await call('DELETE', `/api/persona?id=${p.id}`); if (r.ok) { setDetail(null); load(); } else setErr(r.message); };
   const copy = async (p: Listed) => { try { await navigator.clipboard.writeText(p.spec_text); setCopied(p.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked */ } };
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div><h2 className="text-[22px] font-bold">Clientes modelo <Chip tone="mint">beta</Chip></h2><p className="text-[14px] text-ink2">Buyer personas armados con clientes que ya compraron o están por comprar. Solo los ves vos.</p></div>
-      {!editing && <Btn v="primary" onClick={() => setEditing('new')}><Plus size={16} /> Nuevo desde un cliente</Btn>}
+      <div><h2 className="text-[22px] font-bold">Clientes modelo <Chip tone="mint">beta</Chip></h2><p className="text-[14px] text-ink2">Perfiles de cliente armados con clientes que ya te compraron o están por comprar. Solo los ves vos.</p></div>
+      {!editing && <Btn v="primary" onClick={() => setEditing('new')}><Plus size={16} /> Nuevo perfil</Btn>}
     </div>
     {err && <p role="alert" className="rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
     {editing && <NewFromClient base={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-    {list === null ? <Card><Spinner /></Card> : list.length === 0 && !editing ? <Card><p className="text-[14px] text-ink2">Todavía no hay clientes modelo. Empezá con uno que haya comprado o esté en negociación.</p></Card> : null}
+    {list === null ? <Card><Spinner /></Card> : list.length === 0 && !editing ? <Card><p className="text-[14px] text-ink2">Todavía no hay perfiles. Empezá con uno que haya comprado o esté en negociación.</p></Card> : null}
     {detail && list?.find(x => x.id === detail) ? (() => { const p = list.find(x => x.id === detail)!; return <PersonaDetail p={p} onBack={() => setDetail(null)} onNew={() => { setEditing(p); }} onDel={() => del(p)} onCopy={() => copy(p)} copied={copied === p.id} />; })() : list?.map(p => <Card key={p.id}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0"><h3 className="text-[17px] font-bold">{p.codigo} · {p.nombre}</h3>
-          <div className="mt-1 flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip></div></div>
+          <div className="mt-1 flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{NIVEL(p.nivel)}</Chip><Chip>v{p.version}</Chip><Chip>{p.ejemplares.length === 1 ? '1 cliente modelo' : `${p.ejemplares.length} clientes modelo`}</Chip></div></div>
         <div className="flex gap-1"><Btn v="ghost" onClick={() => setDetail(p.id)}>Ver ficha</Btn><Btn v="ghost" onClick={() => setEditing(p)}>Nueva versión</Btn><button onClick={() => del(p)} aria-label={`Borrar ${p.codigo}`} className="flex h-11 w-11 items-center justify-center text-err"><Trash2 size={16} /></button></div>
       </div>
       <div className="mt-3 max-w-md"><Footprint h={p.huella} /></div>

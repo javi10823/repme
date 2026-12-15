@@ -10,6 +10,7 @@ export const shell = {
   "shell.nav.opps": "Oportunidades",
   "shell.nav.settings": "Ajustes",
   "shell.nav.mission": "Perfil y misión",
+  "persona.nav": "Clientes modelo",
   "shell.retry": "Reintentar",
   "shell.tagline": "Tu representante personal con IA",
   "shell.career": "Carrera · Negocios",

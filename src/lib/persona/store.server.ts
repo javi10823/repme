@@ -12,7 +12,7 @@ export type StoredPersona = Persona & { id: string; status: string; version: num
 
 function dbErr(error: { code?: string; message?: string } | null): never {
   if (error?.code === '42P01' || /does not exist|schema cache/i.test(error?.message ?? '')) throw new ApiError(503, 'PERSONA_MIGRATION', 'Falta aplicar supabase/migrations/031_buyer_personas.sql en Supabase.');
-  throw new ApiError(503, 'DB_ERROR', 'No se pudo leer o guardar el cliente modelo.');
+  throw new ApiError(503, 'DB_ERROR', 'No se pudo leer o guardar el perfil.');
 }
 
 export async function listPersonas(userId: string): Promise<StoredPersona[]> {
@@ -55,7 +55,7 @@ export async function personaVersions(userId: string, id: string) {
   const db = admin();
   const { data: own, error } = await db.from('repme_buyer_personas').select('id').eq('id', id).eq('user_id', userId).maybeSingle();
   if (error) dbErr(error);
-  if (!own) throw new ApiError(404, 'NOT_FOUND', 'Cliente modelo no encontrado');
+  if (!own) throw new ApiError(404, 'NOT_FOUND', 'Perfil no encontrado');
   const { data, error: e2 } = await db.from('repme_buyer_persona_versions').select('version,change_reason,report,created_at').eq('persona_id', id).order('version', { ascending: false });
   if (e2) dbErr(e2);
   return data ?? [];
