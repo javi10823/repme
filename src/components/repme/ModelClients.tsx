@@ -11,7 +11,7 @@ import { sb } from '@/lib/supabase-browser';
 import type { Claim, Ejemplar, Persona, Profile, Puertas } from '@/lib/persona/schema';
 import { ESTADOS_EJEMPLAR, ETAPAS, ORIGENES } from '@/lib/persona/schema';
 import { Btn, Card, Chip, Spinner } from './ui';
-import { eventosDelPerfil, NUCLEO_LABEL, nucleoDelPerfil } from '@/lib/persona/nucleo';
+import { eventosDelPerfil, NUCLEO_LABEL, nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
 
 type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
 type Listed = Persona & { id: string; version: number; huella: Huella; nivel: string; spec_text: string };
@@ -263,7 +263,7 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
   const [vers, setVers] = useState<Ver[] | null>(null);
   useEffect(() => { let on = true; call<{ versions: Ver[] }>('GET', `/api/persona?id=${p.id}&versions=1`).then(r => { if (on) setVers(r.ok ? r.data.versions : []); }); return () => { on = false; }; }, [p.id, p.version]);
   const h = p.huella, g = p.puertas;
-  const nucleo = nucleoDelPerfil(p.perfil, g), eventos = eventosDelPerfil(p.perfil);
+  const nucleo = nucleoDelPerfil(p.perfil, g), eventos = eventosDelPerfil(p.perfil), res = resumenDelPerfil(p.perfil);
   const count = (paths: string[]) => paths.reduce((a, path) => { const v = get(p.perfil, path) as Claim | Claim[] | null; const cs = Array.isArray(v) ? v : v ? [v] : []; for (const c of cs) a[c.tipo === 'dato' ? 0 : c.tipo === 'dueño' ? 1 : 2]++; return a; }, [0, 0, 0]);
   const señales = ((get(p.perfil, 'senales') as Claim[]) ?? []).filter(c => c.tipo !== 'inferencia').length;
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
@@ -276,6 +276,12 @@ function PersonaDetail({ p, onBack, onNew, onDel, onCopy, copied }: { p: Listed;
     </div>
     <div><h2 className="text-[26px] font-bold leading-tight">{p.codigo} · {p.nombre}</h2>
       <div className="mt-2 flex flex-wrap gap-1.5"><Chip tone={p.nivel === 'patrón' ? 'green' : 'amber'}>{p.nivel}</Chip><Chip>v{p.version}</Chip><Chip>{p.ejemplares.length} ejemplar{p.ejemplares.length === 1 ? '' : 'es'}</Chip>{gates.slice(0, 2).map(x => <Chip key={x}>{x}</Chip>)}</div></div>
+    <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">Quién es</h4>
+      <div className="mt-2 grid gap-4 md:grid-cols-2">
+        <div><p className="text-[12px] font-semibold text-ink3">La empresa</p><p className="mt-1 text-[15px]">{res.empresa ?? 'Todavía no hay datos confirmados de la empresa.'}</p></div>
+        <div><p className="text-[12px] font-semibold text-ink3">La persona que decide</p><p className="mt-1 text-[15px]">{res.decisor ?? 'Todavía no hay datos confirmados del decisor.'}</p></div>
+      </div>
+      <p className="mt-3 text-[12px] text-ink3">Armado solo con lo confirmado (dato o dueño). RepMe no guarda el nombre de la empresa ni de la persona: para recordarlos, escribilos en «Nombre» con «Nueva versión».</p></Card>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {stat('Verificado', <span className="text-ok">{h.pct_dato} %</span>, `${h.dato} de ${h.total} afirmaciones con cita`)}
       {stat('Dueño', h.dueno, 'lo que sabés vos')}

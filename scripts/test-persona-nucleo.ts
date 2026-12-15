@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { eventosDelPerfil, nucleoDelPerfil, parseFecha } from '../src/lib/persona/nucleo';
+import { eventosDelPerfil, nucleoDelPerfil, parseFecha, resumenDelPerfil } from '../src/lib/persona/nucleo';
 import { ProfileSchema, PuertasSchema, emptyProfile } from '../src/lib/persona/schema';
 
 let passed = 0; const failed: string[] = [];
@@ -31,6 +31,13 @@ test('core: 7 fields, filled from gates or from the profile; empty persona has n
   const n = nucleoDelPerfil(p, PuertasSchema.parse({ paises: ['AR'], empleados: { min: 100, max: 1000 } }), HOY);
   assert.deepEqual(n.filter(x => x.ok).map(x => x.key), ['pais', 'rubro', 'empleados', 'etapa', 'decisor', 'eventos']);
   assert.equal(n.find(x => x.key === 'avisos_empleo')!.ok, false);
+});
+test('summary: only confirmed claims, inference never written as fact', () => {
+  const p = ProfileSchema.parse({ empresa: { rubro: c('Fabricación de juegos infantiles'), pais: c('Argentina'), tamano: c('201-1000'), etapa: c('consolidada', 'dueño'), modelo: c('venta a municipios', 'inferencia') }, decisor: { firma: c('Gerente general', 'dueño') } });
+  const r = resumenDelPerfil(p);
+  assert.equal(r.empresa, 'Fabricación de juegos infantiles, en Argentina, con 201-1000 personas, etapa consolidada.');
+  assert.equal(r.decisor, 'Firma: Gerente general.');
+  assert.deepEqual(resumenDelPerfil(emptyProfile()), { empresa: null, decisor: null });
 });
 
 if (failed.length) { console.error(`FAIL ${failed.length}/${passed + failed.length}\n- ${failed.join('\n- ')}`); process.exit(1); }

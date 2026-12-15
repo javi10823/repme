@@ -55,3 +55,15 @@ export function nucleoDelPerfil(p: Profile, g: Puertas, hoy = new Date()): { key
     { key: 'eventos', ok: vig('evento') + vig('senal') > 0, detalle: vig('evento') + vig('senal') ? `${vig('evento') + vig('senal')} vigente${vig('evento') + vig('senal') === 1 ? '' : 's'}` : 'ninguno vigente' },
   ];
 }
+
+/** Plain-language summary of the company and the decision maker, built only from confirmed claims (dato or dueño); an inference is never written as fact. */
+export function resumenDelPerfil(p: Profile): { empresa: string | null; decisor: string | null } {
+  const ok = (c: Claim | null) => (c && c.tipo !== 'inferencia' ? c.valor.replace(/[.\s]+$/, '') : null);
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const e = p.empresa;
+  const partes = [ok(e.rubro), ok(e.pais) && `en ${ok(e.pais)}`, ok(e.tamano) && `con ${ok(e.tamano)} personas`, ok(e.etapa) && `etapa ${ok(e.etapa)}`, ok(e.modelo)].filter((x): x is string => !!x);
+  const empresa = partes.length ? cap(partes.join(', ')) + '.' : null;
+  const d = p.decisor;
+  const roles = [ok(d.abre) && `abre la puerta: ${ok(d.abre)}`, ok(d.evalua) && `evalúa: ${ok(d.evalua)}`, ok(d.firma) && `firma: ${ok(d.firma)}`].filter((x): x is string => !!x);
+  return { empresa, decisor: roles.length ? cap(roles.join('; ')) + '.' : null };
+}
