@@ -240,7 +240,9 @@ export const PATCH = handle(async (req: Request) => {
   } else {
     Object.assign(patch, { skipped: b.action === 'skip', draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' });
   }
-  const { data: upd } = await db.from('repme_opportunities').update(patch).eq('id', b.id).eq('user_id', user.id).eq('draft_version', b.expected_version).select('*');
+  // Skipping / restoring a person does not depend on the draft text: it never fails because RepMe rewrote the draft in the meantime.
+  const q = db.from('repme_opportunities').update(patch).eq('id', b.id).eq('user_id', user.id);
+  const { data: upd } = await (b.action === 'skip' || b.action === 'undo_skip' ? q : q.eq('draft_version', b.expected_version)).select('*');
   if (!upd?.length) throw new ApiError(409, 'VERSION_CONFLICT', 'This draft changed elsewhere. Reload to see the latest version.');
   return NextResponse.json(strip(upd[0]));
 });
