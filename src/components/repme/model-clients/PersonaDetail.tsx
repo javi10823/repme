@@ -63,7 +63,7 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
   const [tab, setTab] = useState<'resumen' | 'perfil' | 'reglas' | 'historial'>('resumen');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [motivo, setMotivo] = useState<string | null>(null); // typed by the owner; null = the automatic summary
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [conflicto, setConflicto] = useState(false);
   useEffect(() => { let on = true; call<{ versions: Ver[] }>(t, 'GET', `/api/persona?id=${p.id}&versions=1`).then(r => { if (on) setVers(r.ok ? r.data.versions : []); }); return () => { on = false; }; }, [p.id, p.version, t]);
   const editing = draft !== null;
   const base = useMemo(() => toDraft(p), [p]);
@@ -81,17 +81,17 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
   const e0 = cur.perfil.empresa; const conf = (c: typeof e0.rubro) => (c && c.tipo !== 'inferencia' ? c.valor : undefined);   // an inference is not shown as a fact in the header
   const rubro = conf(e0.rubro), pais = conf(e0.pais), tam = conf(e0.tamano);
   const hayDudas = [e0.rubro, e0.pais, e0.tamano].some(c => c && c.tipo === 'inferencia');
-  const sub = [rubro, pais, tam ? t('persona.d.sizePeople', { n: tam }) : null, hayDudas ? t('persona.d.subGuess') : null].filter(Boolean).join(' · ');
+  const sub = [rubro, pais, tam ? t('persona.d.sizePeople', { n: tam }) : null].filter(Boolean).join(' · ') + (hayDudas ? `${rubro || pais || tam ? ' · ' : ''}${t('persona.d.subGuess')}` : '');
   const TABS: typeof tab[] = ['resumen', 'perfil', 'reglas', 'historial'];
   const setPerfil = (perfil: Profile) => setDraft(d => (d ? { ...d, perfil } : d));
   const descartar = () => { if (cambios && !window.confirm(t('persona.d.discard.confirm'))) return; setDraft(null); setMotivo(null); setErr(null); };
   const volver = () => { if (cambios && !window.confirm(t('persona.d.leave.confirm'))) return; onBack(); };
   const guardar = async () => {
     if (!draft || !cambios || errorReglas) return;
-    setBusy(true); setErr(null);
+    setBusy(true); setErr(null); setConflicto(false);
     const r = await guardarPersona(t, draft, (motivo ?? auto).trim() || auto || t('persona.d.ownerAdjust'), null, p.version);
     setBusy(false);
-    if (r.ok) { setDraft(null); setMotivo(null); onSaved(); } else setErr(r.message);
+    if (r.ok) { setDraft(null); setMotivo(null); onSaved(); } else { setErr(r.message); setConflicto(r.message === t('errors.PERSONA_CONFLICT')); }
   };
   const orden = vers ? [...vers].sort((a, b) => b.version - a.version) : null;
   return <div className="space-y-4">
@@ -154,11 +154,11 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
         {orden === null ? <Spinner /> : orden.length === 0 ? <p className="mt-3 text-[13px] text-ink3">{t('persona.d.hist.none')}</p> : <ul className="mt-3 space-y-3">{orden.map((v, i) => <VersionRow key={v.version} v={v} prev={orden[i + 1] ?? null} open={openV === v.version} onToggle={() => setOpenV(openV === v.version ? null : v.version)} />)}</ul>}</Card>
     </div>}
     {editing && <div className="sticky bottom-0 z-10 rounded-2xl border border-line bg-surface p-3 shadow-lg">
-      {(err || errorReglas) && <p role="alert" className="mb-2 rounded-xl bg-errbg p-3 text-[14px] text-err">{err ?? t('persona.d.rulesError', { error: errorReglas ?? '' })}</p>}
+      {(err || errorReglas) && <div role="alert" className="mb-2 rounded-xl bg-errbg p-3 text-[14px] text-err">{err ?? t('persona.d.rulesError', { error: errorReglas ?? '' })}{conflicto && <div className="mt-2"><Btn v="ghost" onClick={() => { setDraft(null); setMotivo(null); setErr(null); setConflicto(false); onSaved(); }}>{t('persona.form.conflict.reload')}</Btn></div>}</div>}
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-60 flex-1"><Field label={t('persona.d.reason.label')} hint={cambios ? t('persona.d.reason.hintChanged') : t('persona.d.reason.hintNone')}><input className={inp} value={motivo ?? auto} onChange={e => setMotivo(e.target.value)} disabled={!cambios} /></Field></div>
         <Btn v="ghost" onClick={descartar} disabled={busy}>{t('persona.d.discard')}</Btn>
-        <Btn v="primary" onClick={guardar} disabled={busy || !cambios || !!errorReglas}>{busy ? <Spinner /> : null} {t('persona.d.save')}</Btn>
+        <Btn v="primary" onClick={guardar} disabled={busy || conflicto || !cambios || !!errorReglas}>{busy ? <Spinner /> : null} {t('persona.d.save')}</Btn>
       </div>
     </div>}
   </div>;

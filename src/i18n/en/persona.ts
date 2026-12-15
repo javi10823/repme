@@ -268,7 +268,7 @@ export const persona: Record<keyof typeof es, string> = {
   "persona.form.paste.cut": " (the end is cut off: paste the most important part first, or one person at a time)",
   "persona.form.hide": "People to hide (comma)",
   "persona.form.conflict.reload": "Reload and see the new version (this draft is discarded)",
-  "persona.d.subGuess": "· some details unconfirmed",
+  "persona.d.subGuess": "some details unconfirmed",
   "persona.form.hide.hintWarn": "Careful: the pasted text may contain people's names and it does not remember the previous time. Write them here or they go to the model as they are.",
   "persona.form.hide.hint": "Names you don't want the model to receive: they are replaced with [NOMBRE].",
   "persona.form.origin": "How they came in",
