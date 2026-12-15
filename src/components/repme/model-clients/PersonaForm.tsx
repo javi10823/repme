@@ -86,12 +86,14 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
   const msgCodigo = dup ? t('persona.form.code.dup') : codigoMal && (!!perfil || codigo !== 'P-') ? t('persona.form.code.bad') : null;
   const ir = (p: Paso) => { setErr(null); setPaso(p); };
   // A new analysis, also when started from step 1 after going back, lands on step 2.
-  const analyze = async () => { setBusy('analyze'); setErr(null); const r = await call<Analysis>(t, 'POST', '/api/persona', { action: 'analyze', consentimiento: true, ...owner }); setBusy(''); if (r.ok) { const merged = base ? mergeProfiles(base.perfil, r.data.perfil) : r.data.perfil; setAn(r.data); setPerfil(merged); setPuertas(p => suggestGates(merged, p)); setPaso(2); } else setErr(r.message); };
+  const analyze = async () => { setBusy('analyze'); setErr(null); const r = await call<Analysis>(t, 'POST', '/api/persona', { action: 'analyze', consentimiento: true, ...owner }); setBusy(''); if (r.ok) { const prev = perfil ?? base?.perfil ?? null; const merged = prev ? mergeProfiles(prev, r.data.perfil) : r.data.perfil; setAn(r.data); setPerfil(merged); setPuertas(p => suggestGates(merged, p)); setPaso(2); } else setErr(r.message); };
   const save = async () => {
     if (!perfil) return;
     setBusy('save'); setErr(null);
     // The company name is the client's own label (A06): written by the owner, display only, never searched.
-    const nuevo: Ejemplar | null = sumaCliente ? { nombre: empresa.trim().slice(0, 120) || null, rubro: perfil.empresa.rubro?.valor ?? null, etapa: (ETAPAS as readonly string[]).includes(perfil.empresa.etapa?.valor ?? '') ? perfil.empresa.etapa!.valor as Ejemplar['etapa'] : null, tamano: /^\d+-\d+$/.test(perfil.empresa.tamano?.valor ?? '') ? perfil.empresa.tamano!.valor.split('-').map(Number) as [number, number] : null, rol: perfil.decisor.abre?.valor ?? null, pais: puertas.paises[0] ?? null, origen, estado } : null;
+    const firm = (c: { valor: string; tipo: string } | null | undefined) => (c && c.tipo !== 'inferencia' ? c.valor : null);   // a guess never becomes part of a «patrón»
+    const etapaV = firm(perfil.empresa.etapa), tamV = firm(perfil.empresa.tamano);
+    const nuevo: Ejemplar | null = sumaCliente ? { nombre: empresa.trim().slice(0, 120) || null, rubro: firm(perfil.empresa.rubro)?.slice(0, 120) ?? null, etapa: (ETAPAS as readonly string[]).includes(etapaV ?? '') ? etapaV as Ejemplar['etapa'] : null, tamano: /^\d+-\d+$/.test(tamV ?? '') ? tamV!.split('-').map(Number) as [number, number] : null, rol: firm(perfil.decisor.abre)?.slice(0, 120) ?? null, pais: puertas.paises[0] ?? null, origen, estado } : null;
     const persona = { codigo, nombre: nombre || codigo, puertas, perfil, ejemplares: [...(base?.ejemplares ?? []), ...(nuevo ? [nuevo] : [])] };
     const r = await guardarPersona(t, persona, reason.trim() || MOTIVO_AUTO[modo], an?.report ?? null, base?.version ?? 0);
     setBusy(''); if (r.ok) onSaved(); else setErr(r.message);
