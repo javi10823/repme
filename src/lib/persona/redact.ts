@@ -15,7 +15,7 @@ const PHONE = /(?<![\w/])\+?\(?\d[\d\s().-]{6,}\d(?![\w/])/g;
 
 /** A phone, not a date, a range ("1000-5000") or an amount ("200.000.000"): 8+ digits with a +, space or parenthesis, or 10+ digits. */
 function looksLikePhone(m: string): boolean {
-  const s = m.trim(); const d = s.replace(/\D/g, '').length;
+  const s = m.trim().replace(/^\(+|\)+$/g, ''); const d = s.replace(/\D/g, '').length;   // «(2026-11-20)»: a date between parentheses is not a phone
   if (/^\d{4}-\d{2}-\d{2}$/.test(s) || /^\d{1,2}[.-]\d{1,2}[.-]\d{2,4}$/.test(s)) return false;
   if (/^\d{1,3}(\.\d{3})+$/.test(s)) return false;
   return d >= 8 && (/[+\s()]/.test(s) || d >= 10);

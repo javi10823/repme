@@ -36,7 +36,10 @@ export function personaToSearchSpec(p: Pick<Persona, 'codigo' | 'nombre' | 'puer
   take([...f.disparadores, ...f.empresa.eventos, ...f.dolores, ...f.objeciones, ...f.por_que_compro, f.empresa.pais, f.empresa.modelo, f.empresa.etapa, f.empresa.tamano, f.decisor.firma, ...f.empresa.financiacion]);
   // Keywords find look-alike companies: the industries the owner set in the gates; the client's own industry only when there are none.
   // The vocabulary is how the buyer talks (for the message), never a search term.
-  const palabras = uniq(g.rubros_incluidos.length ? g.rubros_incluidos : rubro).slice(0, 15);
+  // The client's own company name is for display only (never searched): if it slipped into an industry text, it is cut out.
+  const propios = [f.empresa.nombre?.valor, ...(((p as { ejemplares?: { nombre?: string | null }[] }).ejemplares ?? []).map(e => e.nombre))].filter((n): n is string => !!n && n.trim().length >= 3);
+  const sinNombre = (t: string) => propios.reduce((acc, n) => acc.replace(new RegExp(n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'gi'), ' '), t).replace(/\s*[:\-–,]\s*(?=[:\-–,]|$)/g, '').replace(/^\s*[:\-–,]\s*/, '').replace(/\s+/g, ' ').trim();
+  const palabras = uniq((g.rubros_incluidos.length ? g.rubros_incluidos : rubro).map(sinNombre).filter(Boolean)).slice(0, 15);
   const ctx = palabras[0] && palabras[0].length <= 30 ? `${palabras[0]} ` : '';
   return {
     codigo: p.codigo, nombre: p.nombre,

@@ -20,10 +20,11 @@ import { PuertasEditor } from './PuertasEditor';
 /** Gates suggested from the profile, only where the owner left them empty: country, stage and size come straight from the claims. */
 function suggestGates(p: Profile, g: Puertas): Puertas {
   const out = { ...g };
-  const pais = (p.empresa.pais?.valor ?? '').toLowerCase();
+  const conf = (c: { valor: string; tipo: string } | null | undefined) => (c && c.tipo !== 'inferencia' ? c.valor : '');   // a guess does not set a rule
+  const pais = conf(p.empresa.pais).toLowerCase();
   if (!out.paises.length) { const cc = Object.entries(COUNTRY).filter(([k]) => pais.includes(k)).map(([, v]) => v); if (cc.length) out.paises = [...new Set(cc)]; }
-  const et = p.empresa.etapa?.valor; if (!out.etapas.length && et && (ETAPAS as readonly string[]).includes(et)) out.etapas = [et as Puertas['etapas'][number]];
-  const m = /^(\d+)\s*-\s*(\d+)$/.exec(p.empresa.tamano?.valor ?? ''); if (!out.empleados && m) out.empleados = { min: Number(m[1]), max: Number(m[2]) };
+  const et = conf(p.empresa.etapa); if (!out.etapas.length && et && (ETAPAS as readonly string[]).includes(et)) out.etapas = [et as Puertas['etapas'][number]];
+  const m = /^(\d+)\s*-\s*(\d+)$/.exec(conf(p.empresa.tamano)); if (!out.empleados && m) out.empleados = { min: Number(m[1]), max: Number(m[2]) };
   return out;
 }
 

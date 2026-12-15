@@ -1,0 +1,56 @@
+# QA de regresión — Buyer persona («Clientes modelo»), hallazgos H-1 a H-21
+
+Fecha: 2026-12-15 · Código probado: `main` en `1a10207` (ya desplegado) · Referencia: `docs/QA-BUYER-PERSONA-HALLAZGOS.md`, `docs/QA-BUYER-PERSONA.md` §3.
+Método: arnés temporal `src/app/qa-persona/` (borrado al terminar) que renderiza el `<ModelClients />` real con `fetch` simulado y sesión simulada. El simulado usa el código real (`buildExtractRequest`, `validateProfile`, `sanitizeOnSave`, `PersonaSchema`, `redact`, `personaToSearchSpec`, `isSensitiveSector`) y replica `savePersona` de `store.server.ts` tal como está hoy: nombre de ejemplares redactado, `sanitizeOnSave`, bloqueo de salud (rubro, `rubros_incluidos` y rubro de ejemplares), `version_esperada` y 409 `PERSONA_CONFLICT` (mensaje distinto si es 0), 409 por versión duplicada, y `report.snapshot = {nombre, puertas}`. Lo único falso: la base (localStorage), la lectura del sitio y la respuesta del modelo.
+Seguridad: 0 pedidos bloqueados (`__qa.bloqueadas` vacío), 0 líneas `/api/` en el log del servidor, 0 errores del servidor. Supabase, OpenAI y Brave no se tocaron. Datos de terceros: solo ficticios (L. F. G., M. I.). No se modificó código de la app.
+Una pasada corta: cada hallazgo se verificó en pantalla (clics reales sobre el DOM, lectura del texto visible) o, cuando el dato solo existe del lado del servidor, por API del simulado. No se re-ejecutaron los casos H-22 en adelante salvo los que aparecen como regresiones.
+
+## Tabla H-1 a H-21
+
+| H | Resultado | Evidencia corta |
+|---|---|---|
+| H-1 re-analizar sin sitio pierde los «dato» | **ARREGLADO** | «Agregar cliente» sin sitio, solo pegado: el indicador quedó en `60 % confirmado · 6 con cita · 6 lo sabés vos · 8 suposiciones` (igual que antes de analizar). Rubro, país, etapa y tamaño siguen «Con cita»; objeciones y «por qué compró» siguen «Lo sabés vos». Causa: `mergeProfiles` conserva `dato` y `dueño`. |
+| H-2 «Personas a ocultar» vacío, el nombre llega al modelo | **SIGUE (mitigado con aviso)** | En «Agregar cliente» el campo sigue vacío y con el pegado de `LINKEDIN_1` `__qa.lastModelInput.includes('Laura Ficticia')` da `true`. Ahora la pantalla avisa: «Ojo: el texto pegado puede traer nombres de personas y no se acuerda de la vez anterior. Escribilos acá o viajan tal cual al modelo.» Depende de que el dueño lo lea. |
+| H-3 abrir otro cliente con el formulario abierto mezcla datos | **ARREGLADO** | Formulario de A (motivo «Cambio en A») abierto; volver, abrir B, «Agregar cliente»: título «…perfil P-QA-B», empresa y motivo vacíos, paso 1 (el formulario lleva `key` por modo+id). Queda un detalle menor, ver N-4. |
+| H-4 código duplicado pisa al cliente | **ARREGLADO** | «Nuevo perfil» con código `P-QA-B` (existente): aviso «Ya hay un perfil con este código…» y «Guardar versión» deshabilitado. Por API con `version_esperada: 0`: 409 `PERSONA_CONFLICT` «Ya existe un cliente modelo con el código P-QA-B…»; P-QA-B sigue con 1 versión. |
+| H-5 dos pestañas, la segunda pisa a la primera | **ARREGLADO** | Detalle de P-QA-A en edición (sobre v1); otra «pestaña» guarda v2 por API; «Guardar cambios» muestra en pantalla, en rojo: «Hay una versión más nueva de este cliente modelo (guardada en otra pestaña). Recargá para verla antes de guardar.» No se crea v3. Igual en el paso 3 de «Agregar cliente»: mismo aviso, el formulario se conserva. |
+| H-6 lo editado antes de «Analizar» se pierde | **ARREGLADO** | En el paso 2 agregué un dolor y edité «Quién evalúa» a «Jefe de planta»; «Volver», pegado, «Analizar»: ambas líneas siguen como «Lo sabés vos» (ahora se fusiona sobre lo que está en pantalla). |
+| H-7 tope de 12 descarta lo del dueño | **ARREGLADO** | 4 dolores del dueño guardados + 12 inferidos del modelo: tras analizar quedan los 4 del dueño y 8 inferidos (el merge ordena `dato`/`dueño` primero). Sin aviso de los 4 inferidos que no entran, pero son suposiciones. |
+| H-8 «dato» forjado queda como «dato» | **ARREGLADO (con residuo)** | Por API, ángulo, disparadores, dolores y modelo con `tipo:'dato'` y cita inventada quedan «dueño». Residuo: un campo que sí admite `dato` (p. ej. rubro) con fuente `s1` y cita inventada de 70 caracteres sigue guardándose como «dato» (no se comprueba que la cita exista en una página). Solo por API; el dueño es el único usuario. |
+| H-9 DNI, `wa.me`, YouTube y mail ofuscado llegan al modelo | **ARREGLADO** | Vista previa/`lastModelInput`: `wa.me/…` y `youtube.com/@…` → `[PERFIL]`; `DNI 12.345.678` y `DNI 12345678` → `[DOCUMENTO]`; `laura [arroba] …` y `laura (at) …` → `[EMAIL]`. Residuos: H-26 («Li» no se oculta) y H-45 (`2005 - 2011` → `[TELÉFONO]`) siguen; ver N-1 para fechas entre paréntesis. |
+| H-10 PII escrita a mano se guarda | **ARREGLADO** | Vocabulario «Contacto laura.gomez@… +54 9 341 555-0101 linkedin.com/in/…» queda guardado y en la ficha como «Contacto [EMAIL] [TELÉFONO] [PERFIL]»; «Quién firma» editado a «Laura Ficticia Gómez, DNI 12.345.678» queda «Laura Ficticia Gómez, [DOCUMENTO]». El nombre propio escrito a mano se conserva a propósito (no hay lista de nombres en el guardado). |
+| H-11 el nombre de la empresa llega a «Palabras clave» | **SIGUE** | Rubro `dato` «Tanques Ficticios S.A. tanques de acero inoxidable» (cita de la página que empieza con el nombre): la ficha dice `- Palabras clave: Tanques Ficticios S.A. tanques de acero inoxidable`. `to-search.ts` usa el rubro tal cual; el nombre solo se oculta en lo pegado, no en las páginas. |
+| H-12 sector salud guardable | **ARREGLADO** | Editar el rubro a «Clínica de fertilidad» y «Guardar cambios»: «El rubro salud está bloqueado hasta la revisión legal.», sin versión nueva. Por API: `rubros_incluidos:['salud','fertilidad']` y ejemplar con rubro «Clínica privada» → 422 `PERSONA_SENSITIVE`. |
+| H-13 % del historial distinto del de la tarjeta | **ARREGLADO** | Historial: v1 60 %, v2 67 %, v3 68 %; la tarjeta/Resumen de la versión vigente dice 67 % y 68 % en el mismo momento. Ahora el % sale del perfil guardado de cada versión, no del informe del análisis. |
+| H-14 versión sin analizar figura con 0 % | **ARREGLADO** | Edición manual (agregar una señal, sin analizar) y guardar: «v3 · Agregaste o editaste 1 línea · 68 % confirmado · +1 afirmación» (antes 0 %). |
+| H-15 el núcleo cuenta inferencias | **ARREGLADO** | Perfil con solo inferencias (rubro, país, etapa, tamaño, firma, aviso y señal) y sin reglas: «Listo para buscar 0 de 7», todo «falta». Matiz: si las reglas se sugieren desde una suposición, sí suman, ver N-3. |
+| H-16 «Señales fechadas» cuenta señales sin fecha | **ARREGLADO / NO APLICA** | El indicador «Señales fechadas» ya no existe. «Eventos fechados» muestra «Publica en su web» como «sin fecha» y el núcleo solo cuenta eventos con fecha vigente. |
+| H-17 reglas y nombre no se versionan | **ARREGLADO** | El `report` de cada versión trae `snapshot {nombre, puertas}`. Cambié «Empleados máximo» de 1000 a 500 y guardé: Historial «v4 · Cambiaste las reglas — Cambiaste las reglas: empleados». |
+| H-18 rubro/rol de más de 120 caracteres impide guardar | **ARREGLADO** | Rubro editado a 132 caracteres y rol a 150: guarda; el ejemplar queda con rubro 120 y rol 120. |
+| H-19 «por qué compró» de más de 1.500 bloquea | **ARREGLADO** | Los textareas llevan `maxLength` 1500 (1473 en la primera pregunta, por el prefijo) y un contador «1.300 / 1.500» a partir de 1.200, de modo que el usuario no puede pasarse. Solo forzando el valor por DOM (no es un caso de usuario) el servidor responde 422 y la pantalla dice «Los datos enviados no son válidos.» (ya traducido, aunque sigue sin decir el campo). |
+| H-20 fecha imposible `31/02/2026` vigente | **ARREGLADO** | «Evento el 31/02/2026» sale «sin fecha»; núcleo «Eventos fechados: 2 vigentes» (marzo y 2026), «Apertura 2027-02-01» queda futura y no cuenta. |
+| H-21 «patrón» con inferencias | **ARREGLADO** | Tres «Agregar cliente» seguidos de la misma empresa con solo suposiciones: el nivel queda «Hipótesis»; los 3 ejemplares guardan rubro/etapa/tamaño `null` (solo toman lo confirmado) y rol «Gerente general» (dueño). |
+
+Resumen: 18 arreglados (H-8 con residuo), 2 siguen (H-2 mitigado con aviso, H-11), 1 arreglado/no aplica (H-16).
+
+## Problemas nuevos y residuos relevantes
+
+**N-1 · Fechas entre paréntesis se guardan como `[TELÉFONO])` (Media).**
+`redact` toma `(2026-11-20` por un teléfono (10 dígitos con paréntesis). `sanitizeOnSave` redacta el `valor` de cada afirmación al guardar, así que «Busca Analista de sistemas para implementar un ERP (2026-11-20)» queda «…ERP [TELÉFONO])» en el perfil. Reproducido con la respuesta enlatada A: el valor aparece corrompido en «Eventos fechados» y en la ficha de búsqueda («Señales a buscar: - Busca Analista de sistemas para implementar un ERP [TELÉFONO]) (últimos 180 días)»). La fecha aún se rescata de la cita, pero la consulta de señal que iría al buscador queda dañada. Misma raíz que H-45 (`2005 - 2011` → `[TELÉFONO]`). Arreglo sugerido: en `looksLikePhone` descartar ISO con paréntesis o recortar el paréntesis antes del chequeo.
+
+**N-2 · Cabecera del detalle presenta inferencias como hecho (H-32 SIGUE) (Media).**
+Perfil nuevo solo con pegado: el Resumen dice «Todavía no hay datos confirmados de la empresa» y la cabecera, justo arriba, «fabricación de tanques de acero inoxidable para la industria láctea · Argentina» (rubro y país son «Suposición»). `PersonaDetail.tsx:81-82` no mira `tipo`.
+
+**N-3 · Reglas sugeridas desde suposiciones (H-31 SIGUE) y efecto en «Listo para buscar» (Media).**
+En el paso 3 `suggestGates` rellena países y etapa desde afirmaciones «inferencia»: el perfil anterior quedó con `paises:['AR']`, `etapas:['consolidada']` y «Listo para buscar 2 de 7» sin nada confirmado. Además país «argentina, con planta en chilecito» sugiere `AR, CL` (ahora se ve como «Chile (CL)», pero se sigue sugiriendo). El dueño las ve y puede editarlas antes de guardar; igual conviene sugerir solo desde `dato`/`dueño`.
+
+**N-4 · Formulario de otro perfil queda visible mientras se mira un detalle (Baja).**
+Con el formulario de A abierto, «← Clientes modelo» y abrir B: el formulario de A sigue montado arriba del detalle de B (no se pierde ni mezcla nada: el `key` lo evita, y guardar guarda en A), pero puede confundir. Considerar cerrar o avisar al cambiar de perfil.
+
+**N-5 · Conflicto 409: sin salida clara (Baja).**
+El aviso pide «Recargá» pero no hay botón, «Guardar» sigue activo y repetirlo da el mismo 409; recargar pierde el formulario (y un análisis de ≈ 0,06 USD). Un botón «Recargar» o conservar el borrador ayudaría.
+
+**Residuos de la lista original que no eran H-1..H-21 y se vieron de paso:** H-26 («Li» no se oculta) y H-45 siguen; H-34 sigue en 375 px (Confirmar/Editar/Borrar de 18 px de alto, 52 controles < 44 px en el paso 2; la pestaña «Ver qué se envía» 39 px); sin desborde horizontal en lista, detalle (4 pestañas), edición ni los 3 pasos del formulario a 375 px. Reanalizar (`Volver a analizar`) funciona: no suma cliente (2 y 2), motivo «Nuevo análisis», con sector salud bloquea y con red caída muestra «No se pudo conectar con el servidor.»
+
+## Limpieza
+`preview_stop` del servidor, `rm -rf src/app/qa-persona` y `git status --porcelain` (ver mensaje final). Este informe queda sin commitear.
