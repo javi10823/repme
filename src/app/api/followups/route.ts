@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { admin, handle, requireOwner, requireUser } from '@/lib/supabase-server';
 import { ApiError } from '@/lib/env.server';
-import { autoDraftNew, confirmMeeting, syncMeetings, postponeFollowup, prepareFollowUp, sendFollowUp, followupCounts, threadConversation, dismissFollowup, draftReply, editReply, listFollowups, readAccess, reviewFollowups, sendReply } from '@/lib/followups.server';
+import { autoDraftNew, confirmMeeting, syncMeetings, postponeFollowup, prepareFollowUp, sendFollowUp, followupCounts, threadConversation, whatsappOpened, dismissFollowup, draftReply, editReply, listFollowups, readAccess, reviewFollowups, sendReply } from '@/lib/followups.server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -16,6 +16,7 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('followup_prepare'), opportunity_id: z.string().uuid(), kind: z.enum(['follow_up', 'close']) }),
   z.object({ action: z.literal('followup_send'), opportunity_id: z.string().uuid(), kind: z.enum(['follow_up', 'close']), subject: z.string().min(1).max(200), body: z.string().min(1).max(4000) }),
   z.object({ action: z.literal('postpone'), opportunity_id: z.string().uuid() }),
+  z.object({ action: z.literal('whatsapp_opened'), opportunity_id: z.string().uuid(), number: z.string().regex(/^\d{8,15}$/) }),
   z.object({ action: z.literal('thread'), opportunity_id: z.string().uuid() }),
   z.object({ action: z.literal('confirm_meeting'), opportunity_id: z.string().uuid() }),
 ]);
@@ -49,6 +50,7 @@ export const POST = handle(async (req: Request) => {
   if (b.action === 'followup_prepare') return NextResponse.json(await prepareFollowUp(user, b.opportunity_id, b.kind));
   if (b.action === 'followup_send') return NextResponse.json(await sendFollowUp(user, b.opportunity_id, b.kind, b.subject, b.body));
   if (b.action === 'postpone') { await postponeFollowup(user.id, b.opportunity_id); return NextResponse.json({ ok: true }); }
+  if (b.action === 'whatsapp_opened') return NextResponse.json(await whatsappOpened(user.id, b.opportunity_id, b.number));
   if (b.action === 'thread') return NextResponse.json(await threadConversation(user.id, b.opportunity_id));
   if (b.action === 'draft') { await draftReply(user, b.opportunity_id); return NextResponse.json({ ok: true }); }
   if (b.action === 'edit') { await editReply(user.id, b.opportunity_id, b.subject, b.body); return NextResponse.json({ ok: true }); }

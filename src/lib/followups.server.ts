@@ -15,7 +15,7 @@ import { getOrCreateProfile } from './profile';
 import { isRemoteRow, schedulingForRow } from './draft';
 import { schedulingUrlOf } from './geo-steps';
 import { signatureFor } from './style';
-import { defaultCountryOf, waCandidatesFrom, waTemplate, type WaCandidate } from './wa-reply';
+import { defaultCountryOf, displayWa, waCandidatesFrom, waTemplate, type WaCandidate } from './wa-reply';
 import { safePhotoUrl } from './page-extract';
 import { CLASSES, POSTPONE_DAYS, conversationOf, extractMessage, followUpTemplate, type FollowUpKind, cutQuote, gmailThreadUrl, quickClass, type ConversationItem, SNIPPET_MAX, STATE_ORDER, assembleReply, daysSince, detectLang, followStateOf, judgeThread, replyHeaders, replyText, replySubject, statusAfterReply, type FollowState, type GmailMessage, type ReplyClass } from './followups';
 
@@ -250,6 +250,24 @@ export async function dismissFollowup(userId: string, oppId: string, close: bool
     await db.from('repme_opportunities').update({ status: 'closed', next_action: null, next_action_at: null }).eq('id', oppId).eq('user_id', userId).in('status', PIPELINE);
     await db.from('repme_events').insert({ user_id: userId, opportunity_id: oppId, request_key: `status:${oppId}:closed:${Date.now()}`, scenario: 'live', kind: 'closed', payload: { source: 'followups' } });
   }
+}
+
+/** El dueño tocó "Escribir por WhatsApp": el número que la persona dio en su respuesta queda en sus contactos (marcado como dado por ella, sin enviar nada desde RepMe) y se registra el uso (sin el número). */
+export async function whatsappOpened(userId: string, oppId: string, number: string): Promise<{ saved: boolean }> {
+  const db = admin();
+  if (!/^\d{8,15}$/.test(number)) throw new ApiError(400, 'BAD_NUMBER', 'Invalid number');
+  const { data: o } = await db.from('repme_opportunities').select('id,contact_channels').eq('id', oppId).eq('user_id', userId).maybeSingle();
+  if (!o) throw new ApiError(404, 'NOT_FOUND', 'Opportunity not found');
+  const chans = (Array.isArray(o.contact_channels) ? o.contact_channels : []) as { kind?: string; value?: string }[];
+  const has = chans.some(c => (c.kind === 'whatsapp' || c.kind === 'phone') && String(c.value ?? '').replace(/\D/g, '') === number);
+  if (!has) {
+    const point = { kind: 'whatsapp', value: number, url: null, label: displayWa(number), source_id: null, source_url: null, attribution: 'Lo dio en su respuesta por email', confidence: 'high', sendable: false, provenance: 'user' };
+    const { error } = await db.from('repme_opportunities').update({ contact_channels: [...chans, point] }).eq('id', oppId).eq('user_id', userId);
+    if (error) throw new ApiError(503, 'DB_ERROR', 'Could not save the contact');
+  }
+  // The usage event needs migration 028; without it the contact is still saved.
+  await db.from('repme_events').insert({ user_id: userId, opportunity_id: oppId, request_key: `wa_open:${oppId}:${Date.now()}`, scenario: 'live', kind: 'whatsapp_opened', payload: { source: 'followups', new_contact: !has } });
+  return { saved: !has };
 }
 
 /** Sends the approved reply in the SAME Gmail thread. Only on an explicit owner click; the text comes from the database; one send per received message. */

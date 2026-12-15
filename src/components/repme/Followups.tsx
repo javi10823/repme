@@ -181,7 +181,7 @@ function FollowCard({ row: r, api, onChange, setInfo }: { row: FollowupRowView; 
         <blockquote className="mt-3 rounded-xl border-l-4 border-primary bg-neutral p-3 text-[14px]"><span className="block text-[12px] font-semibold text-ink2">{t('fu.theySaid')}{r.from_name ? ` · ${r.from_name}` : ''}</span>{r.snippet}</blockquote>
       )}
       {(r.state === 'needs_reply' || r.state === 'meeting') && !!r.gmail_url && <Thread api={api} oppId={r.opportunity_id} onWa={setWaFull} />}
-      {(waFull ?? r.wa) && (r.state === 'needs_reply' || r.state === 'meeting') && <WaBox wa={(waFull ?? r.wa)!} onDone={() => dismiss(false, true)} busy={!!busy} />}
+      {(waFull ?? r.wa) && (r.state === 'needs_reply' || r.state === 'meeting') && <WaBox wa={(waFull ?? r.wa)!} onDone={() => dismiss(false, true)} onOpen={n => { void api.followupAction({ action: 'whatsapp_opened', opportunity_id: r.opportunity_id, number: n }); }} busy={!!busy} />}
       {note && <p className="mt-2 text-[13px] text-ink2">{note}</p>}
       {(r.state === 'follow_up' || r.state === 'close') && <FollowUpBox row={r} api={api} onChange={onChange} setInfo={setInfo} />}
       {err && <p role="alert" className="mt-2 rounded-xl bg-errbg p-2 text-[13px] text-err">{err}</p>}
@@ -310,7 +310,7 @@ function FollowUpBox({ row: r, api, onChange, setInfo }: { row: FollowupRowView;
 }
 
 /** WhatsApp que la persona dejó escrito en su respuesta: el dueño verifica el número, se abre WhatsApp con el mensaje y él toca enviar. Nada sale solo. */
-function WaBox({ wa, onDone, busy }: { wa: WaViewUi; onDone: () => void; busy: boolean }) {
+function WaBox({ wa, onDone, onOpen, busy }: { wa: WaViewUi; onDone: () => void; onOpen: (n: string) => void; busy: boolean }) {
   const t = useT();
   const [pick, setPick] = useState<string | null>(wa.confident ? wa.candidates[0]?.number ?? null : null);
   const [manual, setManual] = useState(''); const [manualNum, setManualNum] = useState<string | null>(null); const [bad, setBad] = useState(false);
@@ -347,7 +347,7 @@ function WaBox({ wa, onDone, busy }: { wa: WaViewUi; onDone: () => void; busy: b
       {!wa.text && <p className="mt-2 text-[12px] text-ink2">{t('fu.wa.noText')}</p>}
       {href && chosen?.landline !== true && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-onprimary hover:bg-primaryhover"><MessageCircle size={16} aria-hidden /> {t('fu.wa.btn')}</a>
+          <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => { setOpened(true); if (number) onOpen(number); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-[14px] font-semibold text-onprimary hover:bg-primaryhover"><MessageCircle size={16} aria-hidden /> {t('fu.wa.btn')}</a>
           {opened && <span className="flex flex-wrap items-center gap-2 text-[13px] text-ink2">{t('fu.wa.asked')} <Btn onClick={onDone} disabled={busy}>{t('fu.wa.done')}</Btn></span>}
         </div>
       )}
