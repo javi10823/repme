@@ -5,8 +5,8 @@
  * writes; every claim shows its level (Con cita / Lo sabés vos / Suposición) and the owner confirms or deletes suposiciones before saving.
  * Nothing pasted is stored: only the claims, the gates and anonymous exemplars.
  */
-import { useCallback, useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
-import { ChevronDown, Copy, Plus, Trash2, Sparkles, Eye } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { ChevronDown, Copy, Plus, Trash2, Sparkles } from 'lucide-react';
 import { sb } from '@/lib/supabase-browser';
 import type { Claim, Ejemplar, Persona, Profile, Puertas } from '@/lib/persona/schema';
 import { ESTADOS_EJEMPLAR, ETAPAS, ORIGENES } from '@/lib/persona/schema';
@@ -50,8 +50,14 @@ function setPath(p: Profile, path: string, v: unknown): Profile {
   o[ks[ks.length - 1]] = v; return out;
 }
 
-function ClaimRow({ c, onConfirm, onDelete, onEdit }: { c: Claim; onConfirm?: () => void; onDelete?: () => void; onEdit?: (valor: string) => void }) {
-  const b = BADGE[c.tipo];
+/** Hostname without www. of the first cited source whose URL is known; null when none is (the saved detail keeps no URLs). */
+function citedHost(c: Claim, urls?: Record<string, string>): string | null {
+  for (const id of c.fuente_ids) { const u = urls?.[id]; if (!u) continue; try { return new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, ''); } catch { /* not a URL */ } }
+  return null;
+}
+
+function ClaimRow({ c, urls, onConfirm, onDelete, onEdit }: { c: Claim; urls?: Record<string, string>; onConfirm?: () => void; onDelete?: () => void; onEdit?: (valor: string) => void }) {
+  const b = BADGE[c.tipo]; const host = citedHost(c, urls);
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState(c.valor);
   if (editing && onEdit) return <li className="flex flex-wrap items-center gap-2 py-1.5">
@@ -61,7 +67,7 @@ function ClaimRow({ c, onConfirm, onDelete, onEdit }: { c: Claim; onConfirm?: ()
   </li>;
   return <li className="flex flex-wrap items-start gap-2 py-1.5 text-[14px]">
     <Chip tone={b.tone} className="shrink-0">{b.t}</Chip>
-    <span className={`min-w-0 flex-1 ${c.tipo === 'inferencia' ? 'text-ink2' : ''}`}>{c.valor}{c.cita && <span className="mt-0.5 block text-[12px] text-ink3">«{c.cita}» · {c.fuente_ids.join(', ')}</span>}</span>
+    <span className={`min-w-0 flex-1 ${c.tipo === 'inferencia' ? 'text-ink2' : ''}`}>{c.valor}{c.cita && <span className="mt-0.5 block text-[12px] text-ink3">“{c.cita}”{host && ` — ${host}`}</span>}</span>
     {onConfirm && c.tipo === 'inferencia' && <button onClick={onConfirm} aria-label={`Confirmar: ${c.valor}`} className="text-[12px] font-semibold text-primary">Confirmar</button>}
     {onEdit && <button onClick={() => { setVal(c.valor); setEditing(true); }} aria-label={`Editar: ${c.valor}`} className="text-[12px] font-semibold text-ink2">Editar</button>}
     {onDelete && <button onClick={onDelete} aria-label={`Borrar: ${c.valor}`} className="text-[12px] font-semibold text-err">Borrar</button>}
@@ -83,7 +89,7 @@ function AddLine({ label, onAdd }: { label: string; onAdd: (valor: string) => vo
 
 const ownerClaim = (valor: string): Claim => ({ valor: valor.slice(0, 400), tipo: 'dueño', fuente_ids: ['dueño'], cita: null, confianza: 'alta' });
 
-function ProfileView({ p, editable, onChange }: { p: Profile; editable?: boolean; onChange?: (p: Profile) => void }) {
+function ProfileView({ p, editable, onChange, urls }: { p: Profile; editable?: boolean; onChange?: (p: Profile) => void; urls?: Record<string, string> }) {
   // Confirm turns an inference into an owner claim; edit rewrites the text (the cited quote no longer backs it, so it becomes Lo sabés vos too).
   const edit = (path: string, idx: number | null, op: 'confirm' | 'delete' | { valor: string }) => {
     if (!onChange) return;
@@ -96,7 +102,7 @@ function ProfileView({ p, editable, onChange }: { p: Profile; editable?: boolean
     if (!onChange) return;
     onChange(setPath(p, path, single ? ownerClaim(valor) : [...((get(p, path) as Claim[]) ?? []), ownerClaim(valor)].slice(0, 12)));
   };
-  const row = (c: Claim, path: string, idx: number | null) => <ClaimRow key={`${path}:${idx}:${c.valor}`} c={c}
+  const row = (c: Claim, path: string, idx: number | null) => <ClaimRow key={`${path}:${idx}:${c.valor}`} c={c} urls={urls}
     onConfirm={editable ? () => edit(path, idx, 'confirm') : undefined} onDelete={editable ? () => edit(path, idx, 'delete') : undefined} onEdit={editable ? v => edit(path, idx, { valor: v }) : undefined} />;
   const sec = (title: string, rows: ReactNode[]) => <div className="mt-4"><h4 className="text-[13px] font-bold uppercase tracking-wide text-ink3">{title}</h4><ul className="divide-y divide-line">{rows}</ul></div>;
   const singles = SINGLES.map(([path, label]) => { const c = get(p, path) as Claim | null; return <li key={path} className="py-1.5"><span className="text-[12px] font-semibold text-ink3">{label}</span><ul>{c ? row(c, path, null) : editable ? <AddLine label={label} onAdd={v => add(path, v, true)} /> : <li className="text-[13px] text-ink3">sin dato</li>}</ul></li>; });
@@ -137,7 +143,7 @@ function PuertasEditor({ v, onChange }: { v: Puertas; onChange: (v: Puertas) => 
     <Field label="Empleados máximo"><input className={inp} inputMode="numeric" value={v.empleados?.max ?? ''} onChange={e => { const n = numOrNull(e.target.value); set({ empleados: n === null && !v.empleados?.min ? null : { min: v.empleados?.min ?? 0, max: n ?? 100000 } }); }} /></Field>
     <Field label="Antigüedad mínima (años)"><input className={inp} inputMode="numeric" value={v.antiguedad_min ?? ''} onChange={e => set({ antiguedad_min: numOrNull(e.target.value) })} /></Field>
     <Field label="Área de IT máxima (personas)"><input className={inp} inputMode="numeric" value={v.it_max ?? ''} onChange={e => set({ it_max: numOrNull(e.target.value) })} /></Field>
-    <Field label="Países (códigos, separados por coma)" hint="La geografía es un filtro, no un perfil."><ListInput value={v.paises} parse={r => csv(r).map(x => x.toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x))} onChange={paises => set({ paises })} /></Field>
+    <Field label="Países (códigos, separados por coma)"><ListInput value={v.paises} parse={r => csv(r).map(x => x.toUpperCase()).filter(x => /^[A-Z]{2}$/.test(x))} onChange={paises => set({ paises })} /></Field>
     <Field label="Dueño al frente"><Select value={v.dueno_al_frente === null ? '' : String(v.dueno_al_frente)} onChange={e => set({ dueno_al_frente: e.target.value === '' ? null : e.target.value === 'true' })}><option value="">No importa</option><option value="true">Sí</option><option value="false">No</option></Select></Field>
     <Field label="Rubros incluidos (coma)"><ListInput value={v.rubros_incluidos} parse={csv} onChange={rubros_incluidos => set({ rubros_incluidos })} /></Field>
     <Field label="Rubros excluidos (coma)"><ListInput value={v.rubros_excluidos} parse={csv} onChange={rubros_excluidos => set({ rubros_excluidos })} /></Field>
@@ -158,8 +164,16 @@ function suggestGates(p: Profile, g: Puertas): Puertas {
 
 const EMPTY_PUERTAS: Puertas = { empleados: null, antiguedad_min: null, paises: [], etapas: [], dueno_al_frente: null, it_max: null, rubros_excluidos: [], rubros_incluidos: [] };
 
-function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSaved: () => void; onCancel: () => void }) {
+/** «P-» + name without accents, uppercase, non-alphanumerics to «-», collapsed and trimmed, cut to 30; under 2 chars stays «P-». */
+export function codigoDesdeNombre(nombre: string): string {
+  const slug = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 30).replace(/-$/, '');
+  return slug.length < 2 ? 'P-' : `P-${slug}`;
+}
+const CODIGO_OK = /^P-[A-Z0-9-]{2,30}$/;
+
+function NewFromClient({ base, existentes, onSaved, onCancel }: { base: Listed | null; existentes: string[]; onSaved: () => void; onCancel: () => void }) {
   const [codigo, setCodigo] = useState(base?.codigo ?? 'P-');
+  const [codigoTocado, setCodigoTocado] = useState(false);
   const [nombre, setNombre] = useState(base?.nombre ?? '');
   const [sitio, setSitio] = useState(''); const [texto, setTexto] = useState('');
   const [porQue, setPorQue] = useState(''); const [obj, setObj] = useState(''); const [nombres, setNombres] = useState(''); const [empresa, setEmpresa] = useState(base?.perfil.empresa.nombre?.valor ?? '');
@@ -170,10 +184,25 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   const [an, setAn] = useState<Analysis | null>(null); const [perfil, setPerfil] = useState<Profile | null>(base?.perfil ?? null);
   const [reason, setReason] = useState(base ? '' : 'Alta desde un cliente modelo');
   const [nuevoCliente, setNuevoCliente] = useState(!base); // a new version usually re-analyzes the same client: it must not count twice
-  const [busy, setBusy] = useState<'' | 'preview' | 'analyze' | 'save'>(''); const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'' | 'analyze' | 'save'>(''); const [err, setErr] = useState<string | null>(null);
+  const [prevOpen, setPrevOpen] = useState(false); const [prevBusy, setPrevBusy] = useState(false); const prevAsked = useRef(false);
   const owner = { nombre: nombre || codigo, sitio, texto, por_que_compro: porQue, objeciones: obj, nombres_a_redactar: csv(nombres), empresa: empresa.trim() || null };
 
-  const doPreview = async () => { setBusy('preview'); setErr(null); const r = await call<{ pegado: string; notas: string }>('POST', '/api/persona', { action: 'preview', ...owner }); setBusy(''); if (r.ok) setPreview(r.data); else setErr(r.message); };
+  const ownerRef = useRef(owner); ownerRef.current = owner;
+  // The preview is free and local: only while the panel is open, re-asked 600 ms after the owner stops changing what goes out.
+  useEffect(() => {
+    if (!prevOpen) { prevAsked.current = false; return; }
+    let on = true;
+    const t = setTimeout(async () => {
+      prevAsked.current = true; setPrevBusy(true);
+      const r = await call<{ pegado: string; notas: string }>('POST', '/api/persona', { action: 'preview', ...ownerRef.current });
+      if (!on) return; setPrevBusy(false); if (r.ok) { setPreview(r.data); setErr(null); } else setErr(r.message);
+    }, prevAsked.current ? 600 : 0);
+    return () => { on = false; clearTimeout(t); };
+  }, [prevOpen, texto, porQue, obj, nombres, empresa, nombre]);
+  const urls = Object.fromEntries((an?.fuentes ?? []).filter(f => f.url).map(f => [f.id, f.url as string]));
+  const dup = !base && existentes.includes(codigo); const codigoMal = !CODIGO_OK.test(codigo); const sinMotivo = !reason.trim();
+  const msgCodigo = dup ? 'Ya hay un perfil con este código: elegí otro o usá «Nueva versión» en ese perfil.' : codigoMal && (!!perfil || codigo !== 'P-') ? 'El código va como P- y de 2 a 30 letras, números o guiones.' : null;
   const analyze = async () => { setBusy('analyze'); setErr(null); const r = await call<Analysis>('POST', '/api/persona', { action: 'analyze', consentimiento: true, ...owner }); setBusy(''); if (r.ok) { const merged = base ? mergeProfiles(base.perfil, r.data.perfil) : r.data.perfil; setAn(r.data); setPerfil(merged); setPuertas(p => suggestGates(merged, p)); } else setErr(r.message); };
   const save = async () => {
     if (!perfil) return;
@@ -188,13 +217,13 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
   return <Card>
     <div className="flex items-center justify-between gap-2"><h3 className="text-[18px] font-bold">{base ? `Nueva versión del perfil ${base.codigo}` : 'Nuevo perfil desde un cliente'}</h3><Btn v="ghost" onClick={onCancel}>Cancelar</Btn></div>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-      <Field label="Código" hint="Ej.: P-PYME, P-FOUNDER-IA"><input className={inp} value={codigo} disabled={!!base} onChange={e => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))} /></Field>
-      <Field label="Nombre"><input className={inp} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Pyme consolidada con IT mínimo" /></Field>
-      <Field label="Sitio de la empresa del cliente" hint="RepMe lo lee con su propio lector (hasta 5 páginas). Nunca redes ni agregadores."><input className={inp} value={sitio} onChange={e => setSitio(e.target.value)} placeholder="empresa.com.ar" /></Field>
-      <Field label="Empresa del cliente" hint="Se oculta en tus notas; RepMe la busca en la web pública (nunca redes) para completar la ficha con datos citados. Se guarda para mostrarla en la ficha (ej.: Nombre · ciudad); nunca se usa para buscar leads."><input className={inp} value={empresa} onChange={e => setEmpresa(e.target.value)} placeholder="Grupo Ejemplo S.A." /></Field>
-      <Field label="Personas a ocultar (coma)" hint="El cliente y terceros: se reemplazan por [NOMBRE] en todo lo que se envía."><input className={inp} value={nombres} onChange={e => setNombres(e.target.value)} /></Field>
+      <Field label="Nombre"><input className={inp} value={nombre} onChange={e => { setNombre(e.target.value); if (!base && !codigoTocado) setCodigo(codigoDesdeNombre(e.target.value)); }} placeholder="Pyme consolidada con IT mínimo" /></Field>
+      <div><Field label="Código" hint={msgCodigo ? undefined : base ? undefined : 'Se arma con el nombre; podés cambiarlo.'}><input className={inp} value={codigo} disabled={!!base} aria-invalid={!!msgCodigo} onChange={e => { setCodigoTocado(true); setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '')); }} /></Field>{msgCodigo && <p role="alert" className="mt-0.5 text-[12px] text-err">{msgCodigo}</p>}</div>
+      <Field label="Sitio de la empresa del cliente" hint="RepMe lee hasta 5 páginas del sitio. Nunca redes sociales."><input className={inp} value={sitio} onChange={e => setSitio(e.target.value)} placeholder="empresa.com.ar" /></Field>
+      <Field label="Empresa del cliente" hint="Solo para reconocerlo en la ficha. No se usa para buscar leads."><input className={inp} value={empresa} onChange={e => setEmpresa(e.target.value)} placeholder="Grupo Ejemplo S.A." /></Field>
+      <Field label="Personas a ocultar (coma)" hint="Nombres que no querés que lleguen al modelo: se reemplazan por [NOMBRE]."><input className={inp} value={nombres} onChange={e => setNombres(e.target.value)} /></Field>
     </div>
-    <Field label="Lo que sepas del cliente" hint={(base ? 'Nueva versión suma a lo anterior: lo que escribiste o confirmaste vos se conserva aunque estos campos estén vacíos; lo que RepMe había leído se vuelve a leer. ' : '') + (texto.trim() ? (() => { const n = cleanPasted(texto).length; return `Pegaste ${texto.length.toLocaleString('es-AR')} caracteres; limpiando enlaces y ruido quedan ${n.toLocaleString('es-AR')}. Se leen hasta 24.000${n > 24000 ? ` (se corta el final: pegá primero lo más importante, o una persona por vez)` : ''}.`; })() : 'Podés pegar el perfil completo de una o más personas: RepMe saca los enlaces y el ruido y se queda con el cargo, la experiencia y lo que publican.')}><textarea className={`${inp} min-h-40 py-2`} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Pegá notas de la venta, un email, la propuesta, o el texto del LinkedIn de la persona (RepMe no entra a LinkedIn: lo pegás vos)." /></Field>
+    <Field label="Lo que sepas del cliente" hint={(base ? 'Se suma a lo anterior: lo que escribiste o confirmaste se conserva. ' : '') + (texto.trim() ? (() => { const n = cleanPasted(texto).length; return `Pegaste ${texto.length.toLocaleString('es-AR')} caracteres; sin enlaces ni ruido quedan ${n.toLocaleString('es-AR')}. Se leen hasta 24.000${n > 24000 ? ` (se corta el final: pegá primero lo más importante, o una persona por vez)` : ''}.`; })() : 'Notas de la venta, un email, la propuesta o el perfil que copies vos (RepMe no entra a LinkedIn).')}><textarea className={`${inp} min-h-40 py-2`} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Pegá acá" /></Field>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <Field label="Cómo llegó"><Select value={origen} onChange={e => setOrigen(e.target.value as Ejemplar['origen'])}>{ORIGENES.map(o => <option key={o}>{o}</option>)}</Select></Field>
       <Field label="Estado"><Select value={estado} onChange={e => setEstado(e.target.value as Ejemplar['estado'])}>{ESTADOS_EJEMPLAR.map(o => <option key={o}>{o}</option>)}</Select></Field>
@@ -202,29 +231,31 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
       <Field label="Objeciones"><textarea className={`${inp} min-h-20 py-2`} value={obj} onChange={e => setObj(e.target.value)} /></Field>
     </div>
     <div className="mt-4 flex flex-wrap items-center gap-2">
-      <Btn onClick={doPreview} disabled={!!busy}>{busy === 'preview' ? <Spinner /> : <Eye size={16} />} Ver qué se envía</Btn>
       <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} /> Tengo derecho a usar esta información</label>
-      <Btn v="primary" onClick={analyze} disabled={!!busy || !consent || (!sitio.trim() && !texto.trim() && !porQue.trim() && !obj.trim())}>{busy === 'analyze' ? <Spinner /> : <Sparkles size={16} />} Analizar (≈ 0,05 USD)</Btn>
+      <Btn v="primary" title="Lectura del sitio y búsqueda web + un análisis de IA. Medido: ~0,06 USD por análisis." onClick={analyze} disabled={!!busy || !consent || (!sitio.trim() && !texto.trim() && !porQue.trim() && !obj.trim())}>{busy === 'analyze' ? <Spinner /> : <Sparkles size={16} />} Analizar (≈ 0,06 USD)</Btn>
     </div>
-    {preview && <div className="mt-3 rounded-xl bg-neutral p-3 text-[13px]"><p className="font-semibold">Así sale hacia el modelo (redactado):</p><pre className="mt-1 whitespace-pre-wrap font-sans">{[preview.pegado, preview.notas].filter(Boolean).join('\n\n') || '(vacío)'}</pre></div>}
+    <details className="mt-3 rounded-xl bg-neutral p-3 text-[13px]" open={prevOpen} onToggle={e => setPrevOpen((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="cursor-pointer font-semibold">Ver qué se envía al modelo (con nombres, emails y teléfonos ocultos)</summary>
+      {prevBusy && !preview ? <p className="mt-1"><Spinner /></p> : <pre className="mt-1 whitespace-pre-wrap font-sans">{preview ? [preview.pegado, preview.notas].filter(Boolean).join('\n\n') || '(vacío)' : ''}</pre>}
+    </details>
     {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
     {an && <div className="mt-4 rounded-xl border border-line p-3 text-[13px]">
       <Footprint h={evidenceFootprint(perfil ?? an.perfil)} />
       <p className="mt-2">Fuentes: {an.fuentes.map(f => f.etiqueta === 'web' ? `${f.url} (web)` : f.url ?? f.etiqueta ?? f.id).join(' · ') || 'ninguna'}</p>
-      {an.web === null && <p className="text-ink2">{an.fuentes.some(f => /^s\d/.test(f.id)) ? 'No hubo búsqueda web: si Brave está apagado en Admin → Fuentes o falta su clave, no corre.' : `No se buscó en la web porque no se leyó el sitio de la empresa${an.sitio_error ? ` (${an.sitio_error})` : ': falta la dirección en «Sitio de la empresa del cliente»'}. La búsqueda web necesita el sitio para reconocer las páginas de la empresa.`}</p>}
+      {an.web === null && <p className="text-ink2">{an.fuentes.some(f => /^s\d/.test(f.id)) ? 'Sin búsqueda web: está apagada en Admin → Fuentes.' : `Sin búsqueda web: necesita el sitio de la empresa${an.sitio_error ? ` (${an.sitio_error})` : ''}.`}</p>}
       {an.tecnologia.length > 0 && <p>Tecnología visible: {an.tecnologia.join(', ')}</p>}
       {(an.sitio_descartadas.length > 0 || an.report.fuentes_descartadas.length > 0) && <p className="text-ink2">Descartado por la regla de redes y agregadores: {[...an.sitio_descartadas.map(d => `${d.url} (${d.motivo})`), ...an.report.fuentes_descartadas.map(d => `${d.id} (${d.motivo})`)].join(' · ')}</p>}
       {an.report.descartados.length > 0 && <details className="mt-1"><summary className="cursor-pointer">{an.report.descartados.length} afirmaciones descartadas por no tener base</summary><ul className="mt-1 list-disc pl-5">{an.report.descartados.map((d, i) => <li key={i}>{d.campo}: {d.valor} ({d.motivo})</li>)}</ul></details>}
     </div>}
     {perfil && <>
-      <ProfileView p={perfil} editable onChange={setPerfil} />
+      <ProfileView p={perfil} editable onChange={setPerfil} urls={urls} />
       <h4 className="mt-5 text-[13px] font-bold uppercase tracking-wide text-ink3">Reglas</h4>
       <p className="mb-2 text-[12px] text-ink2">Las aplica el código al etiquetar un lead. Si falta un dato o encajan dos perfiles, queda «dudoso» y decidís vos.</p>
       <PuertasEditor key={an ? 'sug' : 'base'} v={puertas} onChange={setPuertas} />
       <div className="mt-4 flex flex-wrap items-end gap-2">
         {base && an && <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={nuevoCliente} onChange={e => setNuevoCliente(e.target.checked)} /> Es otro cliente modelo (se suma al perfil)</label>}
-        <div className="min-w-60 flex-1"><Field label="Motivo de esta versión"><input className={inp} value={reason} onChange={e => setReason(e.target.value)} /></Field></div>
-        <Btn v="primary" onClick={save} disabled={!!busy || !/^P-[A-Z0-9-]{2,30}$/.test(codigo) || !reason.trim()}>{busy === 'save' ? <Spinner /> : null} Guardar versión</Btn>
+        <div className="min-w-60 flex-1"><Field label="Motivo de esta versión"><input className={inp} value={reason} onChange={e => setReason(e.target.value)} /></Field>{sinMotivo && <p role="alert" className="mt-0.5 text-[12px] text-err">Escribí el motivo de esta versión.</p>}</div>
+        <Btn v="primary" onClick={save} disabled={!!busy || codigoMal || dup || sinMotivo}>{busy === 'save' ? <Spinner /> : null} Guardar versión</Btn>
       </div>
     </>}
   </Card>;
@@ -319,8 +350,8 @@ export function ModelClients() {
       {!editing && <Btn v="primary" onClick={() => setEditing('new')}><Plus size={16} /> Nuevo perfil</Btn>}
     </div>
     {err && <p role="alert" className="rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
-    {editing && <NewFromClient base={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-    {list === null ? <Card><Spinner /></Card> : list.length === 0 && !editing ? <Card><p className="text-[14px] text-ink2">Todavía no hay perfiles. Empezá con uno que haya comprado o esté en negociación.</p></Card> : null}
+    {editing && <NewFromClient base={editing === 'new' ? null : editing} existentes={(list ?? []).map(x => x.codigo)} onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+    {list === null ? <Card><Spinner /></Card> : list.length === 0 && !editing ? <Card><h3 className="text-[18px] font-bold">Armá tu primer perfil</h3><ol className="mt-2 space-y-1 text-[14px] text-ink2"><li>1. Elegí un cliente que te compró o está por comprarte.</li><li>2. Dale el sitio de su empresa y lo que sabés de la venta; RepMe arma el perfil y marca qué tiene cita y qué es suposición.</li><li>3. Confirmá, ajustá las reglas y copiá la ficha de búsqueda para encontrar empresas parecidas.</li></ol><div className="mt-3"><Btn v="primary" onClick={() => setEditing('new')}><Plus size={16} /> Nuevo perfil</Btn></div></Card> : null}
     {detail && list?.find(x => x.id === detail) ? (() => { const p = list.find(x => x.id === detail)!; return <PersonaDetail p={p} onBack={() => setDetail(null)} onNew={() => { setEditing(p); }} onDel={() => del(p)} onCopy={() => copy(p)} copied={copied === p.id} />; })() : list?.map(p => { const frase = resumenDelPerfil(p.perfil).empresa; const listo = nucleoDelPerfil(p.perfil, p.puertas).filter(n => n.ok).length; return <Card key={p.id}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 basis-72"><h3 className="flex flex-wrap items-center gap-2 text-[17px] font-bold">{p.nombre}<Chip>{p.codigo}</Chip></h3>
