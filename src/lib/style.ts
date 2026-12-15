@@ -104,7 +104,7 @@ export function toVideoCall(subject: string | null, body: string, lang: MsgLang,
 }
 
 /** `scheduling`: the user's booking link, added by the SERVER (never written by the model) when the meeting is a video call. */
-export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[]; scheduling?: string | null; /** when given and the person is not in the user's city, in-person coffee is rewritten as a video call */ meet?: MeetCtx };
+export type PolishOpts = { channel: Channel; lang: MsgLang; signature: string; keep?: string[]; scheduling?: string | null; /** when given and the person is not in the user's city, in-person coffee is rewritten as a video call */ meet?: MeetCtx; /** Ajustes "solo reuniones online": el café siempre se reescribe como videollamada */ forceVideo?: boolean };
 const schedulingLine = (url: string, lang: MsgLang) => (lang === 'es' ? `Si te queda cómodo, podés elegir un horario acá: ${url}` : `If it suits you, pick a time here: ${url}`);
 
 /**
@@ -112,7 +112,7 @@ const schedulingLine = (url: string, lang: MsgLang) => (lang === 'es' ? `Si te q
  * removes dashes/emojis/clichés, drops a model-written sign-off, guarantees paragraphs, then adds a closing and the user's signature.
  */
 export function polishDraft(subject: string | null, body: string, o: PolishOpts): { subject: string | null; body: string } {
-  if (o.meet && !inPersonOk(o.meet)) { const r = toVideoCall(subject, body, o.lang, o.meet.userCity); subject = r.subject; body = r.body; }
+  if (o.meet && (o.forceVideo || !inPersonOk(o.meet))) { const r = toVideoCall(subject, body, o.lang, o.meet.userCity); subject = r.subject; body = r.body; }
   let b = body.replace(/\r\n?/g, '\n').replace(EMOJI, '').replace(/\s+[—–]\s+/g, ', ').replace(/[—–]/g, '-');
   for (const re of CLICHES) { const next = b.replace(re, ''); if (wordCount(next) >= 25) b = next; }
   b = b.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();

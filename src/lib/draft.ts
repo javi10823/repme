@@ -34,13 +34,13 @@ export async function profileForRow(profile: Profile, o: Opp): Promise<Profile> 
 export const meetCtxOf = (profile: Record<string, any>, o: Opp): MeetCtx => ({ userCity: String(profile.city ?? ''), personCity: (o.place || o.city || null) as string | null, searchCity: (o.city ?? null) as string | null, km: o.place_km != null ? Number(o.place_km) : null });
 
 /** Whether the meeting with this person will be a video call (far away OR not in the user's city); otherwise it is an in-person coffee. */
-export const isRemoteRow = (profile: Record<string, any>, o: Opp): boolean => isRemoteFor(profile as never, o.place_km) || !inPersonOk(meetCtxOf(profile, o));
+/** Con la opción de Ajustes "solo reuniones online" TODAS las reuniones son videollamada (nunca se ofrece café). */
+export const onlineOnlyOf = (profile: Record<string, any>): boolean => !!profile.scheduling_online_only;
+export const isRemoteRow = (profile: Record<string, any>, o: Opp): boolean => onlineOnlyOf(profile) || isRemoteFor(profile as never, o.place_km) || !inPersonOk(meetCtxOf(profile, o));
 /** Booking link for a message about this person: video call -> the remote link (scheduling_url); in-person -> the in-person link (in_person_scheduling_url) when the profile has it. Never the other one. */
-export const schedulingForRow = (profile: Record<string, any>, o: Opp): string | null => pickMeetingLink({ remote: isRemoteRow(profile, o), remoteUrl: schedulingUrlOf(profile as never), inPersonUrl: inPersonUrlOf(profile as never), onlineOnly: !!profile.scheduling_online_only });
-/** Opción de Ajustes activa y esta persona es presencial: ningún link de agenda en sus mensajes. */
-export const linkOffForRow = (profile: Record<string, any>, o: Opp): boolean => !!profile.scheduling_online_only && !isRemoteRow(profile, o);
-/** El link de videollamada ofrecido como alternativa al café: nunca con la opción "solo online" activa. */
-export const altLinkForRow = (profile: Record<string, any>, o: Opp): string | null => (isRemoteRow(profile, o) || profile.scheduling_online_only ? null : schedulingUrlOf(profile as never));
+export const schedulingForRow = (profile: Record<string, any>, o: Opp): string | null => pickMeetingLink({ remote: isRemoteRow(profile, o), remoteUrl: schedulingUrlOf(profile as never), inPersonUrl: inPersonUrlOf(profile as never)});
+/** El link de videollamada ofrecido como alternativa al café (null si la reunión ya es online, también por la opción "solo online"). */
+export const altLinkForRow = (profile: Record<string, any>, o: Opp): string | null => (isRemoteRow(profile, o) ? null : schedulingUrlOf(profile as never));
 
 /** `opts.previous`: the current draft when the user asks to rewrite it (a different, more specific version). `opts.label`: usage-log label. */
 export async function draftForOpportunity(profile0: Profile, o: Opp, channelKind: string | null, opts: { label?: string; previous?: { subject: string | null; body: string }; version?: number } = {}): Promise<{ subject: string | null; body: string; unchanged?: boolean } | null> {
@@ -55,7 +55,8 @@ export async function draftForOpportunity(profile0: Profile, o: Opp, channelKind
   const pi = (profile.professional_identity ?? {}) as Record<string, any>;
   const limit = CHAR_LIMIT[channel];
   const meet = meetCtxOf(profile0, o);
-  const remote = isRemoteFor(profile as never, o.place_km) || !inPersonOk(meet);
+  const onlineOnly = onlineOnlyOf(profile);
+  const remote = onlineOnly || isRemoteFor(profile as never, o.place_km) || !inPersonOk(meet);
   const instructionsFor = (attempt: number) => `Redactá UN mensaje de primer contacto del usuario hacia la persona indicada. ${modeSpec(((profile as { mode?: string }).mode as ObjectiveMode | undefined) ?? 'networking').prompts.messageStyle(st.lang, st.treatment)}
 Canal del mensaje: ${channel}${limit ? ` (máx. ${limit} caracteres en total)` : ''}. ${channel === 'email' ? 'Con asunto.' : 'Sin asunto: subject=null.'}
 Usá SOLO los hechos de "persona.hechos_citados" y del perfil del usuario; no inventes nada. El servidor agrega la despedida y la firma. NO escribas ningún link ni URL ni digas que dejás un link: si corresponde, el servidor lo agrega.${opts.previous ? `
@@ -78,15 +79,16 @@ ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explor
     if (!d || r.status === 'incomplete') return null;
     const raw = [d.greeting?.trim(), ...d.paragraphs.slice(0, 3).map(p => p.replace(/https?:\/\/\S+/gi, '').replace(/[ \t]{2,}/g, ' ').trim())].filter((x): x is string => !!x).join('\n\n');
     if (!raw) return null;
-    const p = polishDraft(channel === 'email' ? d.subject : null, raw, { channel, lang: st.lang, signature: signatureFor(profile as never), keep: [o.full_name, o.organization ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: pickMeetingLink({ remote, remoteUrl: schedulingUrlOf(profile as never), inPersonUrl: inPersonUrlOf(profile as never), onlineOnly: !!profile.scheduling_online_only }), meet });
+    const p = polishDraft(channel === 'email' ? d.subject : null, raw, { channel, lang: st.lang, signature: signatureFor(profile as never), keep: [o.full_name, o.organization ?? '', String(profile.city ?? ''), searchCityOf(profile as never)], scheduling: pickMeetingLink({ remote, remoteUrl: schedulingUrlOf(profile as never), inPersonUrl: inPersonUrlOf(profile as never) }), meet, forceVideo: onlineOnly });
     last = { subject: channel === 'email' ? p.subject : null, body: p.body };
     if (!opts.previous || containment(raw, opts.previous.body) < SAME_THRESHOLD) return last;
   }
   return last ? { ...last, unchanged: true } : null;
 }
 
-/** Control de seguridad antes de enviar o copiar: con la opción "link solo online" activa, un mensaje a alguien presencial no puede llevar ningún link de agenda (la firma no cuenta). */
-export function assertNoBookingLink(profile: Record<string, any>, o: Opp, body: string, signature?: string | null): void {
-  if (!linkOffForRow(profile, o)) return;
-  if (hasBookingLink(body, [schedulingUrlOf(profile as never), inPersonUrlOf(profile as never)], signature)) throw new ApiError(409, 'BOOKING_LINK_OFF', 'This in-person message has a booking link but your setting sends it only for video calls');
+/** Control de seguridad antes de enviar o copiar: con "solo reuniones online" activa, ningún mensaje puede llevar el link del café presencial (la firma no cuenta). */
+export function assertNoBookingLink(profile: Record<string, any>, _o: Opp, body: string, signature?: string | null): void {
+  if (!onlineOnlyOf(profile)) return;
+  const cafe = inPersonUrlOf(profile as never);
+  if (cafe && cafe !== schedulingUrlOf(profile as never) && hasBookingLink(body, [cafe], signature)) throw new ApiError(409, 'BOOKING_LINK_OFF', 'This message has the in-person coffee link but your setting proposes only online meetings');
 }

@@ -165,7 +165,7 @@ export type FollowupRowView = {
   sent_at: string | null; days_since: number | null; sent_to: string | null; subject: string | null;
   followup_id: string | null; received_at: string | null; from_name: string | null; snippet: string | null; auto_reply: boolean;
   classification: 'interested' | 'asks_info' | 'proposes_times' | 'declines' | 'out_of_office' | 'other' | null; wants_meeting: boolean | null;
-  draft: { subject: string; body: string; version: number } | null; meeting_link: string | null; alt_link: string | null; link_off: boolean; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
+  draft: { subject: string; body: string; version: number } | null; meeting_link: string | null; alt_link: string | null; place: string | null; why: string | null; link_kind: 'in_person' | 'remote'; can_draft: boolean;
   photo_url: string | null; gmail_url: string | null; answered_at: string | null; suggested: 'interested' | 'asks_info' | 'proposes_times' | 'declines' | 'out_of_office' | 'other' | null;
   wa: WaViewUi | null;
 };

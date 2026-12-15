@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { assembleReply, conversationOf, hasWaCoordLine, statusAfterReply, waCoordLine, type GmailMessage } from '../src/lib/followups';
 import { defaultTab, displayWa, waCandidatesFrom as wc, waContextOf, waTemplate } from '../src/lib/wa-reply';
-import { stripBookingLines } from '../src/lib/booking-link';
+import { retargetBookingLines } from '../src/lib/booking-link';
 
 const OWNER = 'owner@example.com';
 const b64 = (s: string) => Buffer.from(s).toString('base64url');
@@ -94,10 +94,10 @@ assert.ok(plain.includes('https://cal.example/cafe')); assert.ok(plain.includes(
 // al enviar el email con la línea de WhatsApp, la persona pasa a "Reunión por cerrar" aunque no lleve link
 assert.equal(statusAfterReply({ classification: 'proposes_times', wantsMeeting: true, bodyHasLink: false, noLinkByChoice: hasWaCoordLine(viaWa) }), 'meeting_proposed');
 
-// 16) Borrador viejo de respuesta con el link del café: la limpieza de "solo online" lo saca (y deja lo que escribió el dueño).
-const old = assembleReply({ name: 'Ana', paragraphs: ['Genial, coordinemos.'], classification: 'interested', wantsMeeting: true, link: 'https://cal.example/cafe', lang: 'es', signature: SIG })!;
-const cleaned = stripBookingLines(old, ['https://cal.example/video', 'https://cal.example/cafe']);
-assert.equal(cleaned.removed, 1); assert.ok(!cleaned.body.includes('cal.example')); assert.ok(cleaned.body.includes('Genial, coordinemos.'));
+// 16) Borrador viejo de respuesta con el link del café: "solo online" lo cambia por el link de la videollamada.
+const old = assembleReply({ name: 'Ana', paragraphs: ['Genial, coordinemos.'], classification: 'interested', wantsMeeting: true, link: 'https://cal.example/cafe', altLink: 'https://cal.example/video', lang: 'es', signature: SIG })!;
+const moved = retargetBookingLines(old, 'https://cal.example/cafe', 'https://cal.example/video');
+assert.equal(moved.changed, true); assert.ok(!moved.body.includes('/cafe')); assert.equal(moved.body.split('https://cal.example/video').length - 1, 1); assert.ok(moved.body.includes('Genial, coordinemos.'));
 
 // Formato legible (los dígitos no cambian)
 assert.equal(displayWa('5491155550199'), '+54 9 11 5555-0199');

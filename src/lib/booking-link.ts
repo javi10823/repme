@@ -20,3 +20,21 @@ export function hasBookingLink(body: string, urls: (string | null | undefined)[]
   if (sig && t.trimEnd().endsWith(sig)) t = t.trimEnd().slice(0, -sig.length);
   return urls.some(u => { const x = String(u ?? '').trim(); return !!x && t.includes(x); });
 }
+
+const ALT_LINE = /^(?:Y si te viene mejor por videollamada, acá podés elegir un horario online|Or if a video call suits you better, you can pick an online time here):\s*(https:\/\/\S+)\s*$/;
+/** "Solo reuniones online": en un borrador que proponía café, la línea de agenda con el link del café pasa a llevar el link de la videollamada (`to`; sin link de videollamada se quita la línea) y la alternativa "o por videollamada" sobra. Solo toca las líneas que RepMe misma agregó. */
+export function retargetBookingLines(body: string, from: string | null | undefined, to: string | null | undefined): { body: string; changed: boolean } {
+  const f = String(from ?? '').trim(); const t = String(to ?? '').trim();
+  if (!body || !f) return { body, changed: false };
+  let changed = false;
+  const out = body.replace(/\r\n?/g, '\n').split(/\n{2,}/).flatMap(p => {
+    const m = p.trim().match(LINE);
+    if (m && m[1] === f) { changed = true; return t ? [p.trim().replace(f, t)] : []; }
+    const a = p.trim().match(ALT_LINE);
+    if (a && t && a[1] === t && changed) { return []; }
+    return [p];
+  });
+  // an alternative line may come after the main one: drop it once the main line points to the same link
+  const text = out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+  return changed ? { body: text, changed } : { body, changed: false };
+}

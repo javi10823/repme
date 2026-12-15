@@ -5,7 +5,9 @@ import { admin } from './supabase-server';
 import { isMissingColumn } from './contact-refresh';
 import { getOrCreateProfile } from './profile';
 import { isRemoteRow } from './draft';
-import { stripBookingLines } from './booking-link';
+import { retargetBookingLines } from './booking-link';
+import { toVideoCall } from './style';
+import { detectLang } from './followups';
 import { inPersonUrlOf, schedulingUrlOf } from './geo-steps';
 
 type Row = Record<string, any>;
@@ -17,9 +19,9 @@ export async function getBookingPolicy(user: User): Promise<{ online_only: boole
 }
 
 /**
- * Guarda la opción "link de agenda solo en videollamadas". Al ACTIVARLA se limpian los borradores que todavía no se enviaron
- * (primer contacto sin enviar y respuestas sin contestar) de las personas presenciales: solo las líneas de agenda que RepMe misma agregó.
- * Lo que cambia vuelve a revisión (nunca se manda un texto que el dueño no vio). Lo ya enviado no se toca. Al desactivar no se re-inserta nada.
+ * Guarda la opción "solo reuniones online" (nunca se ofrece café presencial). Al ACTIVARLA se reescriben los borradores que todavía no se enviaron
+ * (primer contacto sin enviar y respuestas sin contestar) de las personas con las que iba a ser café: el café pasa a videollamada y el link de agenda
+ * pasa a ser el de la videollamada. Lo que cambia vuelve a revisión (nunca se manda un texto que el dueño no vio). Lo ya enviado no se toca.
  */
 export async function setBookingPolicy(user: User, on: boolean): Promise<PolicyResult> {
   const db = admin();
@@ -27,44 +29,56 @@ export async function setBookingPolicy(user: User, on: boolean): Promise<PolicyR
   if (error) throw isMissingColumn(error) ? new ApiError(503, 'MIGRATION_PENDING', 'Apply migration 029 (supabase/migrations/029_scheduling_online_only.sql)') : new ApiError(503, 'DB_ERROR', 'Could not save the setting');
   const res: PolicyResult = { online_only: on, cleaned: 0, back_to_review: 0, skipped: 0 };
   if (!on) return res;
-  const profile = { ...((await getOrCreateProfile(user)) as Row), scheduling_online_only: true };
-  const urls = [schedulingUrlOf(profile as never), inPersonUrlOf(profile as never)];
-  if (!urls.some(Boolean)) return res;
-
-  const { data: opps } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).is('sent_at', null).in('status', ['candidate', 'approved']).not('body', 'is', null).limit(500);
-  for (const o of (opps ?? []) as Row[]) {
-    if (isRemoteRow(profile, o)) continue;
-    const r = stripBookingLines(String(o.body), urls);
-    if (!r.removed) continue;
-    const wasApproved = o.approved_version != null;
-    const { data: upd } = await db.from('repme_opportunities').update({ body: r.body, draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' }).eq('id', o.id).eq('user_id', user.id).eq('draft_version', o.draft_version).select('id');
-    if (upd?.length) { res.cleaned++; if (wasApproved) res.back_to_review++; } else res.skipped++;
-  }
-
-  const replies = await cleanReplyDrafts(db, user.id, profile);
-  res.cleaned += replies.cleaned; res.skipped += replies.skipped;
+  const profile = (await getOrCreateProfile(user)) as Row;
+  await retargetOpps(db, user.id, profile, res);
+  await cleanReplyDrafts(db, user.id, profile, res);
   return res;
 }
 
-/**
- * Respuestas sin contestar (Seguimientos) a personas presenciales: con la opción "link solo online" activa se les quitan las líneas de agenda que RepMe misma agregó.
- * Idempotente y sin IA. Corre al activar la opción y al final de cada revisión de Gmail (así los borradores viejos también quedan limpios).
- */
-export async function cleanReplyDrafts(db: SupabaseClient, userId: string, profile: Row): Promise<{ cleaned: number; skipped: number }> {
-  const out = { cleaned: 0, skipped: 0 };
-  if (!profile.scheduling_online_only) return out;
-  const urls = [schedulingUrlOf(profile as never), inPersonUrlOf(profile as never)];
-  if (!urls.some(Boolean)) return out;
-  const { data: fus, error: fe } = await db.from('repme_followups').select('*').eq('user_id', userId).eq('kind', 'reply').is('answered_at', null).not('reply_body', 'is', null);
-  if (fe || !fus?.length) return out;
-  const { data: fo } = await db.from('repme_opportunities').select('*').eq('user_id', userId).in('id', (fus as Row[]).map(f => f.opportunity_id));
-  const byId = new Map(((fo ?? []) as Row[]).map(o => [o.id as string, o]));
-  for (const f of fus as Row[]) {
-    const o = byId.get(f.opportunity_id); if (!o || isRemoteRow(profile, o)) continue;
-    const r = stripBookingLines(String(f.reply_body), urls);
-    if (!r.removed) continue;
-    const { data: upd } = await db.from('repme_followups').update({ reply_body: r.body, draft_version: (f.draft_version ?? 0) + 1 }).eq('id', f.id).eq('user_id', userId).eq('draft_version', f.draft_version ?? 0).select('id');
-    if (upd?.length) out.cleaned++; else out.skipped++;
+type Fix = (subject: string | null, body: string) => { subject: string | null; body: string; changed: boolean };
+const fixerFor = (profile: Row): Fix | null => {
+  if (!profile.scheduling_online_only) return null;
+  const cafe = inPersonUrlOf(profile as never); const video = schedulingUrlOf(profile as never); const userCity = String(profile.city ?? '');
+  return (subject, body) => {
+    const lang = detectLang(body, '');
+    const r = retargetBookingLines(body, cafe && cafe !== video ? cafe : null, video);
+    const v = toVideoCall(subject, r.body, lang, userCity);
+    return { subject: v.subject, body: v.body, changed: v.body !== body || (subject ?? null) !== (v.subject ?? null) };
+  };
+};
+
+/** Primer contacto sin enviar de personas con las que iba a ser café: pasa a videollamada con el link online. Idempotente. */
+export async function retargetOpps(db: ReturnType<typeof admin>, userId: string, base: Row, res: PolicyResult = { online_only: true, cleaned: 0, back_to_review: 0, skipped: 0 }): Promise<PolicyResult> {
+  const fix = fixerFor(base); if (!fix) return res;
+  const classify = { ...base, scheduling_online_only: false }; // ¿era café antes de la opción?
+  const { data: opps } = await db.from('repme_opportunities').select('*').eq('user_id', userId).is('sent_at', null).in('status', ['candidate', 'approved']).not('body', 'is', null).limit(500);
+  for (const o of (opps ?? []) as Row[]) {
+    if (isRemoteRow(classify, o)) continue;
+    const r = fix(o.recommended_channel === 'email' ? (o.subject ?? null) : null, String(o.body));
+    if (!r.changed) continue;
+    const wasApproved = o.approved_version != null;
+    const { data: upd } = await db.from('repme_opportunities').update({ body: r.body, ...(o.recommended_channel === 'email' ? { subject: r.subject } : {}), draft_version: o.draft_version + 1, approved_version: null, review_status: 'needs_review', status: 'candidate' }).eq('id', o.id).eq('user_id', userId).eq('draft_version', o.draft_version).select('id');
+    if (upd?.length) { res.cleaned++; if (wasApproved) res.back_to_review++; } else res.skipped++;
   }
-  return out;
+
+  return res;
+}
+
+/** Respuestas sin contestar de personas presenciales: lo mismo (café -> videollamada y link online). Idempotente; se llama también en cada revisión de Gmail. */
+export async function cleanReplyDrafts(db: ReturnType<typeof admin>, userId: string, base: Row, res: PolicyResult = { online_only: true, cleaned: 0, back_to_review: 0, skipped: 0 }): Promise<PolicyResult> {
+  const fix = fixerFor(base); if (!fix) return res;
+  const classify = { ...base, scheduling_online_only: false };
+  const { data: fus, error: fe } = await db.from('repme_followups').select('*').eq('user_id', userId).eq('kind', 'reply').is('answered_at', null).not('reply_body', 'is', null);
+  if (!fe && fus?.length) {
+    const { data: fo } = await db.from('repme_opportunities').select('*').eq('user_id', userId).in('id', (fus as Row[]).map(f => f.opportunity_id));
+    const byId = new Map(((fo ?? []) as Row[]).map(o => [o.id as string, o]));
+    for (const f of fus as Row[]) {
+      const o = byId.get(f.opportunity_id); if (!o || isRemoteRow(classify, o)) continue;
+      const r = fix(null, String(f.reply_body));
+      if (!r.changed) continue;
+      const { data: upd } = await db.from('repme_followups').update({ reply_body: r.body, draft_version: (f.draft_version ?? 0) + 1 }).eq('id', f.id).eq('user_id', userId).eq('draft_version', f.draft_version ?? 0).select('id');
+      if (upd?.length) res.cleaned++; else res.skipped++;
+    }
+  }
+  return res;
 }

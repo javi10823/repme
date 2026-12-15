@@ -23,7 +23,7 @@ const base = (o: Partial<FollowupRowView> & Pick<FollowupRowView, 'opportunity_i
   state: 'needs_reply',
   role: null, organization: null, status: 'replied', sent_at: iso(60 * H), days_since: 2, sent_to: null, subject: 'Un café en Rosario',
   followup_id: null, received_at: iso(3 * H), from_name: null, snippet: null, auto_reply: false, classification: null, wants_meeting: null, draft: null,
-  meeting_link: null, alt_link: null, link_off: true, place: 'Rosario, Santa Fe, Argentina', why: null, link_kind: 'in_person', can_draft: true,
+  meeting_link: null, alt_link: null, place: 'Rosario, Santa Fe, Argentina', why: null, link_kind: 'in_person', can_draft: true,
   photo_url: null, gmail_url: null, answered_at: null, suggested: null, wa: null, ...o,
 });
 
