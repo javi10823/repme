@@ -177,3 +177,12 @@ Apollo: 3 créditos (quedaban 2789; ahora ~2786). ZeroBounce: 3 validaciones (ce
 Borradores en Gmail (sin enviar): Lozada Viajes `r5959248519345436170` («Un agente interno para la red de agencias de Lozada Viajes»); Grupo Proaco `r-780590645131735824` («Seguimiento de consultas con agentes de IA en Grupo Proaco»). Mensaje con el ángulo de la ficha: elogio de algo concreto que construyeron + agentes «que se suman a lo que ya funciona», sin enlaces.
 Aprendizaje: en pymes consolidadas la señal fechada casi no existe en la web (0 de 10 en 180 días): o se amplía la ventana para P-PYME, o la señal pasa a ser «algo propio visible en su sitio» (sistema, bot, tienda), que no tiene fecha. Decisión pendiente del dueño.
 Corrección (2026-12-15, aviso del dueño): el dominio escrito como texto («javierolivieri.com») sale como enlace de redirección `google.com/url?q=…` (ya visto en la tanda 2). Se quitó de los 2 borradores de la tanda 5 y de la plantilla de la tarea `leads-preparar-tanda`: el primer correo va sin enlaces ni dominios.
+
+### Tanda 5: envío (2026-12-15)
+El dueño rehízo el enlace a mano en Gmail (el conector envuelve cualquier enlace en `google.com/url?q=…`, aun con HTML explícito) y envió los 2 correos desde javier@devlabs.dev.
+| Empresa | Iniciales | Persona | Grupo | Id de hilo (Gmail) |
+|---|---|---|---|---|
+| Grupo Proaco | DAI | P-PYME | Tibio | 1a27a76ed9db1b21 |
+| Lozada Viajes | AC | P-PYME | Tibio | 1a27a76eaba13fb8 |
+Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo. Limpro sigue retenida (email greylisted).
+**Cambio de mensaje (decisión del dueño, 2026-12-15)**: no se ofrece más la demo gratis de 1 o 2 días; el discovery se cobra. Frase nueva: «Podemos hacer un discovery exploratorio para ver qué dolores o cuellos de botella tienen hoy, o acelerar procesos o tareas que estén lentos por falta de personal.» El enlace va como «Más sobre mí en javierolivieri.com» y el dueño lo rehace a `https://javierolivieri.com/es/` en Gmail antes de enviar. Plantilla de la tarea `leads-preparar-tanda` actualizada.
