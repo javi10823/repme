@@ -290,4 +290,6 @@ Se armaron dos fichas, a mano, con web pública (sin redes), lo que pegó el due
 4. Señal «aviso de empleo»: hoy `page-reader.ts:26` bloquea bolsas generales (glassdoor, indeed, computrabajo, bumeran, zonajobs) y no las de startups; al separar la lista NEVER (§13) decidir qué bolsas se permiten como fuente de señales.
 5. La transcripción automática de una llamada en español salió ilegible (idioma mal detectado): en el alta, las notas del dueño valen más que la transcripción.
 
+**Visión del dueño (2026-12-15)**: los buyer personas son parte del motor, para que la búsqueda no vaya a ciegas. Dos fuentes se alimentan: la medición de leads (tandas, respuestas por persona) mejora el motor, y el minado de clientes modelo arma los personas. Hoy lo usa el dueño; la meta es que en 3–6 meses cualquier usuario cargue su CV y sus clientes modelo y RepMe le busque leads a su medida. Por eso nada del persona debe quedar atado al caso del dueño (rubro, país, oferta).
+
 **Siguiente**: etiquetar por persona los leads de la próxima tanda; armar la primera tanda P-PYME con los filtros de la ficha y, cuando el dueño lo decida, una tanda P-EEUU (otra oferta, en inglés).
