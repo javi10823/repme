@@ -13,6 +13,7 @@ import { ESTADOS_EJEMPLAR, ETAPAS, ORIGENES } from '@/lib/persona/schema';
 import { Btn, Card, Chip, Spinner } from './ui';
 import { cleanPasted } from '@/lib/persona/clean-paste';
 import { mergeProfiles } from '@/lib/persona/merge';
+import { evidenceFootprint } from '@/lib/persona/validate-claims';
 import { eventosDelPerfil, NUCLEO_LABEL, nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
 
 type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
@@ -201,7 +202,7 @@ function NewFromClient({ base, onSaved, onCancel }: { base: Listed | null; onSav
     {preview && <div className="mt-3 rounded-xl bg-neutral p-3 text-[13px]"><p className="font-semibold">Así sale hacia el modelo (redactado):</p><pre className="mt-1 whitespace-pre-wrap font-sans">{[preview.pegado, preview.notas].filter(Boolean).join('\n\n') || '(vacío)'}</pre></div>}
     {err && <p role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
     {an && <div className="mt-4 rounded-xl border border-line p-3 text-[13px]">
-      <Footprint h={an.huella} />
+      <Footprint h={evidenceFootprint(perfil ?? an.perfil)} />
       <p className="mt-2">Fuentes: {an.fuentes.map(f => f.etiqueta === 'web' ? `${f.url} (web)` : f.url ?? f.etiqueta ?? f.id).join(' · ') || 'ninguna'}</p>
       {an.web === null && <p className="text-ink2">{an.fuentes.some(f => /^s\d/.test(f.id)) ? 'No hubo búsqueda web: si Brave está apagado en Admin → Fuentes o falta su clave, no corre.' : `No se buscó en la web porque no se leyó el sitio de la empresa${an.sitio_error ? ` (${an.sitio_error})` : ': falta la dirección en «Sitio de la empresa del cliente»'}. La búsqueda web necesita el sitio para reconocer las páginas de la empresa.`}</p>}
       {an.tecnologia.length > 0 && <p>Tecnología visible: {an.tecnologia.join(', ')}</p>}
