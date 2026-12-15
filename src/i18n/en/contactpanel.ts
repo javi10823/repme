@@ -80,6 +80,7 @@ export const contactpanel: Record<keyof typeof es, string> = {
   "cp.copyFail": "We couldn't copy. Select the text and copy it by hand:",
   "cp.popup": "Your browser blocked the new tab. Open it from here:",
   "cp.popupLink": "Open {channel}",
+  "cp.conflict.auto": "The draft had been updated and we loaded the new version. Review it and repeat the action.",
   "cp.conflict": "This draft changed in another tab. Your text is still here.",
   "cp.style.wrongCity": "proposes coffee in another city: use a video call",
   "cp.regen.btn": "Rewrite with AI",

@@ -140,7 +140,14 @@ export function ContactPanel({ o, api, scenario, google, homeCity, onUpdated, on
   const fmtDate = (d: Date) => d.toLocaleDateString(locale === 'es' ? 'es' : 'en-US', { day: 'numeric', month: 'long' });
   const blocked = !!busy || incomplete || over || noteLinks || (useNote && !note.trim());
 
-  const fail = (code: string, message: string) => { if (code === 'VERSION_CONFLICT') setConflict(true); setMsg({ kind: 'err', text: errText(t, code, message) }); };
+  const fail = (code: string, message: string) => {
+    if (code === 'VERSION_CONFLICT') {
+      // RepMe rewrote the draft in the meantime (e.g. the online-only setting). If the owner has not edited it, load the new version silently and ask to repeat the action; only when they have unsaved edits do we keep the warning.
+      if (!dirty) { void (async () => { const d = await api.getDashboard(o.mode); const f = d.ok ? d.data.opportunities.find(x => x.id === o.id) : null; if (f) { setConflict(false); onUpdated(f); setSubject(f.subject ?? ''); setBody(f.body ?? ''); setMsg({ kind: 'ok', text: t('cp.conflict.auto') }); } else { setConflict(true); setMsg({ kind: 'err', text: errText(t, code, message) }); } })(); return; }
+      setConflict(true);
+    }
+    setMsg({ kind: 'err', text: errText(t, code, message) });
+  };
   const run = async (b: Exclude<Busy, null>, fn: () => Promise<void>) => { if (busy) return; setBusy(b); setMsg(null); try { await fn(); } finally { setBusy(null); } };
 
   /** Save if edited, then approve: "Aprobar" is not a button anymore. Returns the approved row, or null after showing the error. */

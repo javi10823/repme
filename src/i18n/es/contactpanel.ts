@@ -80,6 +80,7 @@ export const contactpanel = {
   "cp.copyFail": "No pudimos copiar. Selecciona el texto y cópialo a mano:",
   "cp.popup": "Tu navegador bloqueó la pestaña nueva. Ábrela desde aquí:",
   "cp.popupLink": "Abrir {channel}",
+  "cp.conflict.auto": "El borrador se había actualizado y ya cargamos la versión nueva. Revisala y repetí la acción.",
   "cp.conflict": "Este borrador cambió en otra pestaña. Tu texto sigue aquí.",
   "cp.style.wrongCity": "propone un café en otra ciudad: usá videollamada",
   "cp.regen.btn": "Reescribir con IA",
