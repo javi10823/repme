@@ -1,6 +1,9 @@
 /** Shared pieces of the "Clientes modelo" screen: types, the authenticated fetch, form atoms and the evidence indicator. */
 import { type ReactNode, type SelectHTMLAttributes } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useT, type T, type TParams } from '@/i18n';
+import type { TKey } from '@/i18n/dict';
+import { errText } from '@/i18n/errors';
 import { sb } from '@/lib/supabase-browser';
 import { SINGLE_FIELDS, type Claim, type FieldPath, type Persona, type Profile, type Puertas } from '@/lib/persona/schema';
 import { RUBROS } from '@/lib/empresas/rubros';
@@ -10,21 +13,38 @@ export type Huella = { total: number; dato: number; dueno: number; inferencia: n
 export type Listed = Persona & { id: string; version: number; huella: Huella; nivel: string; spec_text: string };
 export type Report = { dato: number; dueno: number; inferencia: number; bajados: number; descartados: { campo: string; valor: string; motivo: string }[]; fuentes_descartadas: { id: string; motivo: string }[] };
 export type Analysis = { web: { paginas: number; busquedas: number } | null; perfil: Profile; report: Report; huella: Huella; tecnologia: string[]; fuentes: { id: string; tipo: string; url: string | null; etiqueta: string | null }[]; sitio_descartadas: { url: string; motivo: string }[]; sitio_error: string | null; redaccion: Record<string, number> };
-export type R<T> = { ok: true; data: T } | { ok: false; message: string };
+export type R<D> = { ok: true; data: D } | { ok: false; message: string };
+/** t() for a key built at run time (the keys are checked by the tests of the dictionaries, not by the compiler). */
+export const tk = (t: T, k: string, p?: TParams) => t(k as TKey, p);
 
-export async function call<T>(method: string, path: string, json?: unknown): Promise<R<T>> {
+/** An error from the server, in the owner's language: by its code (errors.<CODE>) when there is a key, else the server's own message. */
+function mensajeError(t: T, code: string | undefined, message: string | undefined, json: unknown, status: number): string {
+  if (!code) return message ?? t('persona.err.http', { status });
+  // Two codes carry a variable text on the server: the key of the variant is picked from the request / the message.
+  if (code === 'PERSONA_CONFLICT' && (json as { version_esperada?: number } | undefined)?.version_esperada === 0) {
+    const codigo = (json as { persona?: { codigo?: string } }).persona?.codigo ?? '';
+    return t('errors.PERSONA_CONFLICT_NEW', { codigo });
+  }
+  if (code === 'PERSONA_NO_SOURCES') {
+    const m = /^No pude leer el sitio \((.*)\) y no hay texto pegado ni notas\.$/s.exec(message ?? '');
+    if (m) return t('errors.PERSONA_NO_SOURCES_SITE', { error: m[1] });
+  }
+  return errText(t, code, message ?? t('persona.err.http', { status }));
+}
+
+export async function call<D>(t: T, method: string, path: string, json?: unknown): Promise<R<D>> {
   const token = (await sb().auth.getSession()).data.session?.access_token;
-  if (!token) return { ok: false, message: 'Volvé a iniciar sesión.' };
+  if (!token) return { ok: false, message: t('persona.err.relogin') };
   try {
     const res = await fetch(path, { method, headers: { Authorization: `Bearer ${token}`, ...(json ? { 'Content-Type': 'application/json' } : {}) }, body: json ? JSON.stringify(json) : undefined });
     const j = await res.json().catch(() => ({}));
-    return res.ok ? { ok: true, data: j as T } : { ok: false, message: j.message ?? `Error ${res.status}` };
-  } catch { return { ok: false, message: 'No se pudo conectar con el servidor.' }; }
+    return res.ok ? { ok: true, data: j as D } : { ok: false, message: mensajeError(t, j.code, j.message, json, res.status) };
+  } catch { return { ok: false, message: t('persona.err.network') }; }
 }
 
 /** Every save goes through here: the old profile-level company name moves to the first model client without one (the earlier versions stay untouched). */
-export const guardarPersona = (persona: Persona, change_reason: string, report: unknown, version_esperada: number) =>
-  call<{ version: number }>('POST', '/api/persona', { action: 'save', persona: moverNombreEmpresa(persona), change_reason, report, version_esperada });
+export const guardarPersona = (t: T, persona: Persona, change_reason: string, report: unknown, version_esperada: number) =>
+  call<{ version: number }>(t, 'POST', '/api/persona', { action: 'save', persona: moverNombreEmpresa(persona), change_reason, report, version_esperada });
 
 export const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink';
 /** Native select without the browser arrow glued to the border: our chevron, with room on the right. */
@@ -32,31 +52,35 @@ export const Select = ({ className = '', children, ...p }: SelectHTMLAttributes<
   <span className="relative mt-1 block"><select {...p} className={`${inp} mt-0 appearance-none pr-10 ${className}`}>{children}</select><ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink2" /></span>;
 export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) =>
   <label className="block text-[13px] font-semibold">{label}{children}{hint && <span className="mt-0.5 block text-[12px] font-normal text-ink2">{hint}</span>}</label>;
-export const BADGE: Record<Claim['tipo'], { t: string; tone: 'green' | 'blue' | 'gray' }> = { dato: { t: 'Con cita', tone: 'green' }, 'dueño': { t: 'Lo sabés vos', tone: 'blue' }, inferencia: { t: 'Suposición', tone: 'gray' } };
-export const NIVEL = (n: string) => n === 'patrón' ? 'Patrón' : n === 'hipótesis' ? 'Hipótesis' : n;
+export const BADGE: Record<Claim['tipo'], { k: TKey; tone: 'green' | 'blue' | 'gray' }> = { dato: { k: 'persona.badge.dato', tone: 'green' }, 'dueño': { k: 'persona.badge.dueno', tone: 'blue' }, inferencia: { k: 'persona.badge.inferencia', tone: 'gray' } };
+export const NIVEL = (t: T, n: string) => n === 'patrón' ? t('persona.nivel.patron') : n === 'hipótesis' ? t('persona.nivel.hipotesis') : n;
+/** An enum value of a model client (origen / estado) in the owner's language; the stored value stays the Spanish one. */
+export const valorEjemplar = (t: T, tipo: 'origen' | 'estado', v: string) => tk(t, `persona.${tipo}.${v}`);
 
 /** The profile on screen, by group (the schema does not change: every path comes from SINGLE_FIELDS / LIST_FIELDS and the type below fails to compile if one is left out). */
-export const ETIQUETA: Record<FieldPath, string> = {
-  'empresa.rubro': 'Rubro', 'empresa.pais': 'País', 'empresa.modelo': 'Modelo de negocio', 'empresa.etapa': 'Etapa', 'empresa.tamano': 'Tamaño (personas)', 'empresa.financiacion': 'Financiación',
-  'decisor.abre': 'Quién abre la puerta', 'decisor.evalua': 'Quién evalúa', 'decisor.firma': 'Quién firma',
-  disparadores: 'Disparadores de compra', 'empresa.eventos': 'Eventos fechados del cliente',
-  senales: 'Señales públicas', 'empresa.busquedas': 'Avisos de empleo',
-  dolores: 'Dolores',
-  por_que_compro: 'Por qué compró', objeciones: 'Objeciones', vocabulario: 'Vocabulario', angulo: 'Ángulo del mensaje',
-  anti_patrones: 'A quién NO buscar',
+export const ETIQUETA: Record<FieldPath, TKey> = {
+  'empresa.rubro': 'persona.f.empresa.rubro', 'empresa.pais': 'persona.f.empresa.pais', 'empresa.modelo': 'persona.f.empresa.modelo', 'empresa.etapa': 'persona.f.empresa.etapa', 'empresa.tamano': 'persona.f.empresa.tamano', 'empresa.financiacion': 'persona.f.empresa.financiacion',
+  'decisor.abre': 'persona.f.decisor.abre', 'decisor.evalua': 'persona.f.decisor.evalua', 'decisor.firma': 'persona.f.decisor.firma',
+  disparadores: 'persona.f.disparadores', 'empresa.eventos': 'persona.f.empresa.eventos',
+  senales: 'persona.f.senales', 'empresa.busquedas': 'persona.f.empresa.busquedas',
+  dolores: 'persona.f.dolores',
+  por_que_compro: 'persona.f.por_que_compro', objeciones: 'persona.f.objeciones', vocabulario: 'persona.f.vocabulario', angulo: 'persona.f.angulo',
+  anti_patrones: 'persona.f.anti_patrones',
 };
 export const GRUPOS = [
-  { titulo: 'La empresa', campos: ['empresa.rubro', 'empresa.pais', 'empresa.modelo', 'empresa.etapa', 'empresa.tamano', 'empresa.financiacion'] },
-  { titulo: 'Quién decide', campos: ['decisor.abre', 'decisor.evalua', 'decisor.firma'] },
-  { titulo: 'Antes de comprar', campos: ['disparadores', 'empresa.eventos'] },
-  { titulo: 'Lo que se ve desde afuera', campos: ['senales', 'empresa.busquedas'] },
-  { titulo: 'Dolores', campos: ['dolores'] },
-  { titulo: 'Para el mensaje', campos: ['por_que_compro', 'objeciones', 'vocabulario', 'angulo'] },
-  { titulo: 'A quién no buscar', campos: ['anti_patrones'] },
-] as const satisfies readonly { titulo: string; campos: readonly FieldPath[] }[];
+  { id: 'empresa', campos: ['empresa.rubro', 'empresa.pais', 'empresa.modelo', 'empresa.etapa', 'empresa.tamano', 'empresa.financiacion'] },
+  { id: 'decide', campos: ['decisor.abre', 'decisor.evalua', 'decisor.firma'] },
+  { id: 'antes', campos: ['disparadores', 'empresa.eventos'] },
+  { id: 'afuera', campos: ['senales', 'empresa.busquedas'] },
+  { id: 'dolores', campos: ['dolores'] },
+  { id: 'mensaje', campos: ['por_que_compro', 'objeciones', 'vocabulario', 'angulo'] },
+  { id: 'anti', campos: ['anti_patrones'] },
+] as const satisfies readonly { id: string; campos: readonly FieldPath[] }[];
 const _todosEnGrupos: Exclude<FieldPath, (typeof GRUPOS)[number]['campos'][number]> extends never ? true : never = true; void _todosEnGrupos;
 export const esSingular = (path: string) => (SINGLE_FIELDS as readonly string[]).includes(path);
-export const etiquetaDe = (campo: string) => (ETIQUETA as Record<string, string>)[campo] ?? campo;
+/** Label of a field of the profile in the owner's language; a name that is not a field stays as it came. */
+export const etiquetaDe = (t: T, campo: string) => { const k = (ETIQUETA as Record<string, TKey>)[campo]; return k ? t(k) : campo; };
+export const tituloGrupo = (t: T, id: string) => tk(t, `persona.g.${id}`);
 export const MAX_LINEAS = 12;
 export const get = (p: Profile, path: string) => path.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], p);
 export function setPath(p: Profile, path: string, v: unknown): Profile {
@@ -67,15 +91,16 @@ export function setPath(p: Profile, path: string, v: unknown): Profile {
 
 /** Main indicator: confirmed = con cita + lo sabés vos (levels and the citation rule are unchanged; only what the screen leads with). */
 export const pctConf = (dato: number, dueno: number, total: number) => total ? Math.round(((dato + dueno) / total) * 100) : 0;
-export const porConfirmar = (n: number) => n === 0 ? 'nada por confirmar' : n === 1 ? '1 suposición por confirmar' : `${n} suposiciones por confirmar`;
+export const porConfirmar = (t: T, n: number) => n === 0 ? t('persona.pending.none') : t('persona.pending', { count: n });
 
 export function Footprint({ h }: { h: Huella }) {
+  const t = useT();
   const w = (n: number) => `${h.total ? (n / h.total) * 100 : 0}%`;
   const pct = pctConf(h.dato, h.dueno, h.total);
-  return <div aria-label={`Confirmado ${pct} %`}>
+  return <div aria-label={t('persona.fp.aria', { pct })}>
     <div className="flex h-2.5 overflow-hidden rounded-full bg-neutral"><span className="bg-ok" style={{ width: w(h.dato) }} /><span className="bg-prov" style={{ width: w(h.dueno) }} /><span className="bg-ink3/40" style={{ width: w(h.inferencia) }} /></div>
-    <p className="mt-1 text-[13px] font-semibold text-ink">{pct} % confirmado · {porConfirmar(h.inferencia)}</p>
-    <p className="text-[11px] text-ink2">{h.dato} con cita · {h.dueno} lo sabés vos · {h.inferencia} suposiciones</p>
+    <p className="mt-1 text-[13px] font-semibold text-ink">{t('persona.fp.line', { pct, pending: porConfirmar(t, h.inferencia) })}</p>
+    <p className="text-[11px] text-ink2">{t('persona.fp.legend', { dato: h.dato, dueno: h.dueno, inferencia: h.inferencia })}</p>
   </div>;
 }
 
@@ -94,7 +119,7 @@ export const PAIS_NOMBRE: Record<string, string> = { AR: 'Argentina', UY: 'Urugu
 const sinTildes = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const PAIS_POR_NOMBRE = new Map(Object.entries(COUNTRY).map(([k, v]) => [sinTildes(k), v]));
 /** «Argentina (AR)» for a known code, the bare code otherwise. */
-export const nombrePais = (cc: string) => PAIS_NOMBRE[cc] ? `${PAIS_NOMBRE[cc]} (${cc})` : cc;
+export const nombrePais = (t: T, cc: string) => PAIS_NOMBRE[cc] ? `${tk(t, `persona.pais.${cc}`)} (${cc})` : cc;
 /** Reads «Argentina, UY, chile»: names or two-letter codes. What it cannot read is returned apart so the screen can say so instead of dropping it. */
 export function leerPaises(raw: string): { codigos: string[]; desconocidos: string[] } {
   const codigos: string[] = [], desconocidos: string[] = [];
