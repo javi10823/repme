@@ -139,6 +139,7 @@ Enviado 1 correo aprobado por el dueño, desde javier@devlabs.dev, texto plano, 
 | Bircle | ML-F | Caliente | 1a27a2275581ddc5 |
 Entrega sin confirmar. Seguimiento único a los 5–7 días hábiles (~22–24/12) en el mismo hilo.
 Automatización (decisión del dueño, 2026-12-15): tarea `leads-preparar-tanda` martes y jueves 08:00 ART; busca, cruza con Gmail, enriquece ≤ 6, valida, deja borradores en Gmail y **espera el OK del dueño para enviar** (nunca envía sola).
+Ritmo (decisión del dueño, 2026-12-15): **5 a 6 borradores por corrida** (antes 2–4) para llegar a ~45–50 envíos hacia el 2027-01-02 (13 enviados al 15/12). La tarea enriquece hasta 10 por corrida (~la mitad cae por catch-all o email no válido) y frena al tener 6; si no llegan 5 que pasen, deja las que haya: ninguna regla de calidad se relaja. Con ~2.786 créditos y piso de 2.000 alcanza para ~78 enriquecimientos. Si no hay positivas, decidir con ~30 envíos sin esperar a 50.
 
 ## Tanda 4: preparación automática (2026-12-15; nada enviado, a la espera del OK del dueño)
 Corte (paso 1): sin quejas, 0 rebotes en las tandas 1 a 3 (el único rebote reciente es de otro flujo), gasto acumulado ~0,25 USD (lejos de 10). Se sigue.
