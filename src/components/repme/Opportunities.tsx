@@ -221,7 +221,7 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   );
   const emptyQueueCard = zeroCard || doneCard;
   /** Nobody left to contact and no search running: the board takes the whole page (no title, no side column). */
-  const homeMode = !!run && !inFlight && queue.length === 0 && view !== 'others';
+  const homeMode = !!run && !inFlight && queue.length === 0 && !ringF && !cityF && view !== 'others';
 
   const panel = view === 'others'
     ? <OthersList others={others} skipped={skippedList} focusKey={focusKey} onBack={back}
