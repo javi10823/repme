@@ -3,7 +3,7 @@
  * Pure and client-safe (no server-only imports): the server validates and ranks, the panel reuses `channelRank` for old rows.
  * Rule of thumb: an invalid point is DROPPED, never corrected (we never show or "fix" made-up contact data).
  */
-import { nameRemainderOk } from './name-tokens';
+import { nameRemainderOk, nameTokens } from './name-tokens';
 
 export const CONTACT_KINDS = ['email', 'whatsapp', 'phone', 'website', 'contact_form', 'linkedin', 'github', 'x', 'instagram', 'calendar', 'other'] as const;
 export type ContactKind = typeof CONTACT_KINDS[number];
@@ -78,6 +78,7 @@ export function sortPoints(points: ContactPoint[]): ContactPoint[] {
   }
   return out;
 }
+export const pointKey = (p: { kind: string; value: string; url?: string | null }) => dedupeKey(p as ContactPoint);
 const dedupeKey = (p: ContactPoint) => {
   if (p.kind === 'email') return `email:${p.value.toLowerCase()}`;
   if (p.kind === 'whatsapp' || p.kind === 'phone') return `${p.kind}:${p.value.replace(/\D/g, '')}`;
@@ -92,7 +93,9 @@ export const isManualOnly = (points: ContactPoint[]) => points.length > 0 && poi
 /** A shared company mailbox (info@, hello@, contacto@…): reaches the company's reception, not the person. */
 export const isGenericEmail = (p: { kind: string; value?: string | null }) => p.kind === 'email' && GENERIC_LOCAL.test(String(p.value ?? '').split('@')[0].toLowerCase());
 /** Has a published personal email or WhatsApp (a "real" direct channel). A shared mailbox does not count: it bounced for the owner (non-existent mailbox) and is not the person. */
-export const hasDirect = (points: ContactPoint[]) => points.some(p => (p.kind === 'email' && !isGenericEmail(p)) || p.kind === 'whatsapp');
+/** An email only counts when its confidence is high (an address found on someone else's page, or that bounced before, is medium: it does not outrank WhatsApp or stop the reader). Old rows without confidence count as high. */
+export const isTrustedEmail = (p: { kind: string; value?: string | null; confidence?: Confidence | null }) => p.kind === 'email' && !isGenericEmail(p) && (p.confidence ?? 'high') === 'high';
+export const hasDirect = (points: ContactPoint[]) => points.some(p => isTrustedEmail(p) || p.kind === 'whatsapp');
 
 // ---------- helpers ----------
 
@@ -220,6 +223,10 @@ export type ValidateOpts = {
   ownSiteUrl?: string | null;
   /** Called (once per dropped email, without the address) when the rule drops one. */
   onNameDrop?: () => void;
+  /** Emails/numbers (pointKey) that two different people share in this run or among open rows: dropped here (docs/MOTOR-LOG.md 2026-12-16). Never persisted. */
+  shared?: Set<string>;
+  /** Lower-case emails that bounced for this user in the last 90 days: kept, but capped at medium confidence (a soft list, not a ban). */
+  bounced?: Set<string>;
 };
 
 /**
@@ -296,7 +303,12 @@ export function validatePoints(raw: RawPoint[], catalog: Map<string, Src>, opts:
     out.push({ ...base, kind, value: url, url, label: shortLabel(u), confidence: modelConf, sendable: false });
   }
   if (opts.observed?.length) out.push(...validateObserved(opts.observed, catalog, opts.profileUrl ?? null, why));
-  return sortPoints(out);
+  const finalPts: ContactPoint[] = [];
+  for (const p of out) {
+    if (opts.shared?.size && (p.kind === 'whatsapp' || p.kind === 'phone' || (p.kind === 'email' && !isGenericEmail(p))) && opts.shared.has(pointKey(p))) { why?.push(`${p.kind}: shared with another person`); continue; }
+    finalPts.push(p.kind === 'email' && p.confidence === 'high' && opts.bounced?.has(p.value.toLowerCase()) ? { ...p, confidence: 'medium' } : p);
+  }
+  return sortPoints(finalPts);
 }
 
 /**
@@ -377,3 +389,28 @@ export function profilePoint(profileUrl: string | null | undefined, sourceId: st
     ? { kind, value: url, url, label: shortLabel(u), source_id: sourceId, source_url: url, attribution: 'Public profile cited as the identity source', confidence: 'high', sendable: false, provenance: 'web' }
     : { kind: 'profile', value: url, url, label: shortLabel(u), source_id: sourceId, source_url: url, attribution: 'Public profile (contact by hand)', confidence: 'medium', sendable: false, provenance: 'web' };
 }
+
+/**
+ * Keys (pointKey) of personal emails and numbers that appear for two DIFFERENT people. Same person = the name pieces of one are contained
+ * in the other's ("Juan Pérez" / "Juan Pablo Pérez"). Shared company mailboxes are ignored. Pure; the caller decides what to do.
+ */
+export function sharedContactKeys(groups: { name: string; channels: { kind: string; value: string; url?: string | null }[] }[]): Set<string> {
+  const owners = new Map<string, string[][]>();
+  for (const g of groups) {
+    const tokens = nameTokens(g.name); if (!tokens.length) continue;
+    for (const c of g.channels) {
+      if (!(c.kind === 'whatsapp' || c.kind === 'phone' || (c.kind === 'email' && !isGenericEmail(c)))) continue;
+      const k = pointKey(c); const list = owners.get(k) ?? []; list.push(tokens); owners.set(k, list);
+    }
+  }
+  const sameOne = (a: string[], b: string[]) => a.every(t => b.includes(t)) || b.every(t => a.includes(t));
+  const out = new Set<string>();
+  for (const [k, list] of owners) if (list.some((a, i) => list.slice(i + 1).some(b => !sameOne(a, b)))) out.add(k);
+  return out;
+}
+/** Lower-case emails flagged as bounced in stored channels (rows of this user). */
+export const bouncedEmails = (rows: { contact_channels?: unknown }[]): Set<string> => {
+  const out = new Set<string>();
+  for (const r of rows) for (const c of (Array.isArray(r.contact_channels) ? r.contact_channels : []) as { kind?: string; value?: string; bounced?: boolean }[]) if (c?.kind === 'email' && c.bounced && c.value) out.add(String(c.value).toLowerCase());
+  return out;
+};

@@ -4,7 +4,7 @@ import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
 import { normPlace } from './geo';
 import type { Area } from './prompts';
-import { hasDirect, isGenericEmail, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ObservedPoint, type ValidateOpts } from './contact-points';
+import { hasDirect, isGenericEmail, isManualOnly, isTrustedEmail, profilePoint, sortPoints, validatePoints, type ContactPoint, type ObservedPoint, type ValidateOpts } from './contact-points';
 
 import { isOwnSite } from './page-reader';
 import { WEIGHTS } from './score-weights';
@@ -109,7 +109,7 @@ export type Scored = {
  * `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run).
  * `opts.observed`: contact points the server's page reader saw in the person's own/cited pages (provenance 'page'; see validateObserved).
  */
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; remote?: boolean; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined; onNameDrop?: (c: Cand) => void } = {}): Scored[] {
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; remote?: boolean; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined; onNameDrop?: (c: Cand) => void; shared?: Set<string>; bounced?: Set<string> } = {}): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
@@ -129,7 +129,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= (isComp ? 70 : 60), reason: `Mutual value ${c.dimensions.mutual.value} (min ${isComp ? 70 : 60})`, code: 'v', params: { v: c.dimensions.mutual.value, min: isComp ? 70 : 60 } },
     ];
     const why: string[] = [];
-    let channels = validChannels(c, catalog, why, { researchText: opts.researchText, observed: opts.observed?.(c), onNameDrop: () => opts.onNameDrop?.(c) });
+    let channels = validChannels(c, catalog, why, { researchText: opts.researchText, observed: opts.observed?.(c), onNameDrop: () => opts.onNameDrop?.(c), shared: opts.shared, bounced: opts.bounced });
     const failedPro = gates.find(g => !g.passed);
     const failedThrs = thr.filter(g => !g.passed);
     const failedThr = failedThrs[0];
@@ -166,7 +166,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
 
 /** Ranks the valid ('reserve') candidates: affinity ring first, then score. Only rings 1-2 can be recommended; ring 3 stays in reserve. */
 /** Channel priority (owner's rule): published email first, WhatsApp second, then other messaging channels (LinkedIn…), then hand-contact pages. */
-export const tierOf = (s: Scored) => (s.channels.some(c => c.kind === 'email' && !isGenericEmail(c)) ? 0 : s.channels.some(c => c.kind === 'whatsapp') ? 1 : s.manual ? 3 : 2);
+export const tierOf = (s: Scored) => (s.channels.some(c => isTrustedEmail(c)) ? 0 : s.channels.some(c => c.kind === 'whatsapp') ? 1 : s.manual ? 3 : 2);
 /** Own site or contact page among the verified channels: a place where an email or WhatsApp can be published. */
 export const hasOwnSite = (s: Scored) => s.channels.some(c => c.kind === 'website' || c.kind === 'contact_form');
 export function rank(scored: Scored[], batchSize: number) {

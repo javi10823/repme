@@ -88,7 +88,8 @@ export function filterForPerson(points: ObservedPoint[], name: string, onDrop?: 
     try { return carriesName(new URL(p.url ?? p.value).pathname, tokens); } catch { return false; }
   }).map(p => (p.own ? p : { ...p, confidence: p.kind === 'email' && GENERIC_MAILBOX.test(p.value.split('@')[0]) ? 'medium' : p.confidence }));
 }
-const hasDirect = (ps: ObservedPoint[]) => ps.some(p => p.kind === 'email' || p.kind === 'whatsapp');
+/** Stop reading only when a channel the validator will trust was found: WhatsApp, or an email on the person's own site or on the email's own domain (a gmail on a third-party page stays medium, so keep looking for a better one). */
+const hasDirect = (ps: ObservedPoint[]) => ps.some(p => p.kind === 'whatsapp' || (p.kind === 'email' && !GENERIC_MAILBOX.test(p.value.split('@')[0]) && (p.own || (hostOf(p.source_url) !== null && siteKey(p.value.split('@')[1] ?? '') === siteKey(hostOf(p.source_url)!)))));
 
 /**
  * Reads pages for each target and returns the observed points per target key. Never throws; stops scheduling when the budget,

@@ -17,7 +17,7 @@ import { messageStyle, msgChannelOf, polishDraft, signatureFor } from './style';
 import { createFetcher } from './safe-fetch';
 import { checkEmailDomain, verifyMailbox, BAD_MAILBOX } from './email-verify';
 import { mailboxStateOf } from './contact-points';
-import { hasDirect, isGenericEmail } from './contact-points';
+import { bouncedEmails, hasDirect, isGenericEmail, pointKey, sharedContactKeys } from './contact-points';
 import { readPages, type ReadTarget } from './page-reader';
 import { collectSignals, httpJson, type Signal } from './signals';
 import { safePhotoUrl } from './page-extract';
@@ -150,7 +150,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
   if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
   funnel.kept = cands.length;
-  return { catalog, research: String(research.output_text ?? ''), scored: modeOf(profile).scoring.decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs), remote: isAbroad(profile), onNameDrop: c => nameDropLogger(runId, String(profile.user_id), 'model')(c.full_name) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
+  return { catalog, research: String(research.output_text ?? ''), scored: modeOf(profile).scoring.decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs), remote: isAbroad(profile), onNameDrop: c => nameDropLogger(runId, String(profile.user_id), 'model')(c.full_name), bounced: new Set([...seen].filter(k => k.startsWith('bounced:')).map(k => k.slice(8))) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
 
 /** The spec of the mode this profile runs in (today always Networking; docs/PLAN-LEADS.md). */
@@ -176,6 +176,11 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
   try {
     const { data: dnc } = await admin().from('repme_opportunities').select('identity_key,full_name').eq('user_id', uid).eq('status', 'do_not_contact');
     const blocked = new Set((dnc ?? []).map(r => r.identity_key as string));
+    // Soft list of bounced emails (last 90 days): they stay but drop to medium confidence. Open rows: their emails/numbers cannot be reused by another person of this run.
+    const { data: bouncedRows } = await admin().from('repme_opportunities').select('contact_channels').eq('user_id', uid).contains('contact_channels', [{ bounced: true }]).gte('created_at', new Date(Date.now() - 90 * 86400_000).toISOString()).limit(300);
+    const bouncedSet = bouncedEmails(bouncedRows ?? []);
+    const { data: openRows } = await admin().from('repme_opportunities').select('full_name,contact_channels').eq('user_id', uid).in('decision', ['selected', 'reserve', 'pending_contact']).in('status', ['candidate', 'approved']).order('created_at', { ascending: false }).limit(500);
+    const openGroups = (openRows ?? []).map(r => ({ name: String(r.full_name ?? ''), channels: ((r.contact_channels ?? []) as { kind: string; value: string }[]).filter(c => c && c.kind) }));
 
     // Every search should surface NEW people: exclude everyone already shown (selected/reserve) plus people evaluated and discarded or left pending in the last 7 days.
     // A rejection caused only by the identity gate is not excluded: that gate used to misfire on good candidates.
@@ -189,6 +194,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       admin().from('repme_opportunities').select('full_name,decision,reason_params,created_at,evidence').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
     ]);
     const seenRecent = (recent ?? []).filter(r => !(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')).map(r => String(r.full_name));
+    for (const e of bouncedSet) seen.add(`bounced:${e}`); // carried to analyze() through the same set (soft list: see validatePoints)
     // Recently rejected (not by identity) people may come back from a discovery source with NEW verified evidence (docs/MOTOR-LOG.md, owner decision): name -> URLs already cited.
     const reopen = new Map<string, Set<string>>();
     for (const r of recent ?? []) {
@@ -307,7 +313,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const photo = safePhotoUrl(photos.get(k)) ?? x.photo ?? null; // link only, from the person's own page; revalidated here
           const pagesOk = !!x.pagesOk || okKeys.has(k);
           if (!obs?.length) return { ...x, pagesRead: true, pagesOk, photo };
-          const [s] = modeOf(profile).scoring.decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP, remote: isAbroad(profile), onNameDrop: c => dropLog('model')(c.full_name) });
+          const [s] = modeOf(profile).scoring.decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP, remote: isAbroad(profile), onNameDrop: c => dropLog('model')(c.full_name), bounced: bouncedSet });
           return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, pagesOk, photo } as Item;
         });
         merge();
@@ -317,6 +323,21 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       } catch {
         obsLog('warn', 'run', 'PAGE_READER_FAILED', 'Page reader failed; search continues without it', { run_id: runId, user_id: uid });
       }
+    };
+
+    // Same email/number for two DIFFERENT people (this run or open rows): neither keeps it. Re-decides only the affected people; never touches stored rows.
+    const applyShared = () => {
+      const shared = sharedContactKeys([...items.filter(x => x.decision !== 'rejected').map(x => ({ name: x.c.full_name, channels: x.channels })), ...openGroups.filter(g => !items.some(x => normName(x.c.full_name) === normName(g.name)))]);
+      if (!shared.size) return;
+      const hit = (x: Item) => x.channels.some(ch => shared.has(pointKey(ch)));
+      if (!items.some(hit)) return;
+      items = items.map(x => {
+        if (!hit(x)) return x;
+        const [s] = modeOf(profile).scoring.decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => x.observed, affinity: affP, remote: isAbroad(profile), shared, bounced: bouncedSet });
+        obsLog('warn', 'run', 'CONTACT_SHARED', 'A contact shared by two different people was dropped from both', { run_id: runId, user_id: uid, key: initialsOf(x.c.full_name) });
+        return { ...x, ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: x.observed } as Item;
+      });
+      merge();
     };
 
     // Wave 1, concurrent from t=0: circle 1 (core topic) and circle 2 (adjacent people). Merged afterwards; one row per person.
@@ -374,6 +395,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         }
       }
 
+      applyShared();
       // Wave 2 (rare, only if nobody is recommendable and there is real time left): contact enrichment of close matches + community connectors.
       if (engineB && !escalated && nViable() < MIN_CANDIDATES && elapsed() < 55_000 && !deadline.aborted) {
         // Engine B completion pass: only when the wide pass left fewer than MIN_CANDIDATES viable people; another angle (adjacent circle), no connectors, no enrichment.
@@ -395,6 +417,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         await enrichFromPages(); // new people from wave 2, with what is left of the page budget
       }
     }
+    applyShared(); // after wave 2 and the page reader: the final check before saving
     // Public signals (GitHub, Wikidata, news, OpenStreetMap): dated evidence for the best few, strict name+corroboration matching, no keys, never fails the search.
     if (!fx && !deadline.aborted && AI.runDeadlineMs - elapsed() > 6_000) {
       try {
