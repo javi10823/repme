@@ -55,23 +55,24 @@ export function personaToSearchSpec(p: Pick<Persona, 'codigo' | 'nombre' | 'puer
   };
 }
 
-/** Copyable plain text of the spec (Spanish, the owner's working language). */
-export function searchSpecText(s: SearchSpec): string {
-  const L: string[] = [`Ficha de búsqueda · ${s.codigo} · ${s.nombre}`, '', 'Filtros'];
+/** Copyable plain text of the spec (Spanish by default, the owner's working language; English on request). */
+export function searchSpecText(s: SearchSpec, lang: 'es' | 'en' = 'es'): string {
+  const en = lang === 'en';
+  const L: string[] = [`${en ? 'Search sheet' : 'Ficha de búsqueda'} · ${s.codigo} · ${s.nombre}`, '', en ? 'Filters' : 'Filtros'];
   const fl = s.filtros;
-  if (fl.paises.length) L.push(`- Países: ${fl.paises.join(', ')}`);
-  if (fl.empleados) L.push(`- Empleados: ${fl.empleados.min}–${fl.empleados.max}`);
-  if (fl.antiguedad_min != null) L.push(`- Antigüedad: ${fl.antiguedad_min} años o más`);
-  if (fl.etapas.length) L.push(`- Etapa: ${fl.etapas.join(', ')}`);
-  if (fl.dueno_al_frente != null) L.push(`- ${fl.dueno_al_frente ? 'Con el dueño al frente' : 'Sin el dueño al frente'}`);
-  if (fl.it_max != null) L.push(`- Área de IT: ${fl.it_max} personas o menos`);
-  if (fl.cargos.length) L.push(`- Cargos: ${fl.cargos.join('; ')}`);
-  if (fl.palabras_clave.length) L.push(`- Palabras clave: ${fl.palabras_clave.join(', ')}`);
-  if (s.exclusiones.length) L.push('', 'Excluir', ...s.exclusiones.map(x => `- ${x}`));
-  L.push('', 'Señales a buscar', ...(s.consultas_senales.length ? s.consultas_senales.map(q => `- ${q.consulta} (últimos ${q.ventana_dias} días)`) : ['- Ninguna confirmada: confirmá o agregá «Señales públicas» en la ficha (lo que se ve desde afuera: avisos, prensa, lanzamientos).']));
-  if (s.angulo.length) L.push('', 'Ángulo del mensaje', ...s.angulo.map(x => `- ${x}`));
-  if (s.vocabulario.length) L.push('', 'Vocabulario (para el mensaje)', `- ${s.vocabulario.join(', ')}`);
+  if (fl.paises.length) L.push(`- ${en ? 'Countries' : 'Países'}: ${fl.paises.join(', ')}`);
+  if (fl.empleados) L.push(`- ${en ? 'Employees' : 'Empleados'}: ${fl.empleados.min}–${fl.empleados.max}`);
+  if (fl.antiguedad_min != null) L.push(en ? `- Age: ${fl.antiguedad_min} years or more` : `- Antigüedad: ${fl.antiguedad_min} años o más`);
+  if (fl.etapas.length) L.push(`- ${en ? 'Stage' : 'Etapa'}: ${fl.etapas.join(', ')}`);
+  if (fl.dueno_al_frente != null) L.push(`- ${en ? (fl.dueno_al_frente ? 'Owner-led' : 'Not owner-led') : (fl.dueno_al_frente ? 'Con el dueño al frente' : 'Sin el dueño al frente')}`);
+  if (fl.it_max != null) L.push(en ? `- IT team: ${fl.it_max} people or fewer` : `- Área de IT: ${fl.it_max} personas o menos`);
+  if (fl.cargos.length) L.push(`- ${en ? 'Roles' : 'Cargos'}: ${fl.cargos.join('; ')}`);
+  if (fl.palabras_clave.length) L.push(`- ${en ? 'Keywords' : 'Palabras clave'}: ${fl.palabras_clave.join(', ')}`);
+  if (s.exclusiones.length) L.push('', en ? 'Exclude' : 'Excluir', ...s.exclusiones.map(x => `- ${x}`));
+  L.push('', en ? 'Signals to look for' : 'Señales a buscar', ...(s.consultas_senales.length ? s.consultas_senales.map(q => en ? `- ${q.consulta} (last ${q.ventana_dias} days)` : `- ${q.consulta} (últimos ${q.ventana_dias} días)`) : [en ? '- None confirmed: confirm or add “Public signals” in the profile (what can be seen from outside: job postings, press, launches).' : '- Ninguna confirmada: confirmá o agregá «Señales públicas» en la ficha (lo que se ve desde afuera: avisos, prensa, lanzamientos).']));
+  if (s.angulo.length) L.push('', en ? 'Message angle' : 'Ángulo del mensaje', ...s.angulo.map(x => `- ${x}`));
+  if (s.vocabulario.length) L.push('', en ? 'Vocabulary (for the message)' : 'Vocabulario (para el mensaje)', `- ${s.vocabulario.join(', ')}`);
   const n = s.omitidas_por_inferencia;
-  if (n) L.push('', n === 1 ? '1 afirmación sin confirmar no se usó (es una suposición).' : `${n} afirmaciones sin confirmar no se usaron (son suposiciones).`);
+  if (n) L.push('', en ? (n === 1 ? '1 unconfirmed claim was not used (it is an assumption).' : `${n} unconfirmed claims were not used (they are assumptions).`) : (n === 1 ? '1 afirmación sin confirmar no se usó (es una suposición).' : `${n} afirmaciones sin confirmar no se usaron (son suposiciones).`));
   return L.join('\n');
 }

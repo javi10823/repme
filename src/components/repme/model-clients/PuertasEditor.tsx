@@ -1,7 +1,7 @@
 /** Editor and read-only view of the owner's rules, split by where they apply: the search tool filters some, each lead is checked for the others. */
 import { useId, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { useT } from '@/i18n';
+import { useI18n, useT } from '@/i18n';
 import type { Puertas } from '@/lib/persona/schema';
 import { ETAPAS } from '@/lib/persona/schema';
 import { errorDePuertas } from '@/lib/persona/clientes';
@@ -51,7 +51,8 @@ const Seccion = ({ titulo, children }: { titulo: string; children: ReactNode }) 
 export function PuertasEditor({ v, onChange }: { v: Puertas; onChange: (v: Puertas) => void }) {
   const t = useT();
   const set = (k: Partial<Puertas>) => onChange({ ...v, ...k });
-  const error = errorDePuertas(v);
+  const { locale } = useI18n();
+  const error = errorDePuertas(v, locale === 'en' ? 'en' : 'es');
   return <div className="space-y-4">
     <p className="text-[12px] text-ink2">{t('persona.rules.help')}</p>
     <Seccion titulo={t('persona.rules.groupSearch')}>

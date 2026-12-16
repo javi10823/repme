@@ -1,5 +1,5 @@
 /** Result of an analysis in plain language: one sentence up front, the technical detail folded away (no internal ids anywhere). */
-import { useT } from '@/i18n';
+import { useI18n } from '@/i18n';
 import { fraseAnalisis } from '@/lib/persona/clientes';
 import { Analysis, etiquetaDe, Footprint, Huella } from './shared';
 
@@ -14,8 +14,8 @@ function enlace(url: string | null): { href: string; texto: string } | null {
 }
 
 export function ResultadoAnalisis({ an, h }: { an: Analysis; h: Huella }) {
-  const t = useT();
-  const { frase, nota } = fraseAnalisis({ fuentes: an.fuentes, webApagada: an.web === null, sitioError: an.sitio_error }, h);
+  const { t, locale } = useI18n();
+  const { frase, nota } = fraseAnalisis({ fuentes: an.fuentes, webApagada: an.web === null, sitioError: an.sitio_error }, h, locale === 'en' ? 'en' : 'es');
   const fuentes = an.fuentes.map(f => enlace(f.url)).filter((x): x is { href: string; texto: string } => !!x);
   const redes = an.sitio_descartadas.length + an.report.fuentes_descartadas.length;
   const sinBase = an.report.descartados;

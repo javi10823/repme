@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { eventosDelPerfil, fecharEvento, resumenDelPerfil } from '../src/lib/persona/nucleo';
-import { hayCambios, resumenEdicion } from '../src/lib/persona/clientes';
+import { eventosDelPerfil, fecharEvento, nucleoDelPerfil, resumenDelPerfil } from '../src/lib/persona/nucleo';
+import { errorDePuertas, explicarNivel, hayCambios, resumenEdicion, textoCambios } from '../src/lib/persona/clientes';
+import { personaToSearchSpec, searchSpecText } from '../src/lib/persona/to-search';
 import { ProfileSchema, PuertasSchema } from '../src/lib/persona/schema';
 
 let passed = 0; const failed: string[] = [];
@@ -39,6 +40,24 @@ test('fechar no toca nada si el mes es inválido, la línea no existe o ya tiene
   assert.equal(fecharEvento(p, 'evento', 'Otra cosa', '2026-13'), p);
   assert.equal(fecharEvento(p, 'evento', 'No existe', '2026-03'), p);
   assert.equal(fecharEvento(p, 'evento', 'Apertura de planta en 2025', '2026-03'), p);
+});
+
+test('las frases armadas por código salen en inglés cuando se pide', () => {
+  const p = ProfileSchema.parse({ empresa: { rubro: c('Urban games'), pais: c('Argentina'), tamano: c('300-400'), modelo: c('Designs and builds in-house') }, decisor: { abre: c('CEO') } });
+  assert.equal(resumenDelPerfil(p, 'en').empresa, 'Urban games, in Argentina, with 300-400 people. Designs and builds in-house.');
+  assert.equal(resumenDelPerfil(p, 'en').decisor, 'First contact: CEO.');
+  const g = PuertasSchema.parse({ empleados: { min: 100, max: 1000 } });
+  const n = nucleoDelPerfil(p, g, new Date('2026-12-15T12:00:00Z'), 'en');
+  assert.equal(n.find(x => x.key === 'empleados')!.detalle, '100 to 1000');
+  assert.equal(n.find(x => x.key === 'eventos')!.detalle, 'none current');
+  assert.match(explicarNivel('hipótesis', [], 'en'), /^Hypothesis: 3 similar clients/);
+  assert.equal(errorDePuertas(PuertasSchema.parse({ empleados: { min: 9, max: 5 } }), 'en'), 'The minimum is above the maximum');
+  assert.equal(textoCambios(null, { perfil: p, ejemplares: [] }, 'en'), 'First version');
+  assert.equal(resumenEdicion({ perfil: p, puertas: g, ejemplares: [], nombre: 'A' }, { perfil: p, puertas: g, ejemplares: [], nombre: 'B' }, 'en'), 'You changed the profile name');
+  const spec = personaToSearchSpec({ codigo: 'P-X', nombre: 'X', puertas: PuertasSchema.parse({ paises: ['AR'], empleados: { min: 1, max: 5 } }), perfil: p });
+  const txt = searchSpecText(spec, 'en');
+  assert.ok(txt.startsWith('Search sheet · P-X · X') && txt.includes('- Countries: AR') && txt.includes('- Employees: 1–5') && !txt.includes('Países'));
+  assert.ok(searchSpecText(spec).startsWith('Ficha de búsqueda'));
 });
 
 if (failed.length) { console.error(failed.join('\n')); process.exit(1); }

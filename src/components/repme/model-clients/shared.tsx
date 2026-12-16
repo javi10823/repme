@@ -10,7 +10,8 @@ import { RUBROS } from '@/lib/empresas/rubros';
 import { moverNombreEmpresa } from '@/lib/persona/clientes';
 
 export type Huella = { total: number; dato: number; dueno: number; inferencia: number; pct_dato: number };
-export type Listed = Persona & { id: string; version: number; huella: Huella; nivel: string; spec_text: string };
+import type { SearchSpec } from '@/lib/persona/to-search';
+export type Listed = Persona & { id: string; version: number; huella: Huella; nivel: string; spec_text: string; spec: SearchSpec };
 export type Report = { dato: number; dueno: number; inferencia: number; bajados: number; descartados: { campo: string; valor: string; motivo: string }[]; fuentes_descartadas: { id: string; motivo: string }[] };
 export type Analysis = { web: { paginas: number; busquedas: number } | null; perfil: Profile; report: Report; huella: Huella; tecnologia: string[]; fuentes: { id: string; tipo: string; url: string | null; etiqueta: string | null }[]; sitio_descartadas: { url: string; motivo: string }[]; sitio_error: string | null; redaccion: Record<string, number> };
 export type R<D> = { ok: true; data: D } | { ok: false; message: string };

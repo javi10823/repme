@@ -5,7 +5,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { useT } from '@/i18n';
+import { useI18n } from '@/i18n';
+import { searchSpecText } from '@/lib/persona/to-search';
 import { Btn, Card, Chip, Spinner } from './ui';
 import { nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
 import { call, Footprint, Listed, NIVEL } from './model-clients/shared';
@@ -15,7 +16,7 @@ import { PersonaDetail } from './model-clients/PersonaDetail';
 export { codigoDesdeNombre } from './model-clients/shared';
 
 export function ModelClients() {
-  const t = useT();
+  const { t, locale } = useI18n(); const lang = locale === 'en' ? 'en' : 'es';
   const [list, setList] = useState<Listed[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [form, setForm] = useState<{ modo: FormModo; base: Listed | null } | null>(null);
@@ -24,7 +25,7 @@ export function ModelClients() {
   const load = useCallback(async () => { const r = await call<{ personas: Listed[] }>(t, 'GET', '/api/persona'); if (r.ok) { setList(r.data.personas); setErr(null); } else { setErr(r.message); setList([]); } }, [t]);
   useEffect(() => { load(); }, [load]);
   const del = async (p: Listed) => { if (!window.confirm(t('persona.confirmDelete', { codigo: p.codigo }))) return; const r = await call(t, 'DELETE', `/api/persona?id=${p.id}`); if (r.ok) { setDetail(null); load(); } else setErr(r.message); };
-  const copy = async (p: Listed) => { try { await navigator.clipboard.writeText(p.spec_text); setCopied(p.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked */ } };
+  const copy = async (p: Listed) => { try { await navigator.clipboard.writeText(searchSpecText(p.spec, lang)); setCopied(p.id); setTimeout(() => setCopied(null), 1500); } catch { /* clipboard blocked */ } };
 
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -34,7 +35,7 @@ export function ModelClients() {
     {err && <p role="alert" className="rounded-xl bg-errbg p-3 text-[14px] text-err">{err}</p>}
     {form && <NewFromClient key={`${form.modo}:${form.base?.id ?? ''}`} modo={form.modo} base={form.base} existentes={(list ?? []).map(x => x.codigo)} onCancel={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
     {list === null ? <Card><Spinner /></Card> : list.length === 0 && !form ? <Card><h3 className="text-[18px] font-bold">{t('persona.empty.title')}</h3><ol className="mt-2 space-y-1 text-[14px] text-ink2"><li>{t('persona.empty.s1')}</li><li>{t('persona.empty.s2')}</li><li>{t('persona.empty.s3')}</li></ol><div className="mt-3"><Btn v="primary" onClick={() => setForm({ modo: 'nuevo', base: null })}><Plus size={16} /> {t('persona.new')}</Btn></div></Card> : null}
-    {form ? null : detail && list?.find(x => x.id === detail) ? (() => { const p = list.find(x => x.id === detail)!; return <PersonaDetail p={p} onBack={() => setDetail(null)} onAdd={() => setForm({ modo: 'agregar', base: p })} onReanalyze={() => setForm({ modo: 'reanalizar', base: p })} onDel={() => del(p)} onCopy={() => copy(p)} onSaved={load} copied={copied === p.id} />; })() : list?.map(p => { const frase = resumenDelPerfil(p.perfil).empresa; const listo = nucleoDelPerfil(p.perfil, p.puertas).filter(n => n.ok).length; return <Card key={p.id}>
+    {form ? null : detail && list?.find(x => x.id === detail) ? (() => { const p = list.find(x => x.id === detail)!; return <PersonaDetail p={p} onBack={() => setDetail(null)} onAdd={() => setForm({ modo: 'agregar', base: p })} onReanalyze={() => setForm({ modo: 'reanalizar', base: p })} onDel={() => del(p)} onCopy={() => copy(p)} onSaved={load} copied={copied === p.id} />; })() : list?.map(p => { const frase = resumenDelPerfil(p.perfil, lang).empresa; const listo = nucleoDelPerfil(p.perfil, p.puertas, new Date(), lang).filter(n => n.ok).length; return <Card key={p.id}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 basis-72"><h3 className="flex flex-wrap items-center gap-2 text-[17px] font-bold">{p.nombre}<Chip>{p.codigo}</Chip></h3>
           {frase && <p className="mt-1 truncate text-[14px] text-ink2">{frase}</p>}

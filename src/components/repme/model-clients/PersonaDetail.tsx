@@ -2,9 +2,10 @@
 /** Detail subpage of one perfil: summary numbers and the layers below (design: Claude Design mockup 2026-12-15). Also edits in place (no re-analysis). */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Copy, Trash2 } from 'lucide-react';
-import { useT } from '@/i18n';
+import { useI18n, useT } from '@/i18n';
 import { Btn, Card, Chip, Spinner } from '../ui';
-import { eventosDelPerfil, fecharEvento, NUCLEO_LABEL, nucleoDelPerfil, resumenDelPerfil } from '@/lib/persona/nucleo';
+import { eventosDelPerfil, fecharEvento, nucleoDelPerfil, nucleoLabel, resumenDelPerfil } from '@/lib/persona/nucleo';
+import { searchSpecText } from '@/lib/persona/to-search';
 import { ESTADOS_EJEMPLAR, ORIGENES, type Ejemplar, type Persona, type Profile } from '@/lib/persona/schema';
 import { evidenceFootprint, personaLevel } from '@/lib/persona/validate-claims';
 import { errorDePuertas, explicarNivel, hayCambios, nombreDeCliente, perfilDeVersion, resumenEdicion, snapshotDeReport, textoCambios } from '@/lib/persona/clientes';
@@ -18,7 +19,7 @@ type Draft = Pick<Persona, 'codigo' | 'nombre' | 'puertas' | 'perfil' | 'ejempla
 const toDraft = (p: Listed): Draft => structuredClone({ codigo: p.codigo, nombre: p.nombre, puertas: p.puertas, perfil: p.perfil, ejemplares: p.ejemplares });
 
 function VersionRow({ v, prev, open, onToggle }: { v: Ver; prev: Ver | null; open: boolean; onToggle: () => void }) {
-  const t = useT();
+  const { t, locale } = useI18n(); const lang = locale === 'en' ? 'en' : 'es';
   const perfil = perfilDeVersion(v.profile); const pPrev = prev ? perfilDeVersion(prev.profile) : null;
   const h = perfil ? evidenceFootprint(perfil) : null;
   const pc = h ? pctConf(h.dato, h.dueno, h.total) : 0;
@@ -26,7 +27,7 @@ function VersionRow({ v, prev, open, onToggle }: { v: Ver; prev: Ver | null; ope
   const pcPrev = hPrev ? pctConf(hPrev.dato, hPrev.dueno, hPrev.total) : null;
   const nuevasSup = h && hPrev ? h.inferencia - hPrev.inferencia : 0;
   const baja = h && pcPrev != null && pc < pcPrev && nuevasSup > 0 ? t('persona.d.ver.dropped', { prev: pcPrev, n: nuevasSup }) : null;
-  const cambio0 = !perfil ? t('persona.d.ver.noReadable') : prev && !pPrev ? t('persona.d.ver.noPrev') : textoCambios(prev && pPrev ? { perfil: pPrev, ejemplares: prev.ejemplares, snapshot: snapshotDeReport(prev.report) } : null, { perfil, ejemplares: v.ejemplares, snapshot: snapshotDeReport(v.report) });
+  const cambio0 = !perfil ? t('persona.d.ver.noReadable') : prev && !pPrev ? t('persona.d.ver.noPrev') : textoCambios(prev && pPrev ? { perfil: pPrev, ejemplares: prev.ejemplares, snapshot: snapshotDeReport(prev.report) } : null, { perfil, ejemplares: v.ejemplares, snapshot: snapshotDeReport(v.report) }, lang);
   const cambio = baja ? `${cambio0} · ${baja}` : cambio0;
   return <li>
     <button onClick={onToggle} aria-expanded={open} aria-label={t('persona.d.ver.aria', { v: v.version })} className="block w-full text-left">
@@ -40,10 +41,10 @@ function VersionRow({ v, prev, open, onToggle }: { v: Ver; prev: Ver | null; ope
 
 /** The model clients of a perfil: name, industry, size, role, how it arrived and its state; editable in edit mode. */
 function ClientesCard({ c, nivel, onChange }: { c: Pick<Persona, 'perfil' | 'ejemplares'>; nivel: string; onChange?: (es: Ejemplar[]) => void }) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const set = (i: number, k: Partial<Ejemplar>) => onChange?.(c.ejemplares.map((e, j) => (j === i ? { ...e, ...k } : e)));
   return <Card><div className="flex items-baseline justify-between"><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">{t('persona.title')}</h4><span className="text-[13px] font-semibold text-ink2">{c.ejemplares.length}</span></div>
-    <p className="mt-1 text-[12px] text-ink2">{explicarNivel(nivel, c.ejemplares)}</p>
+    <p className="mt-1 text-[12px] text-ink2">{explicarNivel(nivel, c.ejemplares, locale === 'en' ? 'en' : 'es')}</p>
     {c.ejemplares.length === 0 ? <p className="mt-3 text-[13px] text-ink3">{t('persona.d.clients.empty')}</p> : <ul className="mt-3 divide-y divide-line">{c.ejemplares.map((e, i) => {
       const nom = nombreDeCliente(c, i);
       const datos = [e.rubro, e.tamano ? t('persona.d.clients.size', { min: e.tamano[0], max: e.tamano[1] }) : null, e.rol].filter(Boolean).join(' · ');
@@ -62,7 +63,7 @@ function ClientesCard({ c, nivel, onChange }: { c: Pick<Persona, 'perfil' | 'eje
 }
 
 export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, onSaved, copied }: { p: Listed; onBack: () => void; onAdd: () => void; onReanalyze: () => void; onDel: () => void; onCopy: () => void; onSaved: () => void; copied: boolean }) {
-  const t = useT();
+  const { t, locale } = useI18n(); const lang = locale === 'en' ? 'en' : 'es';
   const [vers, setVers] = useState<Ver[] | null>(null);
   const [openV, setOpenV] = useState<number | null>(null);
   const [tab, setTab] = useState<'resumen' | 'perfil' | 'reglas' | 'historial'>('resumen');
@@ -74,14 +75,14 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
   const base = useMemo(() => toDraft(p), [p]);
   const cur: Draft = draft ?? base;
   const cambios = editing && hayCambios(base, cur);
-  const auto = editing ? resumenEdicion(base, cur) || (cambios ? t('persona.d.ownerAdjust') : '') : '';
+  const auto = editing ? resumenEdicion(base, cur, lang) || (cambios ? t('persona.d.ownerAdjust') : '') : '';
   const h = editing ? evidenceFootprint(cur.perfil) : p.huella, g = cur.puertas;
   const nivel = editing ? personaLevel(cur.ejemplares) : p.nivel;
-  const nucleo = nucleoDelPerfil(cur.perfil, g), eventos = eventosDelPerfil(cur.perfil), res = resumenDelPerfil(cur.perfil);
+  const nucleo = nucleoDelPerfil(cur.perfil, g, new Date(), lang), eventos = eventosDelPerfil(cur.perfil), res = resumenDelPerfil(cur.perfil, lang);
   const listo = nucleo.filter(n => n.ok).length;
   const pct = pctConf(h.dato, h.dueno, h.total);
   const stat = (label: string, big: ReactNode, sub: string) => <div className="rounded-2xl border border-line bg-surface p-4"><p className="text-[12px] font-bold uppercase tracking-wide text-ink3">{label}</p><p className="mt-1 text-[34px] font-bold leading-none">{big}</p><p className="mt-2 text-[12px] text-ink2">{sub}</p></div>;
-  const errorReglas = editing ? errorDePuertas(cur.puertas) : null;
+  const errorReglas = editing ? errorDePuertas(cur.puertas, lang) : null;
   // The title is always the perfil's name; the client company's name lives in the model clients list.
   const e0 = cur.perfil.empresa; const conf = (c: typeof e0.rubro) => (c && c.tipo !== 'inferencia' ? c.valor : undefined);   // an inference is not shown as a fact in the header
   const rubro = conf(e0.rubro), pais = conf(e0.pais), tam = conf(e0.tamano);
@@ -142,7 +143,7 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
     <ClientesCard c={cur} nivel={nivel} onChange={editing ? es => setDraft(d => (d ? { ...d, ejemplares: es } : d)) : undefined} />
     <Card><div className="flex items-baseline justify-between"><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">{t('persona.d.ready.title')}</h4><span className="text-[13px] font-semibold text-ink2">{t('persona.of7', { n: listo })}</span></div>
       <p className="mt-1 text-[12px] text-ink2">{t('persona.d.ready.help')}</p>
-      <ul className="mt-3 divide-y divide-line">{nucleo.map(n => <li key={n.key} className="flex items-center gap-2 py-1.5 text-[14px]"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${n.ok ? 'bg-ok' : 'bg-neutral'}`} /><span className="flex-1">{NUCLEO_LABEL[n.key]}</span><span className={`max-w-[55%] truncate text-[13px] ${n.ok ? 'text-ink' : 'text-ink3'}`}>{n.ok ? n.detalle : t('persona.d.ready.missing')}</span></li>)}</ul></Card>
+      <ul className="mt-3 divide-y divide-line">{nucleo.map(n => <li key={n.key} className="flex items-center gap-2 py-1.5 text-[14px]"><span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${n.ok ? 'bg-ok' : 'bg-neutral'}`} /><span className="flex-1">{nucleoLabel(n.key, lang)}</span><span className={`max-w-[55%] truncate text-[13px] ${n.ok ? 'text-ink' : 'text-ink3'}`}>{n.ok ? n.detalle : t('persona.d.ready.missing')}</span></li>)}</ul></Card>
     </>}
     {tab === 'perfil' && <div className="space-y-3">
       <Card><ProfileView p={cur.perfil} editable={editing} onChange={setPerfil} /></Card>
@@ -155,7 +156,7 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
         {editing
           ? <><p className="mb-2 mt-1 text-[12px] text-ink2">{t('persona.d.rules.editHelp')}</p><PuertasEditor v={cur.puertas} onChange={puertas => setDraft(d => (d ? { ...d, puertas } : d))} /></>
           : <ReglasView g={g} />}</Card>
-      <Card><h4 className="text-[13px] font-bold">{t('persona.d.spec.title')}</h4><p className="mt-0.5 text-[12px] text-ink2">{t('persona.d.spec.help')}{editing && t('persona.d.spec.helpEditing')}</p><pre className="mt-2 whitespace-pre-wrap font-sans text-[13px]">{p.spec_text}</pre></Card>
+      <Card><h4 className="text-[13px] font-bold">{t('persona.d.spec.title')}</h4><p className="mt-0.5 text-[12px] text-ink2">{t('persona.d.spec.help')}{editing && t('persona.d.spec.helpEditing')}</p><pre className="mt-2 whitespace-pre-wrap font-sans text-[13px]">{searchSpecText(p.spec, lang)}</pre></Card>
     </div>}
     {tab === 'historial' && <div className="grid gap-3 md:grid-cols-2">
       <Card><h4 className="text-[12px] font-bold uppercase tracking-wide text-ink3">{t('persona.d.hist.title')}</h4>
