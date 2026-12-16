@@ -25,7 +25,7 @@ import { isMissingColumn } from './contact-refresh';
 import type { ObservedPoint } from './contact-points';
 import type { Locale } from '@/i18n/core';
 import { normName, cleanName } from './norm';
-import { enrichUrls, maxWebCallsFor, webSearchTool } from './run-plan';
+import { enrichUrls, maxWebCallsFor, trimForPersist, wave2Plan, webSearchTool } from './run-plan';
 import { isDevFixtures } from './dev-fixtures';
 import { cityCenter, expandArea, weeklyCache } from './geo';
 import { orgTeamSource } from './discovery/orgs';
@@ -145,7 +145,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(normName)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const funnel = { sources: catalog.length, returned: batch.candidates.length, dropped_name: 0, dropped_identity: 0, kept: 0 };
-  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).map(c => (wide && !c.body ? { ...c, body: DRAFT_PENDING } : c)).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n) || seen.has(`name:${n}`)) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, seeds ? 4 : wide ? AI.wideCandidates : AI.maxResearchCandidates); // seeds ask for 4: keep them all (the 4th used to be paid for and thrown away)
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).map(c => (wide && !c.body ? { ...c, body: DRAFT_PENDING } : c)).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n) || seen.has(`name:${n}`) || (!seeds && seen.has(`recent:${n}`))) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, seeds ? 4 : wide ? AI.wideCandidates : AI.maxResearchCandidates); // seeds ask for 4: keep them all (the 4th used to be paid for and thrown away)
   // Seeds: our adapter already verified, in code, that the GitHub profile itself declares this city (cityIs). The model tends to call a self-declared location "not documented",
   // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
   if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
@@ -191,9 +191,10 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     for (const r of [...(hist ?? []), ...(dnc ?? [])]) if (r.full_name) seen.add(`name:${normName(String(r.full_name))}`);
     const [{ data: prev }, { data: recent }] = await Promise.all([
       admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(150),
-      admin().from('repme_opportunities').select('full_name,decision,reason_params,created_at,evidence').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
+      admin().from('repme_opportunities').select('full_name,decision,reason_params,created_at,evidence').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(200),
     ]);
     const seenRecent = (recent ?? []).filter(r => !(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')).map(r => String(r.full_name));
+    for (const r of recent ?? []) if (!(r.decision === 'rejected' && (r.reason_params as { gate?: string } | null)?.gate === 'identity')) seen.add(`recent:${normName(String(r.full_name))}`); // recently evaluated people (code-level, whole window)
     for (const e of bouncedSet) seen.add(`bounced:${e}`); // carried to analyze() through the same set (soft list: see validatePoints)
     // Recently rejected (not by identity) people may come back from a discovery source with NEW verified evidence (docs/MOTOR-LOG.md, owner decision): name -> URLs already cited.
     const reopen = new Map<string, Set<string>>();
@@ -410,7 +411,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         // Contact enrichment only for close matches whose pages the reader could NOT read: for the rest it would search the same pages (P3).
         const urls = enrichUrls(items.map(x => ({ decision: x.decision, direct: !!x.direct, pagesOk: !!x.pagesOk, identityPassed: !!x.gates.find(g => g.key === 'identity')?.passed,
           profileUrl: x.c.profile_source_id ? x.catMap.get(x.c.profile_source_id)?.url ?? null : null })), 3);
-        const jobs: Promise<[Pass, boolean]>[] = [analyze(wp, [], deadline, false, stage, blocked, names, 3, runId, seen).then(p => [p, false] as [Pass, boolean])];
+        const w2 = wave2Plan({ nSel: nSel(), batch });
+        const jobs: Promise<[Pass, boolean]>[] = w2.ring3 ? [analyze(wp, [], deadline, false, stage, blocked, names, 3, runId, seen).then(p => [p, false] as [Pass, boolean])] : [];
+        if (!w2.ring3) timings.push({ label: 'ring3_skipped', research_ms: 0, eval_ms: 0, at_ms: elapsed() });
         if (urls.length) jobs.push(analyze(wp, urls, deadline, true, stage, blocked, prior, 1, runId, seen).then(p => [p, true] as [Pass, boolean]));
         for (const r of await Promise.allSettled(jobs)) { lostPass(r, 'enrich'); if (r.status === 'fulfilled') take(r.value[0], r.value[1]); }
         merge();
@@ -452,7 +455,8 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     await admin().from('repme_runs').update({ sources: uniqCat, strategy_snapshot: { research_excerpt: excerpt.slice(0, 8000), timings, ...(fx || w1.sat === null ? {} : { geo: { step: (esc.from ? step - 1 : step) as Step, reached: step, city: cityName, goal_hash: gHash, sat: w1.sat, nv: w1.nv, at: new Date().toISOString(), ...(esc.from ? { escalated: esc.from, zone: (areaOf(wp)?.nearby ?? []).length } : {}) } }), ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid);
     // Keep the list focused: best decisions first, then affinity ring, then score; at most 6 people per search.
     const dOrder: Record<string, number> = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 };
-    items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base)/* up to the chosen batch plus a few in reserve */.slice(0, Math.max(6, batch + 3));
+    items = [...items].sort((a, b) => dOrder[a.decision] - dOrder[b.decision] || (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) || b.base - a.base)/* up to the chosen batch plus a few in reserve */;
+    items = trimForPersist(items, Math.max(6, batch + 3)) as Item[]; // the rest is saved as rejected «trimmed», not dropped: it enters the exclusion and is not paid for again
     // Free domain check (docs/PLAN-VERIFICACION-EMAILS.md): an email whose domain has no mail server cannot be delivered: drop that channel (the mailbox itself cannot be checked without a paid SMTP verifier).
     if (!fx) await Promise.all(items.filter(s => s.decision !== 'rejected' && s.channels.some(x => x.kind === 'email')).map(async s => {
       const keep: typeof s.channels = [];
@@ -534,7 +538,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         if (ok === 0) { await admin().from('repme_runs').update({ strategy_snapshot: { persist_error: lastErr, ...(fx ? { dev_fixture: true } : {}) } }).eq('id', runId).eq('user_id', uid); await fail('PERSIST_FAILED'); return; }
       }
     }
-    if (discBy.size) void recordOutcomes(uid, items.map(s => ({ name: s.c.full_name, decision: s.decision })), discBy);
+    if (discBy.size) void recordOutcomes(uid, items.filter(s => s.reason_code !== 'trimmed').map(s => ({ name: s.c.full_name, decision: s.decision })), discBy);
     await admin().from('repme_runs').update({ status: 'completed', stage: 'done', finished_at: new Date().toISOString(), input_tokens: inTok, output_tokens: outTok }).eq('id', runId).eq('user_id', uid).eq('status', 'running');
   } catch (e) {
     await fail(e instanceof ApiError ? e.code : 'RUN_FAILED', e instanceof ApiError && e.code === 'NO_WEB_SOURCES' ? 'partial' : 'failed');

@@ -2,7 +2,7 @@
 // Cost levers of docs/PLAN-COSTOS.md: web calls per ring (P1), search context only for wave 1 (P2), skip the wave-2 enrichment
 // for people the page reader already read (P3), and the research prompt without the extra contact-page search. Offline.
 import assert from 'node:assert/strict';
-import { WEB_CALLS, enrichUrls, maxWebCallsFor, searchContextFor, webSearchTool, type EnrichView } from '../src/lib/run-plan';
+import { WEB_CALLS, enrichUrls, maxWebCallsFor, searchContextFor, trimForPersist, wave2Plan, webSearchTool, type EnrichView } from '../src/lib/run-plan';
 import { RESEARCH_PROMPT, researchPrompt } from '../src/lib/prompts';
 
 let passed = 0; const failed: string[] = [];
@@ -50,6 +50,26 @@ test('prompt: no extra search for the contact page; asks for the own/organizatio
   // verification rules untouched
   assert.match(RESEARCH_PROMPT, /Nunca deduzcas un email por patrón/);
   assert.match(researchPrompt(2), /CÍRCULO 2/);
+});
+
+test('ola 2: el círculo 3 solo corre si faltan seleccionadas (nSel < min(lote, 2))', () => {
+  assert.equal(wave2Plan({ nSel: 0, batch: 2 }).ring3, true);
+  assert.equal(wave2Plan({ nSel: 1, batch: 2 }).ring3, true);
+  assert.equal(wave2Plan({ nSel: 2, batch: 2 }).ring3, false);
+  assert.equal(wave2Plan({ nSel: 1, batch: 1 }).ring3, false);
+  assert.equal(wave2Plan({ nSel: 1, batch: 5 }).ring3, true);
+  assert.equal(wave2Plan({ nSel: 2, batch: 5 }).ring3, false);
+});
+test('trimForPersist: lo recortado queda rechazado «trimmed» sin perder el motivo del rechazo ya existente', () => {
+  type R = { n: number; decision: string; reason_code?: string | null; reason_params?: Record<string, unknown> | null; reason?: string };
+  const rows: R[] = [{ n: 1, decision: 'selected' }, { n: 2, decision: 'reserve' }, { n: 3, decision: 'reserve' }, { n: 4, decision: 'rejected', reason_code: 'gate', reason_params: { gate: 'identity' } }, { n: 5, decision: 'pending_contact' }];
+  const out = trimForPersist(rows, 2);
+  assert.equal(out.length, 5);
+  assert.deepEqual(out.slice(0, 2).map(r => r.decision), ['selected', 'reserve']);
+  assert.equal(out[2].decision, 'rejected'); assert.equal(out[2].reason_code, 'trimmed'); assert.deepEqual(out[2].reason_params, { from: 'reserve' });
+  assert.equal(out[3].reason_code, 'gate'); assert.deepEqual(out[3].reason_params, { gate: 'identity' }); // an identity rejection is not turned into «trimmed»
+  assert.equal(out[4].reason_code, 'trimmed'); assert.deepEqual(out[4].reason_params, { from: 'pending_contact' });
+  assert.deepEqual(trimForPersist(rows.slice(0, 2), 6).map(r => r.decision), ['selected', 'reserve']); // nothing to trim
 });
 
 console.log(`${passed} passed, ${failed.length} failed`);

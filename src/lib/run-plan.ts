@@ -51,3 +51,21 @@ export function enrichUrls(items: EnrichView[], max = 3): string[] {
     .filter((u, i, a) => a.indexOf(u) === i)
     .slice(0, max);
 }
+
+/**
+ * Wave 2 (nobody recommendable has a trusted email/WhatsApp): the connectors circle (ring 3) is only worth its cost when the search is short of
+ * recommended people: `rank` never selects a ring-3 connector, so with enough selected people that pass only adds cost (≈0.045 USD).
+ * The enrichment pass (pages and contact of people already found) is independent of this.
+ */
+export function wave2Plan(a: { nSel: number; batch: number }): { ring3: boolean } {
+  return { ring3: a.nSel < Math.min(Math.max(1, a.batch), 2) };
+}
+
+/**
+ * Rows to keep after the per-search cap: the first `keepN` as they are; beyond that, people who were recommended/reserved/pending become
+ * rejected with code `trimmed` (no draft), so they enter the "already evaluated" exclusion instead of being paid for again.
+ * Rejected people keep their own reason (an identity-gate rejection stays one: it is not excluded).
+ */
+export function trimForPersist<T extends { decision: string; reason_code?: string | null; reason_params?: Record<string, unknown> | null; reason?: string }>(sorted: T[], keepN: number): T[] {
+  return sorted.map((x, i) => (i < keepN || x.decision === 'rejected' ? x : { ...x, decision: 'rejected', reason_code: 'trimmed', reason_params: { from: x.decision }, reason: 'Evaluated but over the per-search limit' }));
+}

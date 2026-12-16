@@ -21,7 +21,7 @@ export const GET = handle(async (req: Request) => {
   if (run) {
     const { data } = await db.from('repme_opportunities').select('*').eq('user_id', user.id).eq('run_id', run.id)
       .order('final_score', { ascending: false });
-    opps = data ?? [];
+    opps = (data ?? []).filter(o => o.reason_code !== 'trimmed'); // evaluated-but-over-the-limit rows exist only for the exclusion: never shown or counted
   }
   const order = { selected: 0, reserve: 1, pending_contact: 2, rejected: 3 } as Record<string, number>;
   const ringKey = (o: any) => ringOf(o.dimensions?.goal?.value) ?? 9;

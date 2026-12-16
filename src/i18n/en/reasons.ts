@@ -31,6 +31,7 @@ export const reasons: Record<keyof typeof es, string> = {
   "decision.reason.selected": "Selected #{n}: {ring} (topic fit {goal}), score {base}, direct channel with source",
   "decision.reason.user_selected": "Picked by you from the reserve list",
   "decision.reason.selected_manual": "Selected #{n}: {ring} (topic fit {goal}), score {base}. No public email: contact by hand through their profile",
+  "decision.reason.trimmed": "Evaluated, but left out of this search's limit",
   "decision.reason.best_effort": "Medium affinity (best effort): nobody met every bar; this one is very close to the threshold (score {base})",
   "decision.reason.near_miss": "Very close to the threshold (score {base}); not recommended unless nobody better exists",
   "decision.reason.connector": "Community connector (topic fit {goal}): useful for introductions, never recommended first",

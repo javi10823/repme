@@ -31,6 +31,7 @@ export const reasons = {
   "decision.reason.selected": "Elegida n.º {n}: {ring} (afinidad {goal}), puntaje {base}, canal directo con fuente",
   "decision.reason.user_selected": "Elegida por ti desde las reservas",
   "decision.reason.selected_manual": "Elegida n.º {n}: {ring} (afinidad {goal}), puntaje {base}. Sin email público: contacto manual por su perfil",
+  "decision.reason.trimmed": "Evaluada, pero quedó fuera del límite de esta búsqueda",
   "decision.reason.best_effort": "Afinidad media (mejor esfuerzo): no hubo candidatas que cumplieran todo; esta quedó muy cerca del umbral (puntaje {base})",
   "decision.reason.near_miss": "Quedó muy cerca del umbral (puntaje {base}); no se recomienda salvo que no haya nadie mejor",
   "decision.reason.connector": "Conector de comunidad (afinidad {goal}): útil para presentaciones, nunca se recomienda primero",
