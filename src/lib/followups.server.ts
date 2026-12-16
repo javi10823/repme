@@ -248,7 +248,7 @@ export async function draftReply(user: User, oppId: string): Promise<void> {
       conversacion: conv.slice(-4).map(m => ({ de: m.fromMe ? 'usuario' : 'persona', texto: m.text.slice(0, 600) })), la_persona_dejo_su_whatsapp: theirWa,
     });
     const r = await callAI({ kind: 'adapt', userId: user.id, runId: null, label: 'followup_reply' }, {
-      model: AI.model, instructions, input, reasoning: { effort: 'low' }, store: false, max_output_tokens: 700, text: { format: zodTextFormat(ReplySchema, 'reply') },
+      model: AI.model, instructions, input, reasoning: { effort: 'low' }, store: false, max_output_tokens: 1400, text: { format: zodTextFormat(ReplySchema, 'reply') },
     }, { parse: true, signal: AbortSignal.timeout(25_000) });
     const d = r.output_parsed as z.infer<typeof ReplySchema> | null;
     if (!d || r.status === 'incomplete') throw new ApiError(502, 'DRAFT_FAILED', 'Could not write the reply. Try again.');

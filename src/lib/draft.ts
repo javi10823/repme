@@ -72,7 +72,7 @@ ESTA PERSONA ES COMPLEMENTARIA: no hace lo mismo que el usuario. Proponé explor
   let last: { subject: string | null; body: string } | null = null;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const r = await callAI({ kind: 'adapt', userId: profile.user_id, runId: o.run_id ?? null, label: opts.label ?? 'promote' }, {
-      model: AI.model, instructions: instructionsFor(attempt), input, reasoning: { effort: opts.previous ? 'low' : 'none' }, store: false, max_output_tokens: 700,
+      model: AI.model, instructions: instructionsFor(attempt), input, reasoning: { effort: opts.previous ? 'low' : 'none' }, store: false, max_output_tokens: opts.previous ? 1400 : 700, // a rewrite reasons first: 700 was eaten by reasoning (592) and the answer came back cut (2026-12-16)
       text: { format: zodTextFormat(DraftSchema, 'draft') },
     }, { parse: true, signal: AbortSignal.timeout(25_000) });
     const d = r.output_parsed as z.infer<typeof DraftSchema> | null;
