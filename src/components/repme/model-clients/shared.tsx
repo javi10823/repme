@@ -45,7 +45,7 @@ export async function call<D>(t: T, method: string, path: string, json?: unknown
 
 /** Every save goes through here: the old profile-level company name moves to the first model client without one (the earlier versions stay untouched). */
 export const guardarPersona = (t: T, persona: Persona, change_reason: string, report: unknown, version_esperada: number) =>
-  call<{ version: number }>(t, 'POST', '/api/persona', { action: 'save', persona: moverNombreEmpresa(persona), change_reason, report, version_esperada });
+  call<{ id: string; version: number }>(t, 'POST', '/api/persona', { action: 'save', persona: moverNombreEmpresa(persona), change_reason, report, version_esperada });
 
 export const inp = 'mt-1 min-h-11 w-full rounded-xl border border-input bg-surface px-3 text-[15px] font-normal text-ink';
 /** Native select without the browser arrow glued to the border: our chevron, with room on the right. */

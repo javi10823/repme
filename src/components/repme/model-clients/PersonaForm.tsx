@@ -45,7 +45,7 @@ function Pasos({ paso }: { paso: Paso }) {
   </ol>;
 }
 
-export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { modo: FormModo; base: Listed | null; existentes: string[]; onSaved: () => void; onCancel: () => void }) {
+export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { modo: FormModo; base: Listed | null; existentes: string[]; onSaved: (id?: string) => void; onCancel: () => void }) {
   const { t, locale } = useI18n();
   const num = (n: number) => n.toLocaleString(locale === 'en' ? 'en-US' : 'es-AR');
   const MOTIVO_AUTO: Record<FormModo, string> = { nuevo: t('persona.form.reason.nuevo'), agregar: t('persona.form.reason.agregar'), reanalizar: t('persona.form.reason.reanalizar') };
@@ -97,9 +97,9 @@ export function NewFromClient({ modo, base, existentes, onSaved, onCancel }: { m
     const nuevo: Ejemplar | null = sumaCliente ? { nombre: empresa.trim().slice(0, 120) || null, rubro: firm(perfil.empresa.rubro)?.slice(0, 120) ?? null, etapa: (ETAPAS as readonly string[]).includes(etapaV ?? '') ? etapaV as Ejemplar['etapa'] : null, tamano: /^\d+-\d+$/.test(tamV ?? '') ? tamV!.split('-').map(Number) as [number, number] : null, rol: firm(perfil.decisor.abre)?.slice(0, 120) ?? null, pais: puertas.paises[0] ?? null, origen, estado } : null;
     const persona = { codigo, nombre: nombre || codigo, puertas, perfil, ejemplares: [...(base?.ejemplares ?? []), ...(nuevo ? [nuevo] : [])] };
     const r = await guardarPersona(t, persona, reason.trim() || MOTIVO_AUTO[modo], an?.report ?? null, base?.version ?? 0);
-    setBusy(''); if (r.ok) onSaved(); else { setErr(r.message); setConflicto(r.message === t('errors.PERSONA_CONFLICT')); }
+    setBusy(''); if (r.ok) onSaved(r.data.id); else { setErr(r.message); setConflicto(r.message === t('errors.PERSONA_CONFLICT')); }
   };
-  const error = err && <div role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}{conflicto && <div className="mt-2"><Btn v="ghost" onClick={onSaved}>{t('persona.form.conflict.reload')}</Btn></div>}</div>;
+  const error = err && <div role="alert" className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{err}{conflicto && <div className="mt-2"><Btn v="ghost" onClick={() => onSaved()}>{t('persona.form.conflict.reload')}</Btn></div>}</div>;
 
   return <Card>
     <div className="flex items-center justify-between gap-2"><h3 className="text-[18px] font-bold">{modo === 'agregar' && base ? t('persona.form.title.agregar', { codigo: base.codigo }) : modo === 'reanalizar' && base ? t('persona.form.title.reanalizar', { codigo: base.codigo }) : t('persona.form.title.nuevo')}</h3><Btn v="ghost" onClick={onCancel}>{t('persona.form.cancel')}</Btn></div>

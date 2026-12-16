@@ -62,7 +62,7 @@ function ClientesCard({ c, nivel, onChange }: { c: Pick<Persona, 'perfil' | 'eje
     <p className="mt-2 text-[11px] text-ink3">{t('persona.d.clients.note')}</p></Card>;
 }
 
-export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, onSaved, copied }: { p: Listed; onBack: () => void; onAdd: () => void; onReanalyze: () => void; onDel: () => void; onCopy: () => void; onSaved: () => void; copied: boolean }) {
+export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, onSaved, copied }: { p: Listed; onBack: () => void; onAdd: () => void; onReanalyze: () => void; onDel: () => void; onCopy: () => void; onSaved: () => void | Promise<void>; copied: boolean }) {
   const { t, locale } = useI18n(); const lang = locale === 'en' ? 'en' : 'es';
   const [vers, setVers] = useState<Ver[] | null>(null);
   const [openV, setOpenV] = useState<number | null>(null);
@@ -97,8 +97,9 @@ export function PersonaDetail({ p, onBack, onAdd, onReanalyze, onDel, onCopy, on
     if (!draft || !cambios || errorReglas || !draft.nombre.trim()) return;
     setBusy(true); setErr(null); setConflicto(false);
     const r = await guardarPersona(t, draft, (motivo ?? auto).trim() || auto || t('persona.d.ownerAdjust'), null, p.version);
+    if (r.ok) await onSaved(); // wait for the refreshed list so the screen never shows the previous version
     setBusy(false);
-    if (r.ok) { setDraft(null); setMotivo(null); onSaved(); } else { setErr(r.message); setConflicto(r.message === t('errors.PERSONA_CONFLICT')); }
+    if (r.ok) { setDraft(null); setMotivo(null); } else { setErr(r.message); setConflicto(r.message === t('errors.PERSONA_CONFLICT')); }
   };
   const orden = vers ? [...vers].sort((a, b) => b.version - a.version) : null;
   return <div className="space-y-4">
