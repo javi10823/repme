@@ -5,6 +5,8 @@ import { initials } from './util';
 import { assignAvatars, fallbackAvatar } from '@/lib/avatars';
 export { assignAvatars };
 import { useT } from '@/i18n';
+import type { TKey } from '@/i18n/dict';
+import { ringOf } from '@/lib/affinity';
 
 export function Btn({ v = 'secondary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { v?: 'primary' | 'secondary' | 'ghost' | 'mint' }) {
   const base = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-semibold transition duration-150 active:scale-[0.98] disabled:opacity-50';
@@ -26,10 +28,20 @@ export function PlaceChip({ o }: { o: { place?: string | null; place_km?: number
   return <Chip tone="gray" className="shrink-0"><span title={title} className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{name}</span></Chip>;
 }
 
+/** One color per affinity circle, the same as the orbit diagram on the sign-in page: green = very close, blue = close, orange = community connector. */
+export const RING_COLOR: Record<1 | 2 | 3, string> = { 1: '#1D9E75', 2: '#378ADD', 3: '#EF9F27' };
+/** Affinity circle as a colored dot plus its word (never color alone). `text` overrides the short label (the detail view adds the fit score). */
+export function RingChip({ o, text }: { o: { dimensions?: { goal?: { value?: number } } | null }; text?: string }) {
+  const t = useT();
+  const ring = ringOf(o.dimensions?.goal?.value);
+  if (!ring) return null;
+  return <Chip tone="gray" className="shrink-0"><span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: RING_COLOR[ring] }} />{text ?? t(`ring.short.${ring}` as TKey)}</Chip>;
+}
+
 /** Marks a person whose work complements the user's instead of matching it (strategy key set by the evaluator). */
 export function ComplementChip({ o }: { o: { strategy_key?: string | null } }) {
   const t = useT();
-  return o.strategy_key === 'complementary_expertise' ? <Chip tone="blue" className="shrink-0"><span title={t('opp.complementary.hint')}>{t('opp.complementary')}</span></Chip> : null;
+  return o.strategy_key === 'complementary_expertise' ? <Chip tone="gray" className="shrink-0"><span title={t('opp.complementary.hint')}>{t('opp.complementary')}</span></Chip> : null;
 }
 
 const PALETTE = ['#2E8B65', '#1F4E80', '#7A5000', '#8A3B6B', '#3D4A43', '#B25E1A'];

@@ -5,7 +5,8 @@ import { useT } from '@/i18n';
 import { decisionReason } from '@/i18n/reasons';
 import type { TKey } from '@/i18n/dict';
 import type { OpportunityView } from '@/types/ui';
-import { Avatar, Chip, ComplementChip, PlaceChip } from './ui';
+import { ringOf } from '@/lib/affinity';
+import { Avatar, Chip, ComplementChip, PlaceChip, RING_COLOR, RingChip } from './ui';
 import { deriveChannels, type ChannelKind } from './channelActions';
 import { decisionLabel } from './util';
 
@@ -70,6 +71,7 @@ export function Queue({ follow, todo, selectedId, onSelect, others, skipped, oth
             <li key={o.id}>
               <button
                 type="button" data-qid={o.id} aria-current={current ? 'true' : undefined} onClick={() => onSelect(o.id, false)}
+                style={ringOf(o.dimensions?.goal?.value) ? { borderLeftColor: RING_COLOR[ringOf(o.dimensions?.goal?.value)!], borderLeftWidth: 4 } : undefined}
                 className={`flex min-h-16 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${current ? 'border-primary bg-tint' : 'border-transparent hover:bg-surface2'}`}
               >
                 <Avatar name={o.full_name} url={o.photo_url} oid={o.id} size={40} />
@@ -78,7 +80,7 @@ export function Queue({ follow, todo, selectedId, onSelect, others, skipped, oth
                     <span className="truncate text-[14px] font-bold text-ink">{o.full_name}</span>
                     {chip && <Chip tone={chip === 'follow' ? 'amber' : chip === 'ready' ? 'green' : 'gray'} className="shrink-0">{t(`opps.chip.${chip}` as TKey)}</Chip>}
                   </span>
-                  <span className="block truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || '—'}</span><PlaceChip o={o} /><ComplementChip o={o} />
+                  <span className="block truncate text-[12px] text-ink2">{[o.role, o.organization].filter(Boolean).join(' · ') || '—'}</span><RingChip o={o} /><PlaceChip o={o} /><ComplementChip o={o} />
                   {ch && Icon && <span className="mt-0.5 flex items-center gap-1 text-[12px] font-semibold text-ink3"><Icon size={12} aria-hidden /> {t(`cp.ch.${ch.kind}` as TKey)}</span>}
                 </span>
               </button>

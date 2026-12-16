@@ -8,7 +8,7 @@ import type { TKey } from '@/i18n/dict';
 import { ringOf } from '@/lib/affinity';
 import type { DashboardView, GoogleStatus, MeView, OpportunityView, ProfileView, RunView, Scenario } from '@/types/ui';
 import type { RepmeApi } from '@/services/repme-api';
-import { Btn, Card, Spinner } from './ui';
+import { Btn, Card, RING_COLOR, Spinner } from './ui';
 import { SearchingPanel } from './SearchingPanel';
 import { OthersList, Queue, isFollowDue, isTodo } from './Queue';
 import { PersonPanel } from './PersonPanel';
@@ -80,7 +80,8 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
   // People can come from several search cities: a chip row filters the queue by city (shown only when there is more than one).
   const [cityF, setCityF] = useState('');
   const cities = useMemo(() => { const m = new Map<string, number>(); for (const o of items.filter(x => isTodo(x) || isFollowDue(x))) { const c = (o.city ?? '').trim(); if (c) m.set(c, (m.get(c) ?? 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); }, [items]);
-  const inCity = useCallback((o: OpportunityView) => !cityF || (o.city ?? '').trim() === cityF, [cityF]);
+  const [ringF, setRingF] = useState<0 | 1 | 2 | 3>(0);
+  const inCity = useCallback((o: OpportunityView) => (!cityF || (o.city ?? '').trim() === cityF) && (!ringF || ringKey(o) === ringF), [cityF, ringF]);
   const follow = useMemo(() => items.filter(o => isFollowDue(o) && inCity(o)).sort((a, b) => Date.parse(a.next_action_at!) - Date.parse(b.next_action_at!)), [items, inCity]);
   const todo = useMemo(() => items.filter(o => isTodo(o) && inCity(o)).sort((a, b) => channelTier(a) - channelTier(b) || ringKey(a) - ringKey(b) || b.final_score - a.final_score), [items, inCity]);
   const queue = useMemo(() => [...follow, ...todo], [follow, todo]);
@@ -272,6 +273,15 @@ export function Opportunities({ dash, profile, api, scenario, live, google, runn
           {homeMode ? <div className="mt-2">{emptyQueueCard}</div> : (
           <div className="mt-4 grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
             <div className={`min-w-0 space-y-4 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:p-1 ${mobileOpen ? 'hidden' : ''}`}>
+              {items.filter(x => isTodo(x) || isFollowDue(x)).length > 2 && (
+                <div role="group" aria-label={t('opps.ringFilter')} className="flex flex-wrap gap-2">
+                  {([0, 1, 2, 3] as const).map(r => (
+                    <button key={r} type="button" aria-pressed={ringF === r} onClick={() => setRingF(r)} className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold ${ringF === r ? 'border-primary bg-tint text-primary' : 'border-line text-ink2'}`}>
+                      {r > 0 && <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: RING_COLOR[r as 1 | 2 | 3] }} />}{r === 0 ? t('opps.ringAll') : t(`ring.short.${r}` as TKey)}
+                    </button>
+                  ))}
+                </div>
+              )}
               {cities.length > 1 && (
                 <div role="group" aria-label={t('opps.cityFilter')} className="flex flex-wrap gap-2">
                   {([['', t('opps.cityAll'), cities.reduce((n, [, c]) => n + c, 0)], ...cities.map(([c, n]) => [c, c, n] as const)] as const).map(([c, label, n]) => (

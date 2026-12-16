@@ -1,5 +1,7 @@
 // Spanish is the source of truth: English must define exactly the same keys (checked by tsc).
 export const opps = {
+  "opps.ringFilter": "Filtrar por afinidad",
+  "opps.ringAll": "Todas",
   "opps.cityAll": "Todas",
   "opps.cityFilter": "Filtrar por ciudad",
   "opps.title": "Oportunidades",
