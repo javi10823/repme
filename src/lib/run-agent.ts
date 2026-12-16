@@ -138,7 +138,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   const ex = new Set([...exclude, String(profile.display_name ?? '')].filter(Boolean).map(normName)); // never propose the user themself
   // The model can ignore "exclude these people": enforce it in code so every search surfaces new people.
   const funnel = { sources: catalog.length, returned: batch.candidates.length, dropped_name: 0, dropped_identity: 0, kept: 0 };
-  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).map(c => (wide && !c.body ? { ...c, body: DRAFT_PENDING } : c)).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n)) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, wide ? AI.wideCandidates : AI.maxResearchCandidates);
+  const cands: Cand[] = (() => { const seenN = new Set<string>(); return batch.candidates.map(withBody).map(c => (wide && !c.body ? { ...c, body: DRAFT_PENDING } : c)).filter(c => { const n = normName(c.full_name); if (ex.has(n) || seenN.has(n) || seen.has(`name:${n}`)) { funnel.dropped_name++; return false; } if (seen.has(identityKey(c, catMap))) { funnel.dropped_identity++; return false; } /* same person already proposed under another spelling */ seenN.add(n); return true; }); })().slice(0, seeds ? 4 : wide ? AI.wideCandidates : AI.maxResearchCandidates); // seeds ask for 4: keep them all (the 4th used to be paid for and thrown away)
   // Seeds: our adapter already verified, in code, that the GitHub profile itself declares this city (cityIs). The model tends to call a self-declared location "not documented",
   // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
   if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
@@ -163,15 +163,19 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     obsLog(status === 'failed' ? 'error' : 'warn', 'run', status === 'failed' ? 'RUN_FAILED' : 'RUN_PARTIAL', `Search ended ${status}`, { run_id: runId, user_id: uid, error_code: code, status, elapsed_ms: Date.now() - runStart });
   };
   const stage = async (st: string) => { await setStage(runId, uid, st); };
+  // A pass that throws used to vanish: the run still ended 'completed'. Now each lost pass leaves a trace (code only, no user data).
+  const lostPass = (r: PromiseSettledResult<unknown>, label: string) => { if (r.status === 'rejected') obsLog('warn', 'run', 'PASS_FAILED', `Search pass dropped: ${label}`, { run_id: runId, user_id: uid, pass: label, error_code: (r.reason as { code?: string } | null)?.code ?? 'UNKNOWN' }); };
   try {
-    const { data: dnc } = await admin().from('repme_opportunities').select('identity_key').eq('user_id', uid).eq('status', 'do_not_contact');
+    const { data: dnc } = await admin().from('repme_opportunities').select('identity_key,full_name').eq('user_id', uid).eq('status', 'do_not_contact');
     const blocked = new Set((dnc ?? []).map(r => r.identity_key as string));
 
     // Every search should surface NEW people: exclude everyone already shown (selected/reserve) plus people evaluated and discarded or left pending in the last 7 days.
     // A rejection caused only by the identity gate is not excluded: that gate used to misfire on good candidates.
     const since = new Date(Date.now() - 7 * 86400_000).toISOString();
-    const { data: hist } = await admin().from('repme_opportunities').select('identity_key').eq('user_id', uid).in('decision', ['selected', 'reserve', 'pending_contact']).order('created_at', { ascending: false }).limit(300);
-    const seen = new Set((hist ?? []).map(r => String(r.identity_key ?? '')).filter(k => k.includes('/') || k.includes('.'))); // URL-based keys only: name|org keys are covered by the name exclusion
+    const { data: hist } = await admin().from('repme_opportunities').select('identity_key,full_name').eq('user_id', uid).in('decision', ['selected', 'reserve', 'pending_contact']).order('created_at', { ascending: false }).limit(2000);
+    const seen = new Set((hist ?? []).map(r => String(r.identity_key ?? '')).filter(k => k.includes('/') || k.includes('.'))); // URL-based keys
+    // Every person already shown or marked do-not-contact is also excluded BY NAME, with no cap: the prompt only lists the latest 140, but the code check must cover the whole history (docs/audit MOTOR 2026-12-16).
+    for (const r of [...(hist ?? []), ...(dnc ?? [])]) if (r.full_name) seen.add(`name:${normName(String(r.full_name))}`);
     const [{ data: prev }, { data: recent }] = await Promise.all([
       admin().from('repme_opportunities').select('full_name').eq('user_id', uid).in('decision', ['selected', 'reserve']).order('created_at', { ascending: false }).limit(150),
       admin().from('repme_opportunities').select('full_name,decision,reason_params,created_at,evidence').eq('user_id', uid).in('decision', ['rejected', 'pending_contact']).gte('created_at', since).order('created_at', { ascending: false }).limit(40),
@@ -319,6 +323,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           analyze(wp, [], deadline, false, stage, blocked, prior, 1, runId, seen),
           analyze(wp, [], deadline, false, stage, blocked, prior, 2, runId, seen),
         ]);
+      wave1.forEach(r => lostPass(r, 'wave1'));
       const ok = wave1.filter((r): r is PromiseFulfilledResult<Pass> => r.status === 'fulfilled');
       if (!ok.length) throw (wave1[0] as PromiseRejectedResult).reason;
       excerpt = ok[0].value.research; ok.forEach(r => take(r.value, false)); merge();
@@ -336,7 +341,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
             await stage('evaluation');
             for (const l of d.leads) { if (l.homepage) homes.set(l.key, l.homepage); const k = normName(l.name); discBy.set(k, [...new Set([...(discBy.get(k) ?? []), l.source])]); }
             const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior.filter(n => !d.leads.some(l => normName(l.name) === normName(n) && reopens(l, reopen.get(normName(n))))), ...items.map(x => x.c.full_name)], 1, runId, seen, false, toSeeds(d.leads))]);
-            for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
+            for (const x of r) { lostPass(x, 'extra'); if (x.status === 'fulfilled') take(x.value, false); }
             merge();
             await enrichFromPages();
           }
@@ -354,7 +359,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           esc.from = { sat, returned: f.reduce((a, x) => a + x.returned, 0), dropped: f.reduce((a, x) => a + x.dropped_name + x.dropped_identity, 0) };
           await stage('research');
           const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 1, runId, seen)]);
-          for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
+          for (const x of r) { lostPass(x, 'extra'); if (x.status === 'fulfilled') take(x.value, false); }
           merge();
           await enrichFromPages();
           console.log(`[run ${runId.slice(0, 8)}] zone widened E${from} -> E${step} (sat=${sat})`);
@@ -366,7 +371,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
         // Engine B completion pass: only when the wide pass left fewer than MIN_CANDIDATES viable people; another angle (adjacent circle), no connectors, no enrichment.
         await stage('research');
         const r = await Promise.allSettled([analyze(wp, [], deadline, false, stage, blocked, [...prior, ...items.map(x => x.c.full_name)], 2, runId, seen)]);
-        for (const x of r) if (x.status === 'fulfilled') take(x.value, false);
+        for (const x of r) { lostPass(x, 'extra'); if (x.status === 'fulfilled') take(x.value, false); }
         merge();
         await enrichFromPages();
       } else if (!engineB && !escalated && nReal() === 0 && elapsed() < 45_000 && !deadline.aborted) {
@@ -377,7 +382,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           profileUrl: x.c.profile_source_id ? x.catMap.get(x.c.profile_source_id)?.url ?? null : null })), 3);
         const jobs: Promise<[Pass, boolean]>[] = [analyze(wp, [], deadline, false, stage, blocked, names, 3, runId, seen).then(p => [p, false] as [Pass, boolean])];
         if (urls.length) jobs.push(analyze(wp, urls, deadline, true, stage, blocked, prior, 1, runId, seen).then(p => [p, true] as [Pass, boolean]));
-        for (const r of await Promise.allSettled(jobs)) if (r.status === 'fulfilled') take(r.value[0], r.value[1]);
+        for (const r of await Promise.allSettled(jobs)) { lostPass(r, 'enrich'); if (r.status === 'fulfilled') take(r.value[0], r.value[1]); }
         merge();
         await enrichFromPages(); // new people from wave 2, with what is left of the page budget
       }
