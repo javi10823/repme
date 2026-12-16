@@ -6,6 +6,7 @@ import { normPlace } from './geo';
 import type { Area } from './prompts';
 import { hasDirect, isGenericEmail, isManualOnly, profilePoint, sortPoints, validatePoints, type ContactPoint, type ObservedPoint, type ValidateOpts } from './contact-points';
 
+import { isOwnSite } from './page-reader';
 import { WEIGHTS } from './score-weights';
 export { WEIGHTS };
 export type Dims = Record<keyof typeof WEIGHTS, { value: number }>;
@@ -39,7 +40,7 @@ export function identityKey(c: Cand, catalog: Map<string, Source>): string {
 /** Valid contact points of a candidate (deterministic; invalid ones are dropped and explained in `why`). */
 export function validChannels(c: Cand, catalog: Map<string, Source>, why?: string[], opts: ValidateOpts = {}): Channel[] {
   const profileUrl = c.profile_source_id ? catalog.get(c.profile_source_id)?.url ?? null : null;
-  return validatePoints(c.contact_channels, catalog, { profileUrl, ...opts }, why);
+  return validatePoints(c.contact_channels, catalog, { profileUrl, personName: c.full_name, ownSiteUrl: profileUrl && isOwnSite(c.full_name, profileUrl) ? profileUrl : null, ...opts }, why);
 }
 
 /** Where the person is: the main city, or one town from OUR nearby list (distance never comes from the model). */
@@ -108,7 +109,7 @@ export type Scored = {
  * `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run).
  * `opts.observed`: contact points the server's page reader saw in the person's own/cited pages (provenance 'page'; see validateObserved).
  */
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; remote?: boolean; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined } = {}): Scored[] {
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; remote?: boolean; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined; onNameDrop?: (c: Cand) => void } = {}): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
@@ -128,7 +129,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
       { key: 'threshold_mutual', passed: c.dimensions.mutual.value >= (isComp ? 70 : 60), reason: `Mutual value ${c.dimensions.mutual.value} (min ${isComp ? 70 : 60})`, code: 'v', params: { v: c.dimensions.mutual.value, min: isComp ? 70 : 60 } },
     ];
     const why: string[] = [];
-    let channels = validChannels(c, catalog, why, { researchText: opts.researchText, observed: opts.observed?.(c) });
+    let channels = validChannels(c, catalog, why, { researchText: opts.researchText, observed: opts.observed?.(c), onNameDrop: () => opts.onNameDrop?.(c) });
     const failedPro = gates.find(g => !g.passed);
     const failedThrs = thr.filter(g => !g.passed);
     const failedThr = failedThrs[0];

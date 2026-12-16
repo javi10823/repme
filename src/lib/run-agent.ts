@@ -5,6 +5,7 @@ import { ApiError } from './env.server';
 import { AI, BatchSchema, withBody, type Cand } from './ai';
 import { callAI } from './usage';
 import { log as obsLog } from './log';
+import { initialsOf } from './name-tokens';
 import { complementBrief, complementOk, parsePrefs, type AffinityPrefs } from './complement';
 import type { Area } from './prompts';
 import { modeSpec } from './modes';
@@ -86,6 +87,12 @@ const areaOf = (profile: Profile): Area | null => {
   return g && g.name && g.nearby?.length ? { name: g.name, label: g.label ?? g.name, radius_km: g.radius_km ?? 0, nearby: g.nearby, ...(g.escalated ? { escalated: true } : {}) } : null;
 };
 
+/** One EMAIL_NAME_MISMATCH warning per person and run when the "rest of the name" rule drops an email (initials only, never the address). */
+const nameDropLogger = (runId: string | null, userId: string, label: string) => {
+  const seen = new Set<string>();
+  return (name: string) => { const k = initialsOf(name); if (seen.has(`${label}:${k}`)) return; seen.add(`${label}:${k}`); obsLog('warn', 'run', 'EMAIL_NAME_MISMATCH', 'Email dropped: it carries the name plus another given name', { run_id: runId, user_id: userId, label, reason: 'name_remainder', key: k }); };
+};
+
 async function analyze(profile: Profile, provided: string[], deadline: AbortSignal, enrich: boolean, onStage: (s: string) => Promise<unknown>, blocked: Set<string>, exclude: string[] = [], ring: 1 | 2 | 3 = 1, runId: string | null = null, seen: Set<string> = new Set(), wide = false, seeds: { catalog: Source[]; text: string; cityUrls?: string[] } | null = null): Promise<Pass> {
   const label = seeds ? 'seeds' : wide ? 'wide' : `ring${ring}${enrich ? '+enrich' : ''}`;
   const pi = profile.professional_identity as Record<string, unknown>;
@@ -143,7 +150,7 @@ async function analyze(profile: Profile, provided: string[], deadline: AbortSign
   // which threw out people who passed every other threshold; so a location evidence that cites one of those verified profiles counts as the city link.
   if (seeds?.cityUrls?.length) { const ok = new Set(seeds.cityUrls); for (const c of cands) if (!c.city_supported && c.evidence.some(e => e.kind === 'location' && ok.has(catMap.get(e.source_id)?.url ?? ''))) c.city_supported = true; }
   funnel.kept = cands.length;
-  return { catalog, research: String(research.output_text ?? ''), scored: modeOf(profile).scoring.decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs), remote: isAbroad(profile) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
+  return { catalog, research: String(research.output_text ?? ''), scored: modeOf(profile).scoring.decide(cands, catMap, blocked, Number(profile.batch_size) || 2, area, { researchText: String(research.output_text ?? ''), affinity: parsePrefs((profile as any).affinity_prefs), remote: isAbroad(profile), onNameDrop: c => nameDropLogger(runId, String(profile.user_id), 'model')(c.full_name) }), catMap, inTok, outTok, tResearchMs, tEvalMs, label, funnel };
 }
 
 /** The spec of the mode this profile runs in (today always Networking; docs/PLAN-LEADS.md). */
@@ -163,8 +170,9 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
     obsLog(status === 'failed' ? 'error' : 'warn', 'run', status === 'failed' ? 'RUN_FAILED' : 'RUN_PARTIAL', `Search ended ${status}`, { run_id: runId, user_id: uid, error_code: code, status, elapsed_ms: Date.now() - runStart });
   };
   const stage = async (st: string) => { await setStage(runId, uid, st); };
+  const dropLog = (label: string) => nameDropLogger(runId, uid, label);
   // A pass that throws used to vanish: the run still ended 'completed'. Now each lost pass leaves a trace (code only, no user data).
-  const lostPass = (r: PromiseSettledResult<unknown>, label: string) => { if (r.status === 'rejected') obsLog('warn', 'run', 'PASS_FAILED', `Search pass dropped: ${label}`, { run_id: runId, user_id: uid, pass: label, error_code: (r.reason as { code?: string } | null)?.code ?? 'UNKNOWN' }); };
+  const lostPass = (r: PromiseSettledResult<unknown>, label: string) => { if (r.status === 'rejected') obsLog('warn', 'run', 'PASS_FAILED', `Search pass dropped: ${label}`, { run_id: runId, user_id: uid, label, error_code: (r.reason as { code?: string } | null)?.code ?? 'UNKNOWN' }); };
   try {
     const { data: dnc } = await admin().from('repme_opportunities').select('identity_key,full_name').eq('user_id', uid).eq('status', 'do_not_contact');
     const blocked = new Set((dnc ?? []).map(r => r.identity_key as string));
@@ -289,7 +297,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
       if (!cands.length) return;
       const targets: ReadTarget[] = cands.map(x => ({ key: normName(x.c.full_name), name: x.c.full_name, profileUrl: x.catMap.get(x.c.profile_source_id as string)?.url ?? null, urls: urlsOf(x), ...(homes.get(x.key) ? { declared: [homes.get(x.key)!] } : {}) }));
       try {
-        const { observed, photos, stats, okKeys } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline });
+        const { observed, photos, stats, okKeys } = await readPages(targets, fetcher, { budgetMs: budget, maxPages: PAGE_MAX - pagesUsed, signal: deadline, onNameDrop: dropLog('page') });
         pageMsUsed += stats.ms; pagesUsed += stats.pages;
         const readKeys = new Set(targets.map(t => t.key));
         items = items.map(x => {
@@ -299,7 +307,7 @@ export async function executeRun(opts: { runId: string; profile: Profile; provid
           const photo = safePhotoUrl(photos.get(k)) ?? x.photo ?? null; // link only, from the person's own page; revalidated here
           const pagesOk = !!x.pagesOk || okKeys.has(k);
           if (!obs?.length) return { ...x, pagesRead: true, pagesOk, photo };
-          const [s] = modeOf(profile).scoring.decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP, remote: isAbroad(profile) });
+          const [s] = modeOf(profile).scoring.decide([x.c], x.catMap, blocked, batch, area, { researchText: x.research, observed: () => obs, affinity: affP, remote: isAbroad(profile), onNameDrop: c => dropLog('model')(c.full_name) });
           return { ...s, catMap: x.catMap, viaProvided: x.viaProvided, research: x.research, observed: obs, pagesRead: true, pagesOk, photo } as Item;
         });
         merge();

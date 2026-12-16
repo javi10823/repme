@@ -11,12 +11,14 @@
 import { contactLinks, extractContacts, extractPhoto, type PhotoCandidate } from './page-extract';
 import { GENERIC_MAILBOX, siteKey, type ObservedPoint } from './contact-points';
 import type { FetchResult } from './safe-fetch';
+import { carriesName, nameRemainderOk, nameTokens } from './name-tokens';
+export { carriesName, nameTokens } from './name-tokens'; // re-exported: other modules and tests import them from here
 
 export type Fetcher = (url: string, signal?: AbortSignal) => Promise<FetchResult>;
 /** `declared`: sites the person themself links from their own public profile (e.g. the GitHub "blog" field). They count as the person's own site even when the domain does not carry their name. */
 export type ReadTarget = { key: string; name: string; profileUrl: string | null; urls: string[]; declared?: string[] };
 export type ReadStats = { people: number; pages: number; ok: number; blocked: number; failed: number; found: number; ms: number; truncated_budget: boolean };
-export type ReadOpts = { budgetMs?: number; maxPages?: number; perPerson?: number; concurrency?: number; signal?: AbortSignal; now?: () => number };
+export type ReadOpts = { onNameDrop?: (name: string) => void; budgetMs?: number; maxPages?: number; perPerson?: number; concurrency?: number; signal?: AbortSignal; now?: () => number };
 
 /** Hosts never read: social networks, messaging, search engines, aggregators/people-data brokers, news/event/doc platforms. */
 const NEVER = [
@@ -30,20 +32,6 @@ const NEVER = [
 ];
 const DOC_EXT = /\.(pdf|docx?|xlsx?|pptx?|zip|rar|jpe?g|png|gif|svg|webp|mp3|mp4|mov|json|xml|txt)$/i;
 const CONTACTISH = /contact|contacto|kontakt|contato|equipo|team|staff|people|personas|nosotros|about|acerca|sobre-?mi|quienes-somos|integrantes|miembros/i;
-const PARTICLES = new Set(['de', 'del', 'la', 'las', 'los', 'van', 'von', 'der', 'da', 'das', 'do', 'dos', 'di', 'le', 'y', 'e']);
-
-const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-/** Name tokens (lower, no accents, no particles), e.g. "Ana María de la Peña" → ana, maria, pena. */
-export function nameTokens(name: string): string[] {
-  return [...new Set(norm(name).split(/[^a-z0-9]+/).filter(t => t.length >= 3 && !PARTICLES.has(t)))];
-}
-const squash = (s: string) => norm(s).replace(/[^a-z0-9]/g, '');
-/** The text (an email local part, a URL slug, a hostname label) carries the person's name. */
-export function carriesName(text: string, tokens: string[]): boolean {
-  const flat = squash(text);
-  const parts = norm(text).split(/[^a-z0-9]+/).filter(Boolean);
-  return tokens.some(t => (t.length >= 4 && flat.includes(t)) || parts.includes(t));
-}
 function hostOf(u: string): string | null { try { const x = new URL(u); return x.protocol === 'https:' ? x.hostname.toLowerCase() : null; } catch { return null; } }
 const never = (host: string) => { const h = host.replace(/^(www|m)\./, ''); return NEVER.some(d => h === d || h.endsWith(`.${d}`)); };
 
@@ -84,11 +72,17 @@ export function pickUrls(t: ReadTarget, perPerson = 3): { url: string; own: bool
 }
 
 /** On someone else's page, keep only what carries the person's name, plus generic mailboxes/forms (medium). Phones there are the org's. */
-export function filterForPerson(points: ObservedPoint[], name: string): ObservedPoint[] {
+export function filterForPerson(points: ObservedPoint[], name: string, onDrop?: (kind: string) => void): ObservedPoint[] {
   const tokens = nameTokens(name);
   return points.filter(p => {
     if (p.own) return true;
-    if (p.kind === 'email') { const local = p.value.split('@')[0]; return carriesName(local, tokens) || GENERIC_MAILBOX.test(local); }
+    if (p.kind === 'email') {
+      const local = p.value.split('@')[0];
+      if (GENERIC_MAILBOX.test(local)) return true;
+      if (!carriesName(local, tokens)) return false;
+      if (!nameRemainderOk(local, name)) { onDrop?.('name_remainder'); return false; } // someone else's address that shares a surname (name + another given name)
+      return true;
+    }
     if (p.kind === 'contact_form') return true;
     if (p.kind === 'whatsapp' || p.kind === 'phone') return false;
     try { return carriesName(new URL(p.url ?? p.value).pathname, tokens); } catch { return false; }
@@ -135,7 +129,7 @@ export async function readPages(targets: ReadTarget[], fetcher: Fetcher, o: Read
           if (p && p.via === 'jsonld') photo = p;
         }
       }
-      const pts = filterForPerson(extractContacts(r.html, r.url, { ownSite: next.own }), t.name);
+      const pts = filterForPerson(extractContacts(r.html, r.url, { ownSite: next.own }), t.name, () => o.onNameDrop?.(t.name));
       for (const p of pts) if (!found.some(f => f.kind === p.kind && f.value.toLowerCase() === p.value.toLowerCase())) found.push(p);
       if (hasDirect(found)) break;
       // Second pass on the same site: contact/about links of this page first, then the usual contact paths of the person's own site.

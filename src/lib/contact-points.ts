@@ -3,6 +3,7 @@
  * Pure and client-safe (no server-only imports): the server validates and ranks, the panel reuses `channelRank` for old rows.
  * Rule of thumb: an invalid point is DROPPED, never corrected (we never show or "fix" made-up contact data).
  */
+import { nameRemainderOk } from './name-tokens';
 
 export const CONTACT_KINDS = ['email', 'whatsapp', 'phone', 'website', 'contact_form', 'linkedin', 'github', 'x', 'instagram', 'calendar', 'other'] as const;
 export type ContactKind = typeof CONTACT_KINDS[number];
@@ -214,6 +215,11 @@ export type ValidateOpts = {
    * not apply (the reader already decoded Cloudflare/entities exactly). Every other rule stays.
    */
   observed?: ObservedPoint[];
+  /** The person's name and, when verified, their own site: an email from ANOTHER site must pass the "rest of the name" rule (src/lib/name-tokens.ts). */
+  personName?: string | null;
+  ownSiteUrl?: string | null;
+  /** Called (once per dropped email, without the address) when the rule drops one. */
+  onNameDrop?: () => void;
 };
 
 /**
@@ -256,6 +262,8 @@ export function validatePoints(raw: RawPoint[], catalog: Map<string, Src>, opts:
       if (textLower !== undefined && !textLower.includes(email)) { drop(p, 'not published literally in the research'); continue; }
       if (modelConf === 'low') { drop(p, 'deduced email (low confidence)'); continue; }
       const srcHost = bareHost(srcUrl);
+      const onOwnSite = !!opts.ownSiteUrl && siteKey(bareHost(httpsUrl(opts.ownSiteUrl) ?? srcUrl)) === siteKey(srcHost);
+      if (opts.personName && !onOwnSite && !GENERIC_LOCAL.test(local) && !nameRemainderOk(local, opts.personName)) { why?.push('email: name remainder (belongs to someone else)'); opts.onNameDrop?.(); continue; }
       const ownPage = registrable(domain) === registrable(srcHost) || (!!profileKey && urlKey(src.url) === profileKey);
       const thirdParty = THIRD_PARTY.some(d => isHost(srcHost, d));
       const cap: Confidence = GENERIC_LOCAL.test(local) || thirdParty || !ownPage ? 'medium' : 'high';
