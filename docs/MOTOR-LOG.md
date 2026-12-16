@@ -460,3 +460,9 @@ Email rebotado (buzón genérico inexistente): plan en `docs/PLAN-VERIFICACION-E
 - **Cifras antes/después:** sin corrida real (cuesta dinero, sin permiso). Línea de base: 38–52 % de repetidos (CALIDAD-recomendaciones). Cómo se mide: % de seleccionadas que repiten un nombre ya mostrado en la siguiente corrida real, y conteo de `PASS_FAILED` en el log.
 - **Decisión:** mantener, a la espera de la próxima corrida real con permiso. No se tocó LinkedIn/redes (decisión del dueño, 2026-12-16: se deja como está).
 - **Pendiente de la auditoría:** confianza del canal con unicidad, evidencia contra la página real, set dorado 1/2/3, puntajes por defecto, ola 2 sin círculo 3, guardar todas las evaluadas.
+
+### 2026-12-16 (mediodía) · Primera corrida real tras los tres arreglos (Rosario, misma misión)
+- **Cifras:** 5 personas guardadas, 3 seleccionadas, 2 rechazadas; **0 repetidos de personas ya mostradas** (seleccionadas/reserva/pendientes): las 2 seleccionadas que ya existían estaban **rechazadas el 11 y 12/12** (fuera de la ventana de 7 días, y reabiertas por diseño con evidencia nueva). 1 de 3 seleccionadas totalmente nueva. 6 llamadas a OpenAI, todas `ok`, 0 avisos `PASS_FAILED`. **Costo 0,23 USD** (referencia 0,19; meta ≤ 0,15).
+- **Lectura:** el filtro funciona (nadie ya mostrado volvió), pero la ciudad está agotada (zona ampliada a la provincia, «ya viste a casi todos»): pocas personas nuevas. n = 1 corrida: no es concluyente. El costo quedó 21 % sobre la referencia: vigilar (regla: parar si sube >20 % sin ganar candidatos).
+- **Hallazgo aparte:** «Reescribir con IA» fallaba (`DRAFT_FAILED`) porque el razonamiento consumía 592 de 700 tokens y la respuesta quedaba cortada (`incomplete`, `max_output_tokens`). Tope subido a 1400 en `draft.ts` y en la respuesta de seguimientos.
+- **Decisión:** mantener los tres arreglos; el costo se revisa en la próxima corrida.
