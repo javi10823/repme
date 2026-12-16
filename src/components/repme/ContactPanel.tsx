@@ -1,5 +1,5 @@
 'use client';
-import { isGenericEmail } from '@/lib/contact-points';
+import { isGenericEmail, needsOffSiteAck } from '@/lib/contact-points';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CalendarDays, Check, Copy, ExternalLink, FileText, Globe, Link2, Mail, MessageCircle, Phone, SearchX, Send, Sparkles } from 'lucide-react';
 import { checkDraft, type MeetCtx } from '@/lib/style';
@@ -423,16 +423,16 @@ export function ContactPanel({ o, api, scenario, google, homeCity, onUpdated, on
             <div><dt className="text-[12px] font-semibold text-ink2">{t('cp.send.body')}</dt><dd className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap rounded-xl border border-line bg-surface2 p-3">{o.body}</dd></div>
           </dl>
           {c.kind === 'email' && c.mailbox === 'bad' && <p role="note" className="mt-3 rounded-xl bg-warnbg p-3 text-[13px] text-warn">{t('cp.send.badWarn')}</p>}
-          {isGenericEmail(c) && (
+          {(isGenericEmail(c) || needsOffSiteAck(c)) && (
             <label className="mt-3 flex items-start gap-2 rounded-xl bg-warnbg p-3 text-[13px] text-warn">
               <input type="checkbox" className="mt-0.5 h-4 w-4" checked={ackGeneric} onChange={e => setAckGeneric(e.target.checked)} />
-              <span>{t('cp.send.genericWarn')}</span>
+              <span>{isGenericEmail(c) ? t('cp.send.genericWarn') : t('cp.send.offSiteWarn', { site: shortUrl(c.source_url) })}</span>
             </label>
           )}
           <div role="alert">{sendErr && <p className="mt-3 rounded-xl bg-errbg p-3 text-[14px] text-err">{sendErr}</p>}</div>
           <div className="mt-4 flex flex-wrap justify-end gap-2">
             <button ref={cancelBtn} type="button" className={btnSecondary} onClick={closeDlg} disabled={busy === 'send'}>{t('cp.cancel')}</button>
-            <Btn v="primary" onClick={sendGmail} disabled={busy === 'send' || (isGenericEmail(c) && !ackGeneric)} aria-busy={busy === 'send'}>{busy === 'send' ? <><Spinner /> {t('cp.send.sending')}</> : <><Send size={16} aria-hidden /> {t('cp.send.confirm')}</>}</Btn>
+            <Btn v="primary" onClick={sendGmail} disabled={busy === 'send' || ((isGenericEmail(c) || needsOffSiteAck(c)) && !ackGeneric)} aria-busy={busy === 'send'}>{busy === 'send' ? <><Spinner /> {t('cp.send.sending')}</> : <><Send size={16} aria-hidden /> {t('cp.send.confirm')}</>}</Btn>
           </div>
         </Dialog>
       )}

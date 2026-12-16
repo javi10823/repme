@@ -1,5 +1,5 @@
 import { complementOk, type AffinityPrefs } from './complement';
-import { cityEvidenceOk, identityOk, type EvLite } from './semantic-gates';
+import { cityEvidenceOk, identityOk, isRunDate, type EvLite } from './semantic-gates';
 import type { Cand } from './ai';
 import { RING_LABEL, RING_MIN, ringOf } from './affinity';
 import { normPlace } from './geo';
@@ -15,6 +15,31 @@ export function baseScore(d: Dims) {
 }
 
 export type Source = { id: string; title: string; url: string | null };
+
+/**
+ * Recency of what the person is doing, decided in code from the dates that survive the filter (the model used to say 50 almost always).
+ * A date counts when it is a plain ISO date/month/year, is not the run's own date (a model without a real date writes today's), and cites a
+ * source that is in the catalog. Most recent valid date wins (a month/year counts from its start): within 12 months back (or 12 ahead, an upcoming
+ * event) → 100; older → 50; no valid date at all → 60 (unknown is not the same as stale).
+ */
+export function timingFromDates(evidence: { source_id: string; date: string | null; kind: string }[], catalog: Map<string, { id: string }>, today = new Date()): { value: 100 | 60 | 50; reason: string } {
+  const todayIso = today.toISOString();
+  let best: number | null = null; let bestStr = '';
+  for (const e of evidence) {
+    if (e.kind !== 'professional_hook' && e.kind !== 'business_signal') continue;
+    if (!catalog.has(e.source_id)) continue;
+    const d = String(e.date ?? '').trim();
+    if (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(d) || isRunDate(d, todayIso)) continue;
+    const t = Date.parse(d.length === 4 ? `${d}-01-01` : d.length === 7 ? `${d}-01` : d);
+    if (Number.isNaN(t)) continue;
+    if (best === null || t > best) { best = t; bestStr = d; }
+  }
+  if (best === null) return { value: 60, reason: 'No verifiable date in the cited evidence' };
+  const yearMs = 365 * 86400_000, now = today.getTime();
+  return best >= now - yearMs && best <= now + yearMs ? { value: 100, reason: `Most recent dated evidence: ${bestStr}` } : { value: 50, reason: `Most recent dated evidence is old: ${bestStr}` };
+}
+/** The model's default scores (75,75,75,50,75: goal, mutual, evidence, timing, feasibility) say it did not differentiate: used only as a tie-break against, never as a rejection. */
+export const isFlatDims = (d: Dims) => d.goal.value === 75 && d.mutual.value === 75 && d.evidence.value === 75 && d.timing.value === 50 && d.feasibility.value === 75;
 /** Minimum overall score to be recommended (lowered from 70 so strong close matches just under the line are not lost). */
 export const MIN_BASE = 65;
 export type GParams = Record<string, string | number>;
@@ -102,6 +127,8 @@ export type Decision = 'selected' | 'reserve' | 'rejected' | 'pending_contact';
 export type Scored = {
   c: Cand; key: string; gates: Gate[]; channels: Channel[]; base: number;
   /** manual: only hand-contact channels (website/profile/GitHub). direct: has a published email or WhatsApp. */
+  /** dims: the model's scores with `timing` recomputed in code; flat: the model's scores were the default pattern (tie-break only). */
+  dims?: Cand['dimensions']; flat?: boolean;
   decision: Decision; manual?: boolean; direct?: boolean; near_miss?: boolean; reason: string; reason_code?: string; reason_params?: GParams; place?: string | null; place_km?: number | null;
 };
 
@@ -109,7 +136,7 @@ export type Scored = {
  * `opts.researchText`: the research the evaluator read; emails and numbers must appear in it literally (always passed by the run).
  * `opts.observed`: contact points the server's page reader saw in the person's own/cited pages (provenance 'page'; see validateObserved).
  */
-export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; remote?: boolean; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined; onNameDrop?: (c: Cand) => void; shared?: Set<string>; bounced?: Set<string> } = {}): Scored[] {
+export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys: Set<string>, batchSize: number, area: Area | null = null, opts: { affinity?: AffinityPrefs; remote?: boolean; researchText?: string; observed?: (c: Cand) => ObservedPoint[] | undefined; onNameDrop?: (c: Cand) => void; shared?: Set<string>; bounced?: Set<string>; today?: Date } = {}): Scored[] {
   const seen = new Set<string>();
   const scored: Scored[] = [];
   for (const c of cands) {
@@ -121,7 +148,10 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     const isComp = !!opts.affinity && opts.affinity.mode !== 'same' && c.strategy.key === 'complementary_expertise';
     if (isComp) { const okc = complementOk(opts.affinity!, [c.role, c.organization, ...c.evidence.filter(e => e.kind === 'professional_hook').map(e => e.claim)]); gates.push({ key: 'complement', passed: okc, reason: okc ? 'Their work matches a complementary discipline you chose' : 'Their work does not match a complementary discipline you chose', code: okc ? 'ok' : 'no' }); }
     gates.push({ key: 'not_duplicate', passed: !dup, reason: dup ? 'Duplicate identity within this run' : 'Unique within this run', code: dup ? 'dup' : 'unique' });
-    const base = baseScore(c.dimensions);
+    const tm = timingFromDates(c.evidence, catalog, opts.today ?? new Date());
+    const dims = { ...c.dimensions, timing: { ...c.dimensions.timing, value: tm.value, reason: tm.reason } };
+    const flat = isFlatDims(c.dimensions as Dims);
+    const base = baseScore(dims);
     const thr: Gate[] = [
       { key: 'threshold_goal', passed: c.dimensions.goal.value >= RING_MIN[3], reason: `Topic fit with your goal ${c.dimensions.goal.value}${ringOf(c.dimensions.goal.value) ? ` (${RING_LABEL[ringOf(c.dimensions.goal.value)!]})` : ''}; min ${RING_MIN[3]}`, code: 'v', params: { v: c.dimensions.goal.value, min: RING_MIN[3], ring: ringOf(c.dimensions.goal.value) ?? 0 } },
       { key: 'threshold_base', passed: base >= MIN_BASE, reason: `Overall score ${base} (min ${MIN_BASE})`, code: 'v', params: { v: base, min: MIN_BASE } },
@@ -158,7 +188,7 @@ export function decide(cands: Cand[], catalog: Map<string, Source>, blockedKeys:
     else if (failedThr) { decision = 'rejected'; reason = `Below threshold: ${failedThr.reason}`; rc = 'below_threshold'; rp = { gate: failedThr.key }; }
     else if (!channels.length) { decision = 'rejected'; reason = 'Passes every professional gate but there is no way to reach them: no email, WhatsApp, site or public profile'; rc = 'failed_gate'; rp = { gate: 'direct_channel' }; }
     else { decision = 'reserve'; reason = 'Valid candidate; awaiting ranking'; rc = 'valid'; }
-    scored.push({ c, key, gates: all, channels, base, decision, manual, direct, near_miss: nearMiss, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
+    scored.push({ c, key, gates: all, channels, base, dims, flat, decision, manual, direct, near_miss: nearMiss, reason, reason_code: rc, reason_params: rp, place: where.kind === 'near' ? where.name : null, place_km: where.kind === 'near' ? where.km : null });
   }
   rank(scored, batchSize);
   return scored;
@@ -173,7 +203,8 @@ export function rank(scored: Scored[], batchSize: number) {
   const valid = scored.filter(s => s.decision === 'reserve').sort((a, b) =>
     tierOf(a) - tierOf(b) || // email, then WhatsApp, then the rest
     (ringOf(a.c.dimensions.goal.value) ?? 9) - (ringOf(b.c.dimensions.goal.value) ?? 9) ||
-    Math.floor(b.base / 5) - Math.floor(a.base / 5) || // scores within the same 5-point band count as similar: then prefer the person with an own site (more likely to publish an email)
+    Math.floor(b.base / 5) - Math.floor(a.base / 5) || // scores within the same 5-point band count as similar: then the model's default-pattern scores lose, then the person with an own site (more likely to publish an email)
+    Number(!!a.flat) - Number(!!b.flat) ||
     Number(hasOwnSite(b)) - Number(hasOwnSite(a)) ||
     b.base - a.base || b.c.dimensions.evidence.value - a.c.dimensions.evidence.value || (a.place_km ?? 0) - (b.place_km ?? 0) || a.key.localeCompare(b.key));
   const top = Math.min(Math.max(1, batchSize), 5); let n = 0; // the owner's "how many to select" setting (1-5)

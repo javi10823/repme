@@ -139,7 +139,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 77,
+        "base": 79,
         "gates": [
           "identity:1",
           "local:1",
@@ -166,7 +166,7 @@
         "direct": false,
         "manual": true,
         "near_miss": false,
-        "base": 76,
+        "base": 78,
         "gates": [
           "identity:1",
           "local:1",
@@ -195,7 +195,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 77,
+        "base": 79,
         "gates": [
           "identity:1",
           "local:1",
@@ -222,7 +222,7 @@
         "direct": false,
         "manual": true,
         "near_miss": false,
-        "base": 76,
+        "base": 78,
         "gates": [
           "identity:1",
           "local:1",
@@ -251,7 +251,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 77,
+        "base": 79,
         "gates": [
           "identity:1",
           "local:1",
@@ -278,7 +278,7 @@
         "direct": false,
         "manual": true,
         "near_miss": false,
-        "base": 76,
+        "base": 78,
         "gates": [
           "identity:1",
           "local:1",
@@ -307,7 +307,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 72,
+        "base": 74,
         "gates": [
           "identity:1",
           "local:1",
@@ -336,7 +336,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 72,
+        "base": 74,
         "gates": [
           "identity:1",
           "local:1",
@@ -365,7 +365,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 72,
+        "base": 74,
         "gates": [
           "identity:1",
           "local:1",
@@ -394,7 +394,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 66,
+        "base": 68,
         "gates": [
           "identity:1",
           "local:1",
@@ -423,7 +423,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 66,
+        "base": 68,
         "gates": [
           "identity:1",
           "local:1",
@@ -452,7 +452,7 @@
         "direct": true,
         "manual": false,
         "near_miss": false,
-        "base": 66,
+        "base": 68,
         "gates": [
           "identity:1",
           "local:1",

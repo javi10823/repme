@@ -18,6 +18,8 @@ export type ContactPoint = {
   confidence: Confidence; sendable: boolean; provenance: Provenance;
   /** Mailbox check by the paid verifier (email only; absent = never checked). Informational: it never blocks a send. */
   mailbox?: MailboxState;
+  /** The email was published on the person's own verified site (not on someone else's page). Absent on old rows. */
+  own_site?: boolean;
 };
 export type MailboxState = 'valid' | 'unconfirmed' | 'bad';
 /** ZeroBounce status → what the UI says: valid = verified; catch-all/unknown = could not confirm; invalid/spamtrap/abuse/do_not_mail = the verifier says it will bounce or harm. */
@@ -274,7 +276,7 @@ export function validatePoints(raw: RawPoint[], catalog: Map<string, Src>, opts:
       const ownPage = registrable(domain) === registrable(srcHost) || (!!profileKey && urlKey(src.url) === profileKey);
       const thirdParty = THIRD_PARTY.some(d => isHost(srcHost, d));
       const cap: Confidence = GENERIC_LOCAL.test(local) || thirdParty || !ownPage ? 'medium' : 'high';
-      out.push({ ...base, kind, value: email, url: null, label: email, confidence: minConf(modelConf, cap), sendable: true });
+      out.push({ ...base, kind, value: email, url: null, label: email, confidence: minConf(modelConf, cap), sendable: true, ...(onOwnSite || ownPage ? { own_site: true } : {}) });
       continue;
     }
 
@@ -353,7 +355,7 @@ export function validateObserved(observed: ObservedPoint[], catalog: Map<string,
       const ownSite = p.own && !!profileU && siteKey(profileU.hostname) === siteKey(page.hostname);
       const thirdParty = THIRD_PARTY.some(d => isHost(pageHost, d));
       const cap: Confidence = GENERIC_LOCAL.test(local) || thirdParty || p.via === 'at_pattern' || !(domainIsSite || ownSite) ? 'medium' : 'high';
-      out.push({ ...base, kind: 'email', value: email, url: null, label: email, confidence: minConf(hint, cap), sendable: true });
+      out.push({ ...base, kind: 'email', value: email, url: null, label: email, confidence: minConf(hint, cap), sendable: true, ...(ownSite || domainIsSite ? { own_site: true } : {}) });
       continue;
     }
     if (p.kind === 'whatsapp' || p.kind === 'phone') {
@@ -408,6 +410,8 @@ export function sharedContactKeys(groups: { name: string; channels: { kind: stri
   for (const [k, list] of owners) if (list.some((a, i) => list.slice(i + 1).some(b => !sameOne(a, b)))) out.add(k);
   return out;
 }
+/** An email the user should confirm before sending: medium confidence, personal, and NOT found on the person's own site (it came from someone else's page). Old rows without `own_site` count as off-site, the safe side. */
+export const needsOffSiteAck = (c: { kind: string; value?: string | null; confidence?: Confidence | null; own_site?: boolean }) => c.kind === 'email' && !isGenericEmail(c) && c.confidence === 'medium' && !c.own_site;
 /** Lower-case emails flagged as bounced in stored channels (rows of this user). */
 export const bouncedEmails = (rows: { contact_channels?: unknown }[]): Set<string> => {
   const out = new Set<string>();

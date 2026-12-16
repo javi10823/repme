@@ -48,6 +48,7 @@ export const contactpanel = {
   "cp.mailbox.bad": "Posible buzón inexistente",
   "cp.send.badWarn": "El verificador indica que esta dirección probablemente rebote o no exista. Podés enviarlo igual, pero puede volver rechazado.",
   "cp.generic": "Buzón general de la empresa",
+  "cp.send.offSiteWarn": "Encontrado en {site}, no en un sitio de la persona. Quiero enviarlo igual.",
   "cp.send.genericWarn": "Esta dirección es un buzón compartido de la empresa (no de la persona) y no puedo comprobar que exista. Quiero enviarlo igual.",
   "cp.style.openerVi": "abre con «Vi que…»",
   "cp.li.tabs": "Qué vas a copiar para LinkedIn",

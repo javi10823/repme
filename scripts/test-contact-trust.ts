@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { bouncedEmails, hasDirect, pointKey, sharedContactKeys, validatePoints, type ContactPoint } from '../src/lib/contact-points';
+import { deriveChannels } from '../src/components/repme/channelActions';
+import { bouncedEmails, hasDirect, needsOffSiteAck, pointKey, sharedContactKeys, validatePoints, type ContactPoint } from '../src/lib/contact-points';
 import { tierOf, type Scored } from '../src/lib/opportunity-score';
 import { filterForPerson, readPages, type Fetcher } from '../src/lib/page-reader';
 
@@ -54,6 +55,23 @@ const pt = (kind: string, value: string, confidence: 'high' | 'medium' | 'low' =
     const r = await readPages([t], fetcher, { budgetMs: 5000 });
     assert.ok((r.observed.get('k') ?? []).some(p => p.value === 'juan@martinez.example'));
     assert.equal(filterForPerson([], 'x').length, 0);
+  });
+
+  await test('needsOffSiteAck: solo email personal de confianza media que no vino del sitio propio', () => {
+    assert.equal(needsOffSiteAck({ kind: 'email', value: 'a@gmail.com', confidence: 'medium' }), true);
+    assert.equal(needsOffSiteAck({ kind: 'email', value: 'a@gmail.com', confidence: 'medium', own_site: true }), false);
+    assert.equal(needsOffSiteAck({ kind: 'email', value: 'a@gmail.com', confidence: 'high' }), false);
+    assert.equal(needsOffSiteAck({ kind: 'email', value: 'info@x.com', confidence: 'medium' }), false); // the generic-mailbox box already covers it
+    assert.equal(needsOffSiteAck({ kind: 'whatsapp', value: '+5493415550100', confidence: 'medium' }), false);
+  });
+  await test('el sitio propio se conserva al derivar los canales de la tarjeta; y el validador lo marca', () => {
+    const d = deriveChannels({ recommended_channel: 'email', contact_channels: [{ kind: 'email', value: 'ana@x.example', confidence: 'medium', own_site: true, sendable: true }] as never });
+    assert.equal(d[0].own_site, true);
+    const cat = new Map([['s1', { id: 's1', url: 'https://x.example/p' }]]);
+    const own = validatePoints([{ kind: 'email', value: 'ana@x.example', url: null, source_id: 's1', attribution: 'a', confidence: 'high' }], cat, { researchText: 'ana@x.example' }, []);
+    assert.equal(own[0].own_site, true);
+    const off = validatePoints([{ kind: 'email', value: 'ana@gmail.com', url: null, source_id: 's1', attribution: 'a', confidence: 'high' }], cat, { researchText: 'ana@gmail.com' }, []);
+    assert.equal(off[0].own_site, undefined); assert.equal(off[0].confidence, 'medium');
   });
 
   if (failed.length) { console.error(failed.join('\n')); process.exit(1); }

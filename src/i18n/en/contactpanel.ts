@@ -48,6 +48,7 @@ export const contactpanel: Record<keyof typeof es, string> = {
   "cp.mailbox.bad": "Mailbox may not exist",
   "cp.send.badWarn": "The verifier says this address will probably bounce or does not exist. You can still send it, but it may come back rejected.",
   "cp.generic": "Shared company mailbox",
+  "cp.send.offSiteWarn": "Found on {site}, not on a site of the person's own. I want to send it anyway.",
   "cp.send.genericWarn": "This address is a shared company mailbox (not the person's) and I cannot confirm it exists. I want to send it anyway.",
   "cp.style.openerVi": "opens with «I saw that…»",
   "cp.li.tabs": "What you'll copy for LinkedIn",

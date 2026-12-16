@@ -32,6 +32,8 @@ export type DerivedChannel = {
   source_url?: string;
   /** Server confidence (high | medium | low). Missing on old rows. */
   confidence?: ContactConfidence;
+  /** The email came from the person's own verified site (missing on old rows). */
+  own_site?: boolean;
   /** Paid mailbox check (email only; missing = never checked). Informational: never blocks a send. */
   mailbox?: 'valid' | 'unconfirmed' | 'bad';
   recommended: boolean;
@@ -121,13 +123,13 @@ export function maskPhone(n: string | null | undefined): string {
 
 // ---------- channels ----------
 
-type RawChannel = { kind: string; value: string; url?: string | null; source_url?: string | null; confidence?: string | null; sendable?: boolean; mailbox?: string | null };
+type RawChannel = { kind: string; value: string; url?: string | null; source_url?: string | null; confidence?: string | null; sendable?: boolean; mailbox?: string | null; own_site?: boolean };
 
 function toChannel(c: RawChannel): Omit<DerivedChannel, 'recommended' | 'sendable'> | null {
   const raw = String(c.kind ?? '');
   const src = normalizeUrl(c.source_url)?.toString();
   const conf: ContactConfidence | undefined = c.confidence === 'high' || c.confidence === 'medium' || c.confidence === 'low' ? c.confidence : undefined;
-  const base = { raw, ...(src ? { source_url: src } : {}), ...(conf ? { confidence: conf } : {}) };
+  const base = { raw, ...(src ? { source_url: src } : {}), ...(conf ? { confidence: conf } : {}), ...(c.own_site ? { own_site: true } : {}) };
   if (raw === 'email') { const e = normalizeEmail(c.value); return e ? { ...base, kind: 'email', value: e, label: e, ...(c.mailbox === 'valid' || c.mailbox === 'unconfirmed' || c.mailbox === 'bad' ? { mailbox: c.mailbox } : {}) } : null; }
   if (raw === 'whatsapp' || raw === 'phone') { const d = normalizePhone(c.value); return d ? { ...base, kind: raw, value: d, label: maskPhone(d) } : null; }
   // URL-like: typed kinds (linkedin, calendar…) are kept; legacy 'profile' and website/other are classified by host.
