@@ -9,6 +9,7 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 | 2026-12-12 | ZeroBounce: 8 validaciones de la tanda 1 (≈ 8 créditos; USD no medido, centavos) | ~0,1 est. | ~0,1 |
 | 2026-12-13/15 | ZeroBounce: 6 validaciones de las tandas 2 y 3 (centavos) | ~0,1 est. | ~0,2 |
 | 2026-12-15 | ZeroBounce: 3 validaciones de la tanda 4 (centavos) | ~0,05 est. | ~0,25 |
+| 2026-12-17 | Tanda 8: 0 validaciones ZeroBounce (solo 1 crédito de Apollo) | 0 | ~0,25 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -208,3 +209,15 @@ Prueba de una sola variable: el mismo persona P-PYME, otro país (Uruguay), para
 | Grupo RAS | RAS | Fundador, presidente y CEO | P-PYME (UY), en el borde (~900 personas) | oficina en Nueva York (17/06/2026) y e-RAS | Borrador |
 | Jetmar Viajes | AE | CEO contratado (no dueño) | P-PYME (UY), en el borde | tienda online y sucursales | Borrador |
 Nota: los ganchos salen de resúmenes de páginas públicas; el dueño los revisa antes de enviar. El mensaje dice «de Rosario, Argentina».
+
+## Tanda 8: preparación automática (2026-12-17; tanda vacía, 0 borradores)
+Corte (paso 1): sin quejas; único rebote reciente es hello@teramot.com (12/12, otro flujo); 0 rebotes en tandas 1 a 7; gasto acumulado ~0,25 USD (lejos de 10). Se sigue.
+Descubrimiento gratis en Apollo (0 créditos, mismos filtros): Rosario + Córdoba, 50 por página, **página 4** (190 resultados en total). Ojo: la búsqueda devolvió también REXIA y Muu, ya contactadas pese al filtro "no guardados". Próxima corrida: Rosario + Córdoba página 5 y Buenos Aires página 3.
+Cruce con Gmail antes de gastar: ya contactadas y excluidas Wootic (30/11) y Enesimal (12/11, CV); además REXIA y Muu de tandas anteriores. Hoja "Control de envíos": no se consultó (sin acceso desde el conector).
+Señal pública (subagente de solo lectura, web pública sin redes): 20 empresas; **1 con señal fechada ≤ 90 días (5 %)**: Argus IA Legal. De las otras: competencia directa (Enesimal, Wootic, Xiku parcial), no argentina (Y2K Webs), rubro sin software (Mondobox, Contador de Viajes, Xline 3D, KLG) o no identificadas (Meraqi, Kodo HR, AgroGlobal, Cromax, Rebus, Celltrex, PONTOS); SleakOps, La Pyme, Mango Tango y Xionico sin señal.
+Apollo: 1 crédito (quedaban 2818; ahora ~2817). ZeroBounce: 0.
+| Empresa | Iniciales | Grupo | Señal (tipo, fecha) | Apollo `email_status` | Catch-all | ZeroBounce | Cruce con Gmail | Resultado |
+|---|---|---|---|---|---|---|---|---|
+| Argus IA Legal (Córdoba, ~6; SaaS de IA legal) | FG, fundador | Caliente | integración con Microsoft 365 (11/12/2026) y sponsor platino de InnovaTech (04/11/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+Resultado: **tanda vacía**; no se relajó ninguna regla para llegar al número. Las otras 19 no se enriquecieron por falta de señal fechada, competencia o identidad no confirmada (no se gastan créditos sin señal en esta corrida).
+Aprendizaje: la señal fechada en startups chicas sigue en ~5 % por corrida y el catch-all bloquea ~1 de cada 3; con 20 empresas por corrida no se llega a 5 borradores. Opciones para el dueño: ampliar el universo investigado por corrida (40+) o aceptar grupo tibio (sin señal) con empresas de software de producto (SaaS) no competidoras.
