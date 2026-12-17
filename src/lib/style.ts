@@ -48,6 +48,17 @@ const CLOSINGS = /^(saludos|abrazo|un abrazo|abrazos|cordialmente|atentamente|gr
 const sentences = (s: string) => s.match(/[^.!?\n]+[.!?]?/g)?.map(x => x.trim()).filter(Boolean) ?? [];
 export const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
+/**
+ * First-contact subjects are affirmative statements, not questions (owner's rule, 2026-12-17): "¿Una videollamada sobre IA industrial?" becomes
+ * "Videollamada sobre IA industrial"; any other question just loses its marks. Applied in code so it holds whatever the model wrote.
+ */
+export function affirmativeSubject(subject: string): string {
+  const s = subject.trim();
+  if (!/[¿?]/.test(s)) return s;
+  let t = s.replace(/^¿\s*(?:una?|an?)\s+/i, '').replace(/[¿?]/g, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/^(?:an?\s+)/i, '');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : s.replace(/[¿?]/g, '').trim();
+}
 /** Subject in natural sentence case (models love Title Case). Proper nouns, acronyms and digits are kept. */
 export function humanSubject(subject: string, keep: string[] = [], lang: MsgLang = 'es'): string {
   const kw = keep.flatMap(x => x.split(/\s+/)).map(x => x.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')).filter(x => x.length > 2); const k = new Set(kw.map(x => x.toLowerCase())); const proper = new Map(kw.map(x => [x.toLowerCase(), x === x.toLowerCase() ? x[0].toUpperCase() + x.slice(1) : x])); // typed in lowercase ("rosario"): still a proper noun
@@ -93,8 +104,8 @@ export function toVideoCall(subject: string | null, body: string, lang: MsgLang,
   let sub = subject;
   if (sub) {
     const m = sub.match(/^¿?\s*(?:un\s+)?(?:caf[eé]|coffee)\s+(?:sobre|about)\s+(.+?)(?:\s+(?:en|in)\s+[^?]+)?\s*\??$/i);
-    if (m) sub = lang === 'es' ? `¿Una videollamada sobre ${m[1].trim()}?` : `Video call about ${m[1].trim()}?`;
-    else if (IN_PERSON.test(sub) || (city && new RegExp(`\\b${escRe(city)}\\b`, 'i').test(sub))) sub = lang === 'es' ? '¿Una videollamada corta?' : 'A short video call?';
+    if (m) sub = lang === 'es' ? `Videollamada sobre ${m[1].trim()}` : `Video call about ${m[1].trim()}`;
+    else if (IN_PERSON.test(sub) || (city && new RegExp(`\\b${escRe(city)}\\b`, 'i').test(sub))) sub = lang === 'es' ? 'Videollamada corta' : 'Short video call';
   }
   let b = body;
   b = b.replace(new RegExp(`\\b(?:(?:tomar|compartir|tomarnos) )?(un|el) caf[eé]( corto| rápido| breve)?( de (?:media hora|30 minutos))?${inCity}`, 'gi'), (_m, _a, adj = '', dur = '') => `una videollamada${adj.replace('corto', 'corta').replace('rápido', 'rápida')}${dur}`);
@@ -158,7 +169,7 @@ export function polishDraft(subject: string | null, body: string, o: PolishOpts)
   }
   // Other channels: add the link only when it still fits the channel's limit.
   if (o.scheduling && o.channel !== 'email') { const withLink = `${b}\n\n${schedulingLine(o.scheduling, o.lang)}`; const max = CHAR_LIMIT[o.channel]; if (!max || withLink.length <= max) b = withLink; }
-  return { subject: subject && o.channel === 'email' ? humanSubject(subject, o.keep, o.lang) : null, body: b };
+  return { subject: subject && o.channel === 'email' ? affirmativeSubject(humanSubject(subject, o.keep, o.lang)) : null, body: b };
 }
 
 /** A first message that sells instead of proposing to complement (also flagged for same-field messages: neither should quote prices or offer services). */

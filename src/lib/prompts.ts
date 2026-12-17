@@ -98,19 +98,19 @@ const TREAT: Record<Treatment, string> = {
   en: 'natural American English; contractions are fine',
 };
 const EXAMPLE: Record<Treatment, string> = {
-  vos: `Asunto: ¿Un café sobre agentes de IA?
+  vos: `Asunto: Un café sobre agentes de IA
 Hola Martín,
 
 Leí que estás armando agentes de IA para automatizar procesos en empresas de la zona. Yo estoy en algo parecido: llevo flujos de negocio a sistemas con IA que funcionan en producción.
 
 ¿Te copa un café de media hora para contarnos qué nos está funcionando y qué no? Si no es buen momento, ningún problema.`,
-  tu: `Asunto: ¿Una charla sobre agentes de IA en tu ciudad?
+  tu: `Asunto: Una charla sobre agentes de IA en tu ciudad
 Hola Martín,
 
 Leí que estás armando agentes de IA para automatizar procesos en empresas de tu ciudad. Yo trabajo en algo parecido: llevo flujos de negocio a sistemas con IA que funcionan en producción.
 
 ¿Te interesa una llamada de media hora para contarnos qué nos está funcionando y qué no? Si no es buen momento, no hay problema.`,
-  en: `Subject: Coffee about WhatsApp agents?
+  en: `Subject: Coffee about WhatsApp agents
 Hi Agustin,
 
 Your work on WhatsApp API agents caught my eye. I'm building similar orchestration for clients, and the hard part for me has been keeping it reliable in production.
@@ -122,7 +122,7 @@ Up for a 30-minute coffee to compare what breaks and what holds? No worries if n
 export function messageStylePrompt(lang: MsgLang, treatment: Treatment): string {
   return `ESTILO DEL MENSAJE (obligatorio; escribilo como lo escribiría una persona real, no un asistente):
 - Idioma del subject, greeting y paragraphs: ${lang === 'es' ? 'español' : 'inglés'}. Tratamiento: ${TREAT[treatment]}. Usá UN solo tratamiento en todo el mensaje.
-- Email: asunto como pregunta corta que empieza con mayúscula: "¿Un café sobre <tema concreto de la persona>?" (inglés: "Coffee about <topic>?") SOLO si la persona vive en la MISMA ciudad que el usuario; para cualquier otra ciudad, o si no sabés dónde vive, "¿Una videollamada sobre <tema>?" ("Video call about <topic>?") y proponé una videollamada de 30 minutos. NUNCA nombres la ciudad del usuario como lugar de encuentro de alguien que vive en otra ciudad; 4 a 8 palabras, tema específico (no "reunión" ni "conversar"), sin Title Case. Cuerpo de 60 a 100 palabras, SIN campo body: devolvé "greeting" (solo el saludo con el nombre de pila, p. ej. "Hola Ana,") y "paragraphs" con exactamente DOS strings, cada uno un párrafo corto sin saltos de línea: (1) un hecho concreto y verificable de la persona, tomado de una evidencia citada, y por qué le escribís; (2) una propuesta chica y concreta (un café o llamada de 30 minutos sobre ese tema puntual) con una salida fácil. NO escribas despedida, firma ni tu nombre: el servidor las agrega.
+- Email: asunto como FRASE AFIRMATIVA corta (NUNCA una pregunta, sin signos de pregunta) que empieza con mayúscula y nombra el tema concreto de la persona, por ejemplo "Automatización segura en planta" o "Agentes de IA en logística"; si la persona vive en la MISMA ciudad que el usuario podés usar "Un café sobre <tema>" (inglés: "Coffee about <topic>"); para cualquier otra ciudad, o si no sabés dónde vive, usá "Videollamada sobre <tema>" ("Video call about <topic>") y proponé una videollamada de 30 minutos. NUNCA nombres la ciudad del usuario como lugar de encuentro de alguien que vive en otra ciudad; 4 a 8 palabras, tema específico (no "reunión" ni "conversar"), sin Title Case. Cuerpo de 60 a 100 palabras, SIN campo body: devolvé "greeting" (solo el saludo con el nombre de pila, p. ej. "Hola Ana,") y "paragraphs" con exactamente DOS strings, cada uno un párrafo corto sin saltos de línea: (1) un hecho concreto y verificable de la persona, tomado de una evidencia citada, y por qué le escribís; (2) una propuesta chica y concreta (un café o llamada de 30 minutos sobre ese tema puntual) con una salida fácil. NO escribas despedida, firma ni tu nombre: el servidor las agrega.
 - Otros canales (sin asunto, subject=null, sin firma, tono entre colegas): WhatsApp 25 a 45 palabras; LinkedIn, X o Instagram máx. 280 caracteres en total contando el saludo, sin enlaces; formulario, sitio u otros 35 a 80 palabras. "greeting" corto o null y "paragraphs" con 1 o 2 strings.
 - Si eligible=false o no hay canal: subject=null, greeting=null y paragraphs=[].
 - Hablá de lo que la persona HACE con sus palabras concretas (un proyecto, una charla, un producto), no de categorías genéricas. Un solo hecho específico, sin lista de halagos.
