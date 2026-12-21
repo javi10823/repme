@@ -224,3 +224,15 @@ Aprendizaje: la señal fechada en startups chicas sigue en ~5 % por corrida y el
 
 ## Estado real de las tandas 6 y 7 (verificado en Gmail enviados, 2026-12-17)
 Las dos tandas ya salieron el **15/12 entre 16:30 y 16:35 UTC**: de la tanda 6, Gaviglio (AG); de la tanda 7, Funtour (MB), Kopel Sánchez (FK), Grupo RAS (RAS) y Jetmar (AE). Venturino (FNF) y Tubos Trans Electric (JT) también salieron el 15/12 a las 16:30 UTC (verificado el 17/12 en una segunda lectura de enviados: hilos `1a27a877bf67432a` y `1a27a877ea694b2f`). Al 17/12 ninguno de los 11 hilos de las tandas 3 a 7 tiene respuesta ni rebote; seguimiento único en el mismo hilo entre el 22 y el 24/12. Los apartados de arriba que dicen «sin envíos» quedaron desactualizados. Seguimiento único a los 5–7 días hábiles (22–24/12) en el mismo hilo.
+
+## Seguimiento tanda 1 (2026-12-21)
+Seguimiento único del día 9, como respuesta en el mismo hilo de Gmail (texto aprobado por el dueño el 14/12). Antes de cada envío se leyó el hilo.
+| Empresa | Iniciales | Resultado | Motivo |
+|---|---|---|---|
+| Tree Ingeniería | FF | Enviado | sin respuesta ni rebote |
+| Satellites on Fire | F | Enviado | sin respuesta ni rebote |
+| ChytaPay | AD | Enviado | sin respuesta ni rebote |
+| esubasta | M | Enviado | sin respuesta ni rebote |
+| Tintte | GF | Omitido | respondió BAJA el 14/12 |
+| Muu | MF | Omitido | respondió el 14/12 (publican lotes desde apps propias) y el dueño cerró el hilo |
+Resultado: 4 enviados, 2 omitidos, 0 fallos.
