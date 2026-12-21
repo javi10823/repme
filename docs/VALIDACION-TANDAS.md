@@ -236,3 +236,21 @@ Seguimiento único del día 9, como respuesta en el mismo hilo de Gmail (texto a
 | Tintte | GF | Omitido | respondió BAJA el 14/12 |
 | Muu | MF | Omitido | respondió el 14/12 (publican lotes desde apps propias) y el dueño cerró el hilo |
 Resultado: 4 enviados, 2 omitidos, 0 fallos.
+
+## Seguimientos 22–24/12: borradores (preparados el 2026-12-21; nada enviado)
+Revisión previa en Gmail (21/12): los 11 hilos de las tandas 3 a 7 tienen solo el correo del 15/12; **0 respuestas, 0 rebotes** (sin mailer-daemon/postmaster desde el 15/12), 0 pedidos de baja, 0 correos entrantes de esos dominios. Novedades buscadas en web pública (sitios y blogs propios, prensa; sin LinkedIn ni redes). Apollo y ZeroBounce: 0 créditos.
+Mensaje: respuesta en el mismo hilo (asunto «Re: …»), texto plano, sin enlaces ni dominios, voseo, una sola propuesta («un discovery exploratorio, corto y pago»; sin demo gratis), cierre cordial y línea de baja.
+| Empresa | Iniciales | Novedad usada (tipo y fecha) | Id del borrador | Estado |
+|---|---|---|---|---|
+| Bircle | ML-F | post del blog: cobranza con IA vs. contact center (actualizado 27/11/2026) | r-1775541678604440929 | borrador, sin enviar |
+| Flaminco | CP | post del blog «De 20 días a 5…» (18/12/2026, posterior al primer correo) | r8244421488882104526 | borrador, sin enviar |
+| Grupo Proaco | DAI | nota propia: Expo Estilo Casa 2026 en Pocito (noviembre 2026) | r-6189037519643180948 | borrador, sin enviar |
+| Lozada Viajes | AC | sin novedad fechada; ángulo nuevo: sección de franquicias del sitio (sin fecha) | r-8723210629371941120 | borrador, sin enviar |
+| Gaviglio | AG | nota propia: visita a Agrishow (20/05/2026) | r-1895377732014503268 | borrador, sin enviar |
+| Venturino | FNF | sitio: distinciones Clase Mundial y Leaders Club 2025 de John Deere | r2809016330373403761 | borrador, sin enviar |
+| Tubos Trans Electric | JT | blog técnico: certificado de cortocircuito, IEC 60076-5 (21/09/2026) | r7583967687756845646 | borrador, sin enviar |
+| Funtour | MB | blog: «Los 10 mejores destinos para 2026» (20/05/2026) | r-3377792412913850431 | borrador, sin enviar |
+| Kopel Sánchez | FK | sin novedad fechada; ángulo nuevo: medir el asistente del sitio ya citado | r-5026777746666576080 | borrador, sin enviar |
+| Grupo RAS | RAS | sin novedad posterior a junio; ángulo nuevo: cotizaciones de flete | r6548222312378023367 | borrador, sin enviar |
+| Jetmar | AE | campaña «Mega Ofertas Navideñas» del 7 al 21/12/2026 (home) | r8478871012746791109 | borrador, sin enviar |
+Resultado: 11 borradores, 0 omitidos. Solo Flaminco tiene una publicación posterior al 15/12. Bircle y Flaminco recibieron en el primer correo la oferta vieja de demo gratis; el seguimiento ya propone el discovery pago. Envío recomendado: martes 22 o miércoles 23/12 (24 Nochebuena, 25 feriado), **solo con el OK del dueño**.
