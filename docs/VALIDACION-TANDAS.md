@@ -10,6 +10,7 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 | 2026-12-13/15 | ZeroBounce: 6 validaciones de las tandas 2 y 3 (centavos) | ~0,1 est. | ~0,2 |
 | 2026-12-15 | ZeroBounce: 3 validaciones de la tanda 4 (centavos) | ~0,05 est. | ~0,25 |
 | 2026-12-17 | Tanda 8: 0 validaciones ZeroBounce (solo 1 crédito de Apollo) | 0 | ~0,25 |
+| 2026-12-22 | Tanda 9: 0 validaciones ZeroBounce (2 créditos de Apollo) | 0 | ~0,25 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -254,3 +255,16 @@ Mensaje: respuesta en el mismo hilo (asunto «Re: …»), texto plano, sin enlac
 | Grupo RAS | RAS | sin novedad posterior a junio; ángulo nuevo: cotizaciones de flete | r6548222312378023367 | borrador, sin enviar |
 | Jetmar | AE | campaña «Mega Ofertas Navideñas» del 7 al 21/12/2026 (home) | r8478871012746791109 | borrador, sin enviar |
 Resultado: 11 borradores, 0 omitidos. Solo Flaminco tiene una publicación posterior al 15/12. Bircle y Flaminco recibieron en el primer correo la oferta vieja de demo gratis; el seguimiento ya propone el discovery pago. Envío recomendado: martes 22 o miércoles 23/12 (24 Nochebuena, 25 feriado), **solo con el OK del dueño**.
+
+## Tanda 9: preparación automática (2026-12-22; tanda vacía, 0 borradores)
+Corte (paso 1): sin quejas, 0 rebotes/mailer-daemon en los últimos 8 días, gasto acumulado ~0,25 USD (lejos de 10). Se sigue.
+Descubrimiento gratis en Apollo (0 créditos, mismos filtros): Rosario + Córdoba página 5 **vacía** (el universo es 194 y ya se leyó entero en las tandas 2 a 8: esa vía quedó agotada); Buenos Aires, 25 por página, **páginas 3 y 4** (816 en total). ~46 empresas únicas. Próxima corrida: Buenos Aires página 5 (y valorar ampliar filtros de keywords, porque Rosario/Córdoba ya no rinde).
+Señal pública (dos subagentes de solo lectura, web pública sin redes): 44 empresas investigadas. **Con señal fechada ≤ 90 días y no competencia: 6 (14 %)**: Epical (29/10), Qontact (02/11), Aumenta AI (25/09), DEPCSUITE (21/12, 05/10, 25/09), GatekeeperX (26/10) y Mercado Cheque (posts de blog genéricos). 20 no identificadas por nombre ambiguo; el resto, competencia (T-MOB, Herigem, NPB Labs, DigiChanges, GoCloud), no argentinas (Snyper, Portero.ai, Nodes.Guru, NPB Labs) o sin señal.
+Cruce con Gmail (antes de gastar): Epical (03/12), Qontact (04/12, hilo con respuesta) y Mercado Cheque (30/11) **ya contactadas**: excluidas. GatekeeperX excluida por no confirmarse como argentina (mercado casi solo Colombia). Hoja "Control de envíos": sin acceso desde el conector.
+Apollo: 2 créditos (quedaban 2791; ahora ~2789). ZeroBounce: 0.
+| Empresa | Iniciales | Grupo | Señal (tipo, fecha) | Apollo `email_status` | Catch-all | ZeroBounce | Cruce con Gmail | Resultado |
+|---|---|---|---|---|---|---|---|---|
+| DEPCSUITE (CABA, ~9) | NT, CEO y fundador | Caliente | web propia: nueva web de una academia (21/12/2026), congreso SEA (05/10/2026) | verified | no | no consultado | no contactada | **descartada**: sus propias palabras clave en Apollo y su oferta son «software factory / custom software / desarrollo de apps», es decir competencia directa |
+| Aumenta AI (CABA, ~6; IA para educación) | AC, cofundador y CEO | Caliente | lanzamiento de la Certificación del Profesional Aumentado por IA (25/09/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+Resultado: **tanda vacía** (0 borradores en Gmail, nada enviado); no se relajó ninguna regla. La tasa de señal fechada subió a ~14 % (6 de 44, contra ~5 % con 20 empresas), pero 3 de las 6 ya estaban contactadas por otros flujos, 1 no es argentina y de las 2 restantes una es competencia y otra catch-all.
+Aprendizaje: (1) ampliar a ~40 sí sube la señal fechada, pero Apollo ya devuelve sobre todo empresas que el dueño contactó por otra vía: conviene cruzar con Gmail ANTES de investigar (barato) y no después; (2) Rosario + Córdoba está agotado con estos filtros; (3) 20 de 44 nombres de Apollo no se identifican en la web: pasar el dominio de Apollo (organización) a los subagentes mejoraría la tasa, pero requiere enriquecer la organización (créditos).
