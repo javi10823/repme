@@ -11,6 +11,7 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 | 2026-12-15 | ZeroBounce: 3 validaciones de la tanda 4 (centavos) | ~0,05 est. | ~0,25 |
 | 2026-12-17 | Tanda 8: 0 validaciones ZeroBounce (solo 1 crédito de Apollo) | 0 | ~0,25 |
 | 2026-12-22 | Tanda 9: 0 validaciones ZeroBounce (2 créditos de Apollo) | 0 | ~0,25 |
+| 2026-12-24 | Tanda 10: 1 validación ZeroBounce (centavos; 4 créditos de Apollo) | ~0,01 est. | ~0,26 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -268,3 +269,20 @@ Apollo: 2 créditos (quedaban 2791; ahora ~2789). ZeroBounce: 0.
 | Aumenta AI (CABA, ~6; IA para educación) | AC, cofundador y CEO | Caliente | lanzamiento de la Certificación del Profesional Aumentado por IA (25/09/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
 Resultado: **tanda vacía** (0 borradores en Gmail, nada enviado); no se relajó ninguna regla. La tasa de señal fechada subió a ~14 % (6 de 44, contra ~5 % con 20 empresas), pero 3 de las 6 ya estaban contactadas por otros flujos, 1 no es argentina y de las 2 restantes una es competencia y otra catch-all.
 Aprendizaje: (1) ampliar a ~40 sí sube la señal fechada, pero Apollo ya devuelve sobre todo empresas que el dueño contactó por otra vía: conviene cruzar con Gmail ANTES de investigar (barato) y no después; (2) Rosario + Córdoba está agotado con estos filtros; (3) 20 de 44 nombres de Apollo no se identifican en la web: pasar el dominio de Apollo (organización) a los subagentes mejoraría la tasa, pero requiere enriquecer la organización (créditos).
+
+## Tanda 10: preparación automática (2026-12-24; 1 borrador, nada enviado, a la espera del OK del dueño)
+Corte (paso 1): sin quejas; el único rebote desde el 12/12 sigue siendo el de Teramot (otro flujo); gasto acumulado ~0,25 USD (lejos de 10). Se sigue.
+Descubrimiento gratis en Apollo (0 créditos, mismos filtros): Buenos Aires, 25 por página, **páginas 5 y 6** (817 en total): 46 empresas únicas (las páginas se solapan en 4). Próxima corrida: Buenos Aires páginas 7 y 8.
+Cruce ANTES de investigar, con Gmail y con la hoja "Control de envíos" (**ahora sí accesible**: es una pestaña de la planilla «Prospección comercial de IA»; las notas anteriores que dicen «sin acceso» quedan superadas). Excluidas: Talo, qombo y Boolfy (ya contactadas; Boolfy figura en Gmail, 26/11, y no en la hoja), Fidu Labs (descartada en la tanda 2) y DeCastro Interpreters (fuera de rubro).
+Señal pública (dos subagentes de solo lectura, web pública sin redes): **41 empresas investigadas; 8 con señal fechada ≤ 90 días (20 %), de las cuales 5 (12 %) son argentinas o probables y no competencia directa**: Commercy, Fex, Tikzet, contentBoard y Crabsense. Las otras 3: Kosmoy (sede en Milán), Brightsand (opera sobre todo en Filipinas) y Volantis (perfil de su inversor, 01/10/2026; la sede en Buenos Aires solo aparece en directorios, sin fuente propia). Del resto: competencia (Rubik Cloud, Microblet, Tinkun, BlackBox Vision, Zygmus, SEOdigital, Santo Request, Plug Zone, TECHDINECOM, entre otras), sin señal (SamurAI, Plaude, BeTrusty, Ucotron, Fletalo, Snappy Commerce, WeCollab, entre otras) o no identificadas (Spiral, Relu).
+Apollo: 4 créditos (quedaban 2789; ahora 2785). ZeroBounce: 1 validación.
+| Empresa | Iniciales | Grupo | Señal (tipo, fecha) | Apollo `email_status` | Catch-all | ZeroBounce | Cruce Gmail + hoja | Resultado |
+|---|---|---|---|---|---|---|---|---|
+| contentBoard (Buenos Aires, 1 persona según Apollo; SaaS para agencias de marketing) | LG, CEO y fundador | Caliente (señal débil: post de blog, no un hito) | guía propia sobre tarifas de community manager (14/10/2026) | verified | no | valid (Google) | no contactada | **pasa: borrador creado** |
+| Commercy (CABA, ~2; gestión para comercios) | MC, cofundador y CTO | Caliente | abrió su marketplace de apps (25/10/2026); datos de uso (30/10/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Fex (CABA, ~18; comprobantes con IA) | MA, cofundador y CTO | Caliente | nota en Revista Mercado: 330 clientes y equipo de 18 (27/11/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Tikzet (Buenos Aires, ~6; venta de entradas) | CB, cofundador y CEO | Caliente | post firmado por el CEO sobre invitaciones con QR (27/10/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Crabsense (San Isidro, probable; agencia de marketing con IA) | MT, cofundador y CTO | — | posts de blog (22 a 31/10/2026) | no consultado | — | — | no contactada | no enriquecida: país y cargo sin confirmar en su sitio, y oferta cercana a la propia |
+Borrador en Gmail (sin enviar): contentBoard, id `r-2012777855996265659`, asunto «Migraciones desde Trello y Notion en contentBoard». Idea basada en su sitio (acompañan la migración desde Trello y Notion). Persona: `sin persona` (startup de software).
+Resultado: 1 borrador de los 5 a 6 buscados; no se relajó ninguna regla ni se gastaron los 6 créditos restantes en empresas sin señal.
+Aprendizaje: (1) el cuello de botella de esta corrida fue el catch-all: bloqueó 3 de 4, incluidas las dos mejores señales (Commercy y Fex); (2) cruzar antes de investigar no costó nada y evitó 3 duplicadas; (3) la tasa de señal fechada se mantiene por encima del ~5 % de las corridas de 20 empresas. Pendiente del dueño: decidir si en catch-all alcanza con un `valid` de ZeroBounce (precedente: Gaviglio, tanda 6), porque hoy la regla de la tarea las descarta sin consultarlo.
