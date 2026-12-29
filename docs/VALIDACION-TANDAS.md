@@ -13,6 +13,7 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 | 2026-12-22 | Tanda 9: 0 validaciones ZeroBounce (2 créditos de Apollo) | 0 | ~0,25 |
 | 2026-12-24 | Tanda 10: 1 validación ZeroBounce (centavos; 4 créditos de Apollo) | ~0,01 est. | ~0,26 |
 | 2026-12-29 | Tanda 11: 3 validaciones ZeroBounce (centavos; 10 créditos de Apollo) | ~0,03 est. | ~0,29 |
+| 2026-12-29 | Ampliación de la tanda 11: 17 validaciones ZeroBounce (centavos; 11 créditos de Apollo) | ~0,17 est. | ~0,46 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -313,3 +314,25 @@ Aprendizaje: la señal fechada dejó de ser el cuello de botella en esta corrida
 ### Tanda 11: enlaces y bloqueadas por catch-all (2026-12-29, pedido del dueño)
 Enlaces: el conector envolvía el dominio en `google.com/url`. Se corrigieron los 3 borradores sin enviar (Morfy, MatchFin, contentBoard): solo HTML, sin etiqueta de enlace y con el dominio partido por `<span>`; la lectura de los borradores ya no muestra redirecciones. No se comprobó cómo llega un correo enviado. La tarea `leads-preparar-tanda` quedó actualizada.
 ZeroBounce sobre las 7 bloqueadas por catch-all (7 validaciones, centavos; 0 créditos de Apollo): 6 `valid` (Seeker Parking, Fanz, uFlow, Sherpa.wtf, Supplai, Master Metrics) y 1 `catch-all` (Drone Ai Services). No se crearon borradores para ellas: cambiar la regla es decisión del dueño.
+
+### Tanda 11: ampliación con mezcla de software y pymes (2026-12-29, pedido del dueño; nada enviado)
+Decisiones del dueño: mezcla de software y pymes o empresas grandes de todo el país; siempre con señal fechada; todo primer contacto lleva el link de agenda. Regla de catch-all aplicada: entra si ZeroBounce da `valid`.
+Pymes: tres subagentes de solo lectura (web pública) devolvieron 41 empresas con noticia desde el 30/09 (14 Santa Fe, 13 Córdoba y Buenos Aires, 14 resto del país). Contactadas antes y excluidas: La Reina y La Cumbre. Apollo: 11 créditos (quedaban 2775; ahora 2764).
+| Empresa | Iniciales | Tipo | Señal (fecha) | Catch-all | ZeroBounce | Resultado |
+|---|---|---|---|---|---|---|
+| Seeker Parking | GM | software | alianza de marca (15/12) | sí | valid | borrador |
+| uFlow | SE | software | post propio (06/12) | sí | valid | borrador |
+| Supplai | JDS | software | post propio (19/10) | sí | valid | borrador |
+| Sherpa.wtf | AT | software | novedades (09/11) | sí | valid | borrador |
+| Argelec (Rosario) | EAP | pyme | centro de distribución (28/12) | no | valid (Google) | borrador |
+| Pampa Cheese (Progreso) | MA | pyme | contratos de exportación (17/12) | no | valid (Microsoft) | borrador |
+| Gases Sudamericanos (Alvear) | FD | pyme | tanque propio (19/12) | no | valid (Hostinger) | borrador |
+| Sides (Ezeiza) | HG | pyme | premio PyME (09-11/10) | no | valid (Google) | borrador |
+| Supermayorista Vital | CR | grande | sucursal 21 (02/12) | sí | valid | borrador |
+| Prodeman (General Cabrera) | GC | grande | obligación negociable (21/12) | no | valid (Microsoft) | borrador |
+| Sinteplast (Ezeiza) | AP | grande | plan de inversión (26/10) | sí | valid | borrador |
+| Transporte Fríos del Norte (Tucumán) | MP | pyme | centro logístico y empleo (13/10) | no | valid (Google) | borrador |
+| Quimiguay | PV | pyme | inversión en planta (18/11) | no | valid (Microsoft) | borrador |
+| Naiman Foods (Paraná) | DV | pyme | plan exportador (26/10) | no | unknown (greylisted) | retenida |
+| Calisa | — | grande | — | — | — | descartada: la persona que dio Apollo es de otra empresa |
+Fanz y Master Metrics quedaron fuera por señal no verificable. Con los 3 borradores previos (Morfy, MatchFin, contentBoard) hay **16 borradores sin enviar**. Todos en solo HTML con dominios partidos (sin redirección de Google, comprobado al releer) y con el link de agenda.
