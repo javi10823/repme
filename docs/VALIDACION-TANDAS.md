@@ -12,6 +12,7 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 | 2026-12-17 | Tanda 8: 0 validaciones ZeroBounce (solo 1 crédito de Apollo) | 0 | ~0,25 |
 | 2026-12-22 | Tanda 9: 0 validaciones ZeroBounce (2 créditos de Apollo) | 0 | ~0,25 |
 | 2026-12-24 | Tanda 10: 1 validación ZeroBounce (centavos; 4 créditos de Apollo) | ~0,01 est. | ~0,26 |
+| 2026-12-29 | Tanda 11: 3 validaciones ZeroBounce (centavos; 10 créditos de Apollo) | ~0,03 est. | ~0,29 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -286,3 +287,25 @@ Apollo: 4 créditos (quedaban 2789; ahora 2785). ZeroBounce: 1 validación.
 Borrador en Gmail (sin enviar): contentBoard, id `r-2012777855996265659`, asunto «Migraciones desde Trello y Notion en contentBoard». Idea basada en su sitio (acompañan la migración desde Trello y Notion). Persona: `sin persona` (startup de software).
 Resultado: 1 borrador de los 5 a 6 buscados; no se relajó ninguna regla ni se gastaron los 6 créditos restantes en empresas sin señal.
 Aprendizaje: (1) el cuello de botella de esta corrida fue el catch-all: bloqueó 3 de 4, incluidas las dos mejores señales (Commercy y Fex); (2) cruzar antes de investigar no costó nada y evitó 3 duplicadas; (3) la tasa de señal fechada se mantiene por encima del ~5 % de las corridas de 20 empresas. Pendiente del dueño: decidir si en catch-all alcanza con un `valid` de ZeroBounce (precedente: Gaviglio, tanda 6), porque hoy la regla de la tarea las descarta sin consultarlo.
+
+## Tanda 11: preparación automática (2026-12-29; 2 borradores, nada enviado, a la espera del OK del dueño)
+Corte (paso 1): sin quejas; sin rebotes ni pedidos de baja nuevos en Gmail en los últimos 12 días; gasto acumulado ~0,29 USD (lejos de 10). Se sigue.
+Descubrimiento gratis en Apollo (0 créditos, mismos filtros): Buenos Aires, 25 por página, **páginas 7 y 8** (803 en total): 49 empresas únicas. Próxima corrida: Buenos Aires páginas 9 y 10.
+Cruce ANTES de investigar (Gmail y hoja "Control de envíos"): excluidas 8. Ya contactadas o con reunión: qombo, ETHIX, Omaly AI, Vor-Tex. Competencia conocida o sin identificar de tandas anteriores: TECHDINECOM, Plug Zone, Relu. No argentina: Area Data Paraguay.
+Señal pública (dos subagentes de solo lectura, web pública sin redes): **41 empresas investigadas; 13 con señal fechada ≤ 90 días (32 %), de las cuales 10 (24 %) argentinas o probables y no competencia directa** (dos con señal débil o de fecha dudosa: Master Metrics y Fanz).
+Apollo: 10 créditos (quedaban 2785; ahora 2775). ZeroBounce: 3 validaciones.
+| Empresa | Iniciales | Grupo | Señal (tipo, fecha) | Apollo `email_status` | Catch-all | ZeroBounce | Cruce Gmail + hoja | Resultado |
+|---|---|---|---|---|---|---|---|---|
+| Morfy (CABA, ~20; app de descuentos gastronómicos) | JIC, cofundador y CEO | Caliente | nota en iProfesional: búsqueda de comensal incógnito, más de 10.000 postulaciones (02/10/2026) | verified | no | valid (Google) | no contactada | **pasa: borrador creado** |
+| MatchFin (CABA, ~15; infraestructura de onboarding y crédito, Grupo MAV) | AF, CTO | Caliente | novedades propias: onboarding FAL para sociedades gerentes (09/12/2026) | verified | no | valid (Google) | no contactada | **pasa: borrador creado** |
+| Employ AI (~10; agentes de IA para RR. HH. y nómina) | SG, CTO | — | artículo propio (26/10/2026) | verified | no | valid (Google) | no contactada | **descartada**: país de la empresa sin confirmar (Apollo la ubica en España; su sitio no lo dice) |
+| Seeker Parking (CABA, ~24) | GM, fundador y CEO | Caliente | alianza de marca (15/12/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Drone Ai Services (Vicente López, ~12) | AL, CEO | Caliente | proyecto adjudicado, iProfesional (27/10/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Fanz (~24; ticketera) | FDA, cofundador y CTO | — | post de blog (24/12/2026, fecha dudosa) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| uFlow (~20; motor de decisiones de crédito) | SE, CTO | Caliente | post de blog sobre agentes (06/12/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Sherpa.wtf (~9; CRM con IA para seguros) | AT, CTO | Caliente | novedades de producto (09/11/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Supplai (~2; pronóstico de demanda) | JDS, cofundador | Caliente | post de blog (19/10/2026) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+| Master Metrics (CABA, ~23; reportes de marketing) | TS, cofundador y CEO | — | conector en un directorio de terceros (26/11/2026, señal débil) | verified | **sí** | no consultado | no contactada | bloqueada por regla catch-all |
+Borradores en Gmail (sin enviar): Morfy, id `r-4591241513371120622`, asunto «Informes de las visitas de incógnito en Morfy»; MatchFin, id `r-1060300912713420943`, asunto «Revisión de documentos en los legajos de MatchFin». La señal de Morfy cumple 90 días el 31/12. Persona: `sin persona` (startups de software).
+Resultado: 2 borradores de los 5 a 6 buscados; se usó el máximo de 10 créditos y no se relajó ninguna regla.
+Aprendizaje: la señal fechada dejó de ser el cuello de botella en esta corrida (24 % aptas); el catch-all bloqueó 7 de 10 enriquecidas. Sigue pendiente la decisión del dueño de la tanda 10: si en dominios catch-all alcanza con un `valid` de ZeroBounce.
