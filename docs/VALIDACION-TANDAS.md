@@ -336,3 +336,9 @@ Pymes: tres subagentes de solo lectura (web pública) devolvieron 41 empresas co
 | Naiman Foods (Paraná) | DV | pyme | plan exportador (26/10) | no | unknown (greylisted) | retenida |
 | Calisa | — | grande | — | — | — | descartada: la persona que dio Apollo es de otra empresa |
 Fanz y Master Metrics quedaron fuera por señal no verificable. Con los 3 borradores previos (Morfy, MatchFin, contentBoard) hay **16 borradores sin enviar**. Todos en solo HTML con dominios partidos (sin redirección de Google, comprobado al releer) y con el link de agenda.
+
+### Tanda 11: envío (2026-12-29)
+Enviados 11 borradores con el OK del dueño, desde javier@devlabs.dev, con los links que él armó en la web de Gmail: Morfy, MatchFin, contentBoard, Seeker Parking, Supplai, Sherpa.wtf, Argelec, Pampa Cheese, Sinteplast, Transporte Fríos del Norte y Quimiguay. El primero se releyó en Enviados: links intactos. Sin seguimiento programado todavía (corresponde a los 5 a 7 días hábiles, en el mismo hilo).
+Sin enviar (5), porque el link sigue como texto: uFlow, Gases Sudamericanos, Sides, Supermayorista Vital y Prodeman.
+Pendiente para la próxima corrida (pedido del dueño): investigar cómo crear links limpios con el conector MCP, sin navegador. Hallazgo: el conector envuelve todo `href` en `google.com/url` al crear o editar; `send_message` con `draftId` envía sin tocar un borrador editado en la web.
+
