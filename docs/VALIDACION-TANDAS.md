@@ -309,3 +309,7 @@ Apollo: 10 créditos (quedaban 2785; ahora 2775). ZeroBounce: 3 validaciones.
 Borradores en Gmail (sin enviar): Morfy, id `r-4591241513371120622`, asunto «Informes de las visitas de incógnito en Morfy»; MatchFin, id `r-1060300912713420943`, asunto «Revisión de documentos en los legajos de MatchFin». La señal de Morfy cumple 90 días el 31/12. Persona: `sin persona` (startups de software).
 Resultado: 2 borradores de los 5 a 6 buscados; se usó el máximo de 10 créditos y no se relajó ninguna regla.
 Aprendizaje: la señal fechada dejó de ser el cuello de botella en esta corrida (24 % aptas); el catch-all bloqueó 7 de 10 enriquecidas. Sigue pendiente la decisión del dueño de la tanda 10: si en dominios catch-all alcanza con un `valid` de ZeroBounce.
+
+### Tanda 11: enlaces y bloqueadas por catch-all (2026-12-29, pedido del dueño)
+Enlaces: el conector envolvía el dominio en `google.com/url`. Se corrigieron los 3 borradores sin enviar (Morfy, MatchFin, contentBoard): solo HTML, sin etiqueta de enlace y con el dominio partido por `<span>`; la lectura de los borradores ya no muestra redirecciones. No se comprobó cómo llega un correo enviado. La tarea `leads-preparar-tanda` quedó actualizada.
+ZeroBounce sobre las 7 bloqueadas por catch-all (7 validaciones, centavos; 0 créditos de Apollo): 6 `valid` (Seeker Parking, Fanz, uFlow, Sherpa.wtf, Supplai, Master Metrics) y 1 `catch-all` (Drone Ai Services). No se crearon borradores para ellas: cambiar la regla es decisión del dueño.
