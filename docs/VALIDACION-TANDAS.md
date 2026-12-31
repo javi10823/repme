@@ -14,6 +14,7 @@ Antes de cada tanda: deduplicar contra la hoja "Control de envíos" del dueño y
 | 2026-12-24 | Tanda 10: 1 validación ZeroBounce (centavos; 4 créditos de Apollo) | ~0,01 est. | ~0,26 |
 | 2026-12-29 | Tanda 11: 3 validaciones ZeroBounce (centavos; 10 créditos de Apollo) | ~0,03 est. | ~0,29 |
 | 2026-12-29 | Ampliación de la tanda 11: 17 validaciones ZeroBounce (centavos; 11 créditos de Apollo) | ~0,17 est. | ~0,46 |
+| 2026-12-31 | Tanda 12: 7 validaciones ZeroBounce (centavos; 7 créditos de Apollo) | ~0,07 est. | ~0,53 |
 
 ## Envíos (una fila por envío)
 | Tanda | Fecha | Empresa | Iniciales | Grupo | Señal (tipo, antigüedad) | Email (persona/genérico, validación) | Proveedor destino | Min. investigación | Rebote | Respuesta | Reunión |
@@ -343,3 +344,33 @@ Sin enviar (5), porque el link sigue como texto: uFlow, Gases Sudamericanos, Sid
 Pendiente para la próxima corrida (pedido del dueño): investigar cómo crear links limpios con el conector MCP, sin navegador. Hallazgo: el conector envuelve todo `href` en `google.com/url` al crear o editar; `send_message` con `draftId` envía sin tocar un borrador editado en la web.
 Segunda tanda del envío (2026-12-29): uFlow, Gases Sudamericanos, Sides, Supermayorista Vital y Prodeman, con los links armados por el dueño y su OK. **Total enviado de la tanda 11: 16.** Sin rebotes al momento del envío; revisar el 30/12 (6 son dominios catch-all; con más de 5 % de rebotes se pausa). Seguimiento único en el mismo hilo a los 5 a 7 días hábiles (~7–11/01).
 
+## Tanda 12: preparación automática (2026-12-31; 6 borradores, nada enviado, a la espera del OK del dueño)
+Corte (paso 1): sin quejas ni pedidos de baja nuevos; **0 rebotes y 0 respuestas en los 16 envíos de la tanda 11** (6 de ellos a dominios catch-all) al 31/12; el único rebote de los últimos 20 días sigue siendo el de Teramot (otro flujo); gasto acumulado ~0,46 USD (lejos de 10). Se sigue.
+Descubrimiento gratis en Apollo (0 créditos, mismos filtros): Buenos Aires, 25 por página, **páginas 9 y 10** (744 en total): 46 empresas únicas. Próxima corrida: Buenos Aires páginas 11 y 12.
+Cruce ANTES de investigar (Gmail y hoja "Control de envíos"): excluidas Welly Go (Gmail, 26/11), TheEye y Sherpa.wtf (ya contactadas), Drone Ai Services (ZeroBounce `catch-all` en la tanda 11) y daas (consultora de software, competencia).
+Señal en software (dos subagentes de solo lectura, sin redes): **41 empresas investigadas; 11 con algo fechado ≤ 90 días (27 %), pero solo 2 con señal fuerte y sin ser competencia ni extranjeras declaradas**: Turbodato y SkyOnline. Las otras 9: no argentinas o sin confirmar (Scalestack, ContactShip AI, quipteams, Axevil, Edge-Forex), competencia (IVCREA) o señal débil (CreekVision: publinota; EducacionIT: post propio; Beelup: mención de un tercero).
+Señal en pymes y grandes (tres subagentes por zona, primero la noticia): **38 empresas con noticia desde octubre** (13 Santa Fe, 12 Córdoba y Buenos Aires, 13 resto del país; algunas de reserva, con un dato sin verificar). Después se buscó el decisor en Apollo por dominio (0 créditos) y se enriqueció solo a quien coincidía en nombre y cargo con una fuente pública.
+Apollo: 7 créditos (quedaban 2682; ahora 2675). ZeroBounce: 7 validaciones, todas `valid`. Las notas citadas en los correos se abrieron y se comprobó la fecha de publicación.
+| Empresa | Iniciales | Tipo / grupo | Señal (fecha) | Apollo `email_status` | Catch-all | ZeroBounce | Cruce Gmail + hoja | Resultado |
+|---|---|---|---|---|---|---|---|---|
+| Turbodato (CABA, ~5; monitoreo de precios) | SM, cofundador y CEO | software / Caliente | dos socios nuevos y 10 millones de precios por día, Mercado (13/11/2026) | verified | **sí** | valid (Google) | no contactada | **pasa: borrador creado** |
+| Cooperativa Guillermo Lehmann (Pilar, Santa Fe, ~440) | GT, director ejecutivo | grande / Caliente | marca Lokal: 262 puntos de venta, Forbes (11/12/2026) | verified | **sí** | valid (Microsoft) | no contactada | **pasa: borrador creado** |
+| SOTIC (Sauce Viejo, ~230; racks) | PT, gerente general | pyme / Caliente | récord de 13.000 t de acero, Aire de Santa Fe (22/12/2026) | verified | no | valid (Google) | no contactada | **pasa: borrador creado** |
+| CDV (Pilar, Buenos Aires, ~350; vacunas veterinarias) | JR, gerente general | grande / Caliente | Planta 3 en marcha, Agrofy News (26/11/2026) | verified | no | valid (Microsoft) | no contactada | **pasa: borrador creado** |
+| Tanzi (Arequito, 84 a 170 según la fuente; sembradoras) | IT, director ejecutivo | pyme / Caliente | nave en Zaragoza y centro de innovación, La Capital (24/12/2026) | verified | **sí** | valid (Google) | no contactada | **pasa: borrador creado** |
+| Inversora Juramento (Salta, ~800 según la nota; ganadería y frigorífico) | RA, CEO | grande / Caliente | compra de un campo de 10.800 ha, Contexto Tucumán (20/10/2026) | verified | **sí** | valid (Microsoft) | no contactada | **pasa: borrador creado** |
+| SkyOnline (CABA, ~44; centro de datos) | REI, CEO | — | plan para duplicar la capacidad eléctrica, Enfasys (03/11/2026) | verified | no | valid (Google) | no contactada | **retenida**: nacionalidad sin confirmar (opera en CABA, pero hay fuentes que la describen como SkyOnline, Inc., de EE. UU.) |
+Borradores en Gmail (sin enviar):
+| Empresa | Id del borrador | Asunto |
+|---|---|---|
+| Turbodato | `r-8861503224859218904` | De las alertas de precios a un resumen semanal en Turbodato |
+| Cooperativa Lehmann | `r8741193469374202308` | Seguimiento de la recompra en los pet shops de Lokal |
+| SOTIC | `r689676017063024242` | Presupuestos y seguimiento comercial en SOTIC |
+| CDV | `r5046553483757216401` | Documentación para las auditorías de 2027 en CDV |
+| Tanzi | `r2800015930132498056` | Consultas técnicas de Argentina y Europa en Tanzi |
+| Inversora Juramento | `r-6638682072945924604` | Reportes de campos, feedlot y frigorífico en Juramento |
+
+Comprobación: los 6 se releyeron completos y ninguno contiene `google.com/url`; los dominios van partidos, como texto. Para medir rebotes: 4 de los 6 son dominios catch-all (Turbodato, Lehmann, Tanzi, Juramento).
+Reserva para la próxima corrida (con señal, sin enriquecer): Grupo Corven, SICA, La Elena, Hormetal, Grupo Serin, Hermann, Entre Dos y Familia Parra; en varias Apollo no tiene al decisor nombrado en la nota o no tiene su email.
+**Links clickeables con el conector (pendiente del 29/12): resuelto en borrador.** Con `create_draft` e `includeSignature: true`, Gmail agrega la firma web del dueño y sus enlaces quedan intactos (`<a href="https://javierolivieri.com/">`, sin `google.com/url`), comprobado con `get_draft`. No se probó enviando. Hoy la firma tiene WhatsApp, correo, devlabs.dev y javierolivieri.com, **no Calendly**. Falta que el dueño agregue el link de agenda a la firma de Gmail; no se usó en estos borradores porque cambia el formato aprobado.
+Aprendizaje: buscar primero la noticia y después el decisor rindió mucho más que Apollo primero (5 de los 6 borradores son pymes o grandes); en software el lote de Buenos Aires dio una sola candidata.
